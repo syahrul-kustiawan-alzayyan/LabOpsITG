@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, fileUrl } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
 import { PublicShell } from "@/components/PublicShell";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
@@ -158,9 +158,13 @@ export default function HomePage() {
             {labs.map((lab) => (
               <article className="card lab-card" key={lab.id}>
                 <div className="lab-card-top">
-                  <span className="info-icon">
-                    <Icon name="lab" size={20} />
-                  </span>
+                  {lab.foto ? (
+                    <img src={fileUrl(lab.foto)} alt={lab.kode} style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 6 }} />
+                  ) : (
+                    <span className="info-icon">
+                      <Icon name="lab" size={20} />
+                    </span>
+                  )}
                   <span
                     className={`badge ${lab.status === "AKTIF" ? "badge-success" : "badge-muted"}`}
                   >

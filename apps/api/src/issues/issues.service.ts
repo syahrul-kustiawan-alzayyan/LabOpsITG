@@ -11,6 +11,12 @@ const SLA_DAYS: Record<string, number> = { TINGGI: 1, SEDANG: 3, RENDAH: 7 };
 export class IssuesService {
   constructor(private prisma: PrismaService, private audit: AuditService, private notif: NotificationsService) {}
 
+  /** ID periode akademik yang sedang aktif, dipakai untuk mengaitkan tiket baru. */
+  private async currentPeriodeId(): Promise<string | null> {
+    const current = await this.prisma.periode.findFirst({ where: { isCurrent: true, deletedAt: null }, select: { id: true } });
+    return current?.id ?? null;
+  }
+
   async genTicket(): Promise<string> {
     const now = new Date();
     const stamp = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
@@ -23,13 +29,14 @@ export class IssuesService {
     throw new BadRequestException("Gagal membuat nomor tiket, coba lagi");
   }
 
-  async findAll(q: { status?: string; labId?: string; urgensi?: string; pelaporId?: string; page?: string; limit?: string }, actor?: { sub: string; role: string }) {
+  async findAll(q: { status?: string; labId?: string; urgensi?: string; pelaporId?: string; periodeId?: string; page?: string; limit?: string }, actor?: { sub: string; role: string }) {
     const where: any = { deletedAt: null };
     if (actor?.role === "USER" && actor.sub) where.pelaporId = actor.sub;
     else if (q.pelaporId) where.pelaporId = q.pelaporId;
     if (q.status) where.status = q.status;
     if (q.labId) where.labId = q.labId;
     if (q.urgensi) where.urgensi = q.urgensi;
+    if (q.periodeId) where.periodeId = q.periodeId;
     const page = Math.max(1, Number(q.page) || 1);
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(q.limit) || 200));
     return this.prisma.issue.findMany({
@@ -77,6 +84,7 @@ export class IssuesService {
         nomorTiket,
         pelaporId: actorId,
         labId: data.labId,
+        periodeId: data.periodeId || (await this.currentPeriodeId()),
         itemId: data.itemId || null,
         kategori: data.kategori,
         urgensi,
@@ -110,6 +118,7 @@ export class IssuesService {
         namaPelapor: data.namaPelapor.trim(),
         nim: data.nim.trim(),
         labId: data.labId,
+        periodeId: data.periodeId || (await this.currentPeriodeId()),
         kategori: data.kategori,
         urgensi,
         deskripsi: data.deskripsi.trim(),
@@ -131,6 +140,33 @@ export class IssuesService {
       status: issue.status,
       kategori: issue.kategori,
       createdAt: issue.createdAt,
+    };
+  }
+
+  /** Cek status tiket kendala publik memakai nomor tiket + email atau NIM pelapor. */
+  async findPublicStatus(nomorTiket: string, emailOrNim: string) {
+    const issue = await this.prisma.issue.findUnique({
+      where: { nomorTiket: nomorTiket.trim().toUpperCase() },
+      include: { lab: { select: { kode: true, nama: true } } },
+    });
+    if (!issue || issue.deletedAt) throw new NotFoundException("Tiket tidak ditemukan. Periksa kembali nomor tiket Anda.");
+    const key = emailOrNim.trim().toLowerCase();
+    const emailMatch = (issue.emailPelapor || "").toLowerCase() === key;
+    const nimMatch = (issue.nim || "").toLowerCase() === key;
+    if (!key || (!emailMatch && !nimMatch)) {
+      throw new NotFoundException("Nomor tiket dan email/NIM tidak cocok.");
+    }
+    return {
+      nomorTiket: issue.nomorTiket,
+      status: issue.status,
+      kategori: issue.kategori,
+      lab: issue.lab,
+      deskripsi: issue.deskripsi,
+      namaPelapor: issue.namaPelapor,
+      nim: issue.nim,
+      createdAt: issue.createdAt,
+      updatedAt: issue.updatedAt,
+      dueAt: issue.dueAt,
     };
   }
 

@@ -201,6 +201,37 @@ export class RecruitmentService {
     return this.prisma.application.findMany({ where: { pelamarId: userId, deletedAt: null }, include: { period: { select: { posisi: true, mataKuliah: true, tenggat: true, status: true } } }, orderBy: { createdAt: "desc" } });
   }
 
+  /** Cek status lamaran publik memakai email atau NIM. Mengembalikan semua lamaran yang cocok. */
+  async findPublicApplicationStatus(emailOrNim: string) {
+    const key = emailOrNim.trim().toLowerCase();
+    if (!key) throw new BadRequestException("Email atau NIM wajib diisi.");
+    const apps = await this.prisma.application.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { emailKontak: { contains: key, mode: "insensitive" } },
+          { nim: { equals: key, mode: "insensitive" } },
+        ],
+      },
+      include: { period: { select: { id: true, posisi: true, mataKuliah: true, tenggat: true, status: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return apps.map((a) => ({
+      id: a.id,
+      status: a.status,
+      catatanPenilaian: a.catatanPenilaian,
+      posisi: a.period?.posisi,
+      mataKuliah: a.period?.mataKuliah,
+      tenggat: a.period?.tenggat,
+      periodeStatus: a.period?.status,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      namaLengkap: a.namaLengkap,
+      emailKontak: a.emailKontak,
+      nim: a.nim,
+    }));
+  }
+
   async updateStatus(id: string, status: string, catatan: string | undefined, actorId: string) {
     const app = await this.prisma.application.findUnique({ where: { id }, include: { period: true } });
     if (!app) throw new NotFoundException("Lamaran tidak ditemukan");

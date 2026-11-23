@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query } from "@nestjs/common";
 import { RecruitmentService } from "./recruitment.service";
 
 /**
@@ -17,5 +17,10 @@ export class RecruitmentPublicController {
   @Post("applications")
   apply(@Body() body: any) {
     return this.svc.applyPublic(body);
+  }
+
+  @Get("status")
+  status(@Query("email") email: string, @Query("nim") nim: string) {
+    return this.svc.findPublicApplicationStatus(email || nim || "");
   }
 }

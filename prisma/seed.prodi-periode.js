@@ -85,6 +85,7 @@ async function main() {
   //    tidak muncul saat halaman difilter per periode.
   const periodScoped = [
     ["recruitmentPeriod", "lowongan rekrutmen"],
+    ["issue", "kendala"],
     ["schedule", "jadwal"],
     ["mataKuliah", "mata kuliah"],
     ["lab", "lab"],

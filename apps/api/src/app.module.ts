@@ -18,8 +18,9 @@ import { RecruitmentModule } from "./recruitment/recruitment.module";
 import { FilesModule } from "./files/files.module";
 import { ProdiModule } from "./prodi/prodi.module";
 import { PeriodeModule } from "./periode/periode.module";
+import { SystemBugModule } from "./system-bug/system-bug.module";
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, HealthModule, AuditModule, LabsModule, SchedulesModule, CoursesModule, BookingsModule, NotificationsModule, IssuesModule, InventoryModule, AttendanceModule, ReportsModule, RecruitmentModule, FilesModule, ProdiModule, PeriodeModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, HealthModule, AuditModule, LabsModule, SchedulesModule, CoursesModule, BookingsModule, NotificationsModule, IssuesModule, InventoryModule, AttendanceModule, ReportsModule, RecruitmentModule, FilesModule, ProdiModule, PeriodeModule, SystemBugModule],
 })
 export class AppModule {}

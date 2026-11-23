@@ -37,6 +37,7 @@ const NAV: NavItem[] = [
   { href: "/reports", label: "Laporan", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan" },
   { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Wawasan" },
   { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
+  { href: "/bugs", label: "Pantau Bug", icon: "alert", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
 ];
 

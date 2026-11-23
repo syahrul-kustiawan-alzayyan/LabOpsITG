@@ -54,19 +54,20 @@ export default function KoordinatorPage() {
       setMe(meRes.user);
 
       const per = withPeriode({});
-      const todayUrl = "/reports/today" + (Object.keys(per).length ? "?" + new URLSearchParams(per as Record<string, string>).toString() : "");
-      const dashUrl = "/reports/dashboard" + (Object.keys(per).length ? "?" + new URLSearchParams(per as Record<string, string>).toString() : "");
-      const coursesUrl = "/courses" + (Object.keys(per).length ? "?" + new URLSearchParams(per as Record<string, string>).toString() : "");
+      const params = new URLSearchParams(per as Record<string, string>);
+      const todayUrl = "/reports/today?" + params.toString();
+      const dashUrl = "/reports/dashboard?" + params.toString();
+      const coursesUrl = "/courses?" + params.toString();
       const [t, d, l, c, inv, p, apps, pendingBookings, issueList] = await Promise.all([
         api<any>(todayUrl),
         api<any>(dashUrl),
-        api<any[]>("/labs"),
+        api<any[]>("/labs?" + params.toString()),
         api<any[]>(coursesUrl),
-        api<any[]>("/inventory/summary").catch(() => []),
-        api<any[]>("/recruitment/periods").catch(() => []),
-        api<any[]>("/recruitment/applications").catch(() => []),
+        api<any[]>("/inventory/summary?" + params.toString()).catch(() => []),
+        api<any[]>("/recruitment/periods?" + params.toString()).catch(() => []),
+        api<any[]>("/recruitment/applications?" + params.toString()).catch(() => []),
         api<any[]>("/bookings?status=DIAJUKAN&limit=5").catch(() => []),
-        api<any[]>("/issues?limit=8").catch(() => []),
+        api<any[]>("/issues?limit=8&" + params.toString()).catch(() => []),
       ]);
       if (!alive) return;
 

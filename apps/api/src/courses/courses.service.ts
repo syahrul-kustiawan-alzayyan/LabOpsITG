@@ -54,6 +54,7 @@ export class CoursesService {
       include: {
         dosen: { select: PERSONEL_SELECT },
         instruktur: { select: PERSONEL_SELECT },
+        prodi: { select: { id: true, kode: true, nama: true, status: true } },
         schedules: {
           where: { deletedAt: null, status: "AKTIF" },
           include: { lab: { select: { id: true, kode: true, nama: true } } },
@@ -71,6 +72,7 @@ export class CoursesService {
       include: {
         dosen: { select: PERSONEL_SELECT },
         instruktur: { select: PERSONEL_SELECT },
+        prodi: { select: { id: true, kode: true, nama: true, status: true } },
         schedules: {
           where: { deletedAt: null, status: "AKTIF" },
           include: { lab: { select: { id: true, kode: true, nama: true } } },
@@ -103,6 +105,7 @@ export class CoursesService {
     for (const k of kelas) await this.assertNoConflict(k);
 
     const periodeId = data?.periodeId || (await this.currentPeriodeId());
+    const prodiId = data?.prodiId || null;
 
     const id = await this.prisma.$transaction(async (tx) => {
       const course = await tx.mataKuliah.create({
@@ -114,6 +117,7 @@ export class CoursesService {
           dosenId,
           instrukturId,
           asistenIds,
+          prodiId,
           deskripsi: data?.deskripsi ? String(data.deskripsi) : null,
           periodeId,
         },
@@ -157,6 +161,7 @@ export class CoursesService {
     const asistenIds = data?.asistenIds !== undefined ? this.cleanIds(data.asistenIds) : existing.asistenIds;
     const status = data?.status !== undefined ? data.status : existing.status;
     if (!["AKTIF", "NONAKTIF"].includes(status)) throw new BadRequestException("Status mata kuliah tidak valid");
+    const prodiId = data?.prodiId !== undefined ? data.prodiId || null : existing.prodiId;
     await this.validatePersonel({ dosenId, instrukturId, asistenIds });
 
     await this.prisma.$transaction(async (tx) => {
@@ -170,6 +175,7 @@ export class CoursesService {
           dosenId,
           instrukturId,
           asistenIds,
+          prodiId,
           status,
           deskripsi: data?.deskripsi !== undefined ? data.deskripsi || null : existing.deskripsi,
         },
@@ -382,7 +388,13 @@ export class CoursesService {
       return {
         ...rest,
         asisten: (course.asistenIds || []).map((id: string) => map[id]).filter(Boolean),
-        kelas: schedules,
+        // Urutkan kelas A, B, C, ... agar tampilan konsisten
+        kelas: [...(schedules || [])].sort((a: any, b: any) =>
+          String(a.kelas || "").localeCompare(String(b.kelas || ""), "id", {
+            numeric: true,
+            sensitivity: "base",
+          }),
+        ),
       };
     });
   }

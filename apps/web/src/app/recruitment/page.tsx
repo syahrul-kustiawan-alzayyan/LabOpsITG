@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, fileUrl, uploadFile, getSelectedPeriodeId } from "@/lib/api";
+import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 
 const STATUS = ["DIAJUKAN", "DIPROSES", "WAWANCARA", "DITERIMA", "DITOLAK", "CADANGAN"];
@@ -63,20 +63,21 @@ export default function RecruitmentPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // Rekrutmen bersifat global (sama seperti halaman informasi publik), jadi
-      // tidak difilter periode akademik. Filter periode membuat lowongan lama
-      // yang periodeId-nya kosong tidak muncul saat periode tertentu dipilih.
-      const [p, m] = await Promise.all([api<any[]>("/recruitment/periods"), api<{ user: any }>("/auth/me")]);
+      // Data rekrutmen mengikuti periode akademik yang dipilih di sidebar.
+      const params = new URLSearchParams(withPeriode({}) as Record<string, string>);
+      const query = params.toString();
+      const suffix = query ? `?${query}` : "";
+      const [p, m] = await Promise.all([api<any[]>(`/recruitment/periods${suffix}`), api<{ user: any }>("/auth/me")]);
       setPeriods(p);
       setMe(m.user);
       const mineRes = await api<any[]>("/recruitment/applications/mine").catch(() => []);
       setMine(mineRes);
       if (["COORDINATOR", "ADMIN_SYSTEM", "KAPRODI"].includes(m.user.role)) {
-        setApplications(await api<any[]>("/recruitment/applications").catch(() => []));
+        setApplications(await api<any[]>(`/recruitment/applications${suffix}`).catch(() => []));
       }
       // Pilihan mata kuliah untuk membuka lowongan diambil dari data mata kuliah.
       if (["COORDINATOR", "ADMIN_SYSTEM"].includes(m.user.role)) {
-        setCourses(await api<any[]>("/courses").catch(() => []));
+        setCourses(await api<any[]>(`/courses${suffix}`).catch(() => []));
       }
     } catch (e: any) {
       setMsg({ type: "danger", text: e.message });
@@ -87,6 +88,13 @@ export default function RecruitmentPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  // Muat ulang rekrutmen saat periode diganti dari sidebar
+  useEffect(() => {
+    const handler = () => load();
+    window.addEventListener("labops:periode-changed", handler);
+    return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
   // Tautan langsung dari dasbor koordinator: /recruitment?tab=kelola

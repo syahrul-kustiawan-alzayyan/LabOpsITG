@@ -14,7 +14,7 @@ export class LabsService {
 
   findOne(id: string) { return this.prisma.lab.findUnique({ where: { id } }); }
 
-  async create(data: { kode: string; nama: string; kapasitas: number; lokasi: string }, actorId?: string) {
+  async create(data: { kode: string; nama: string; kapasitas: number; lokasi: string; foto?: string }, actorId?: string) {
     const exists = await this.prisma.lab.findUnique({ where: { kode: data.kode } });
     if (exists) throw new BadRequestException("Kode lab sudah ada");
     const current = await this.prisma.periode.findFirst({ where: { isCurrent: true }, select: { id: true } });
@@ -29,8 +29,13 @@ export class LabsService {
     return lab;
   }
 
-  async update(id: string, data: { nama?: string; kapasitas?: number; lokasi?: string; status?: any }, actorId?: string) {
+  async update(id: string, data: { nama?: string; kapasitas?: number; lokasi?: string; status?: any; foto?: string; kode?: string }, actorId?: string) {
     const before = await this.prisma.lab.findUnique({ where: { id } });
+    if (!before) throw new BadRequestException("Lab tidak ditemukan");
+    if (data.kode && data.kode !== before.kode) {
+      const exists = await this.prisma.lab.findUnique({ where: { kode: data.kode } });
+      if (exists) throw new BadRequestException("Kode lab sudah digunakan oleh lab lain");
+    }
     const lab = await this.prisma.lab.update({ where: { id }, data });
     if (actorId) await this.audit.log({ actorId, action: "UPDATE_LAB", objectType: "Lab", objectId: id, oldValue: before, newValue: lab });
     return lab;

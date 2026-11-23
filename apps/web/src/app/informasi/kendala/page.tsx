@@ -25,6 +25,21 @@ const EMPTY = {
   nim: "",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  BARU: "Baru",
+  DIVERIFIKASI: "Diverifikasi",
+  DALAM_PENANGANAN: "Ditangani",
+  SELESAI: "Selesai",
+  DITOLAK: "Ditolak",
+};
+const STATUS_BADGE: Record<string, string> = {
+  BARU: "badge-warning",
+  DIVERIFIKASI: "badge-info",
+  DALAM_PENANGANAN: "badge-info",
+  SELESAI: "badge-success",
+  DITOLAK: "badge-danger",
+};
+
 function fmtDateTime(value?: string | null) {
   if (!value) return "-";
   return new Date(value).toLocaleString("id-ID", {
@@ -44,6 +59,12 @@ export default function KendalaInfoPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<{ nomorTiket: string; createdAt: string } | null>(null);
+
+  const [statusNomor, setStatusNomor] = useState("");
+  const [statusIdentitas, setStatusIdentitas] = useState("");
+  const [statusResult, setStatusResult] = useState<any>(null);
+  const [statusError, setStatusError] = useState("");
+  const [statusLoading, setStatusLoading] = useState(false);
 
   useEffect(() => {
     api<any[]>("/labs").then(setLabs).catch(() => setLabs([]));
@@ -90,6 +111,26 @@ export default function KendalaInfoPage() {
       setMsg({ type: "danger", text: err.message });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function checkStatus(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusError("");
+    setStatusResult(null);
+    setStatusLoading(true);
+    try {
+      const q = new URLSearchParams({ email: statusIdentitas });
+      const res = await api<any>(
+        `/public/issues/status/${encodeURIComponent(statusNomor.trim())}?${q}`,
+        {},
+        false,
+      );
+      setStatusResult(res);
+    } catch (err: any) {
+      setStatusError(err.message);
+    } finally {
+      setStatusLoading(false);
     }
   }
 
@@ -302,6 +343,84 @@ export default function KendalaInfoPage() {
               <Link href="/informasi/peminjaman" className="btn btn-secondary btn-sm">
                 <Icon name="booking" size={15} /> Ajukan peminjaman
               </Link>
+            </div>
+
+            <div className="card">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title">Cek status tiket kendala</h2>
+                  <p className="card-note">Masukkan nomor tiket serta email atau NIM yang dicantumkan saat melaporkan.</p>
+                </div>
+                <Icon name="search" size={18} />
+              </div>
+
+              <form onSubmit={checkStatus} className="form-grid">
+                <div className="field">
+                  <label htmlFor="ks-nomor">Nomor tiket</label>
+                  <input
+                    id="ks-nomor"
+                    className="input"
+                    placeholder="KDL-XXXXXX-XXXXXX"
+                    value={statusNomor}
+                    onChange={(e) => setStatusNomor(e.target.value.toUpperCase())}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="ks-identitas">Email atau NIM</label>
+                  <input
+                    id="ks-identitas"
+                    className="input"
+                    placeholder="Email atau NIM pelapor"
+                    value={statusIdentitas}
+                    onChange={(e) => setStatusIdentitas(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <button className="btn btn-secondary" type="submit" disabled={statusLoading}>
+                    <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
+                  </button>
+                </div>
+              </form>
+
+              {statusError && (
+                <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
+                  {statusError}
+                </div>
+              )}
+
+              {statusResult && (
+                <div className="status-result">
+                  <div className="status-result-head">
+                    <code className="code-value">{statusResult.nomorTiket}</code>
+                    <span className={`badge ${STATUS_BADGE[statusResult.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[statusResult.status] || statusResult.status}
+                    </span>
+                  </div>
+                  <dl className="status-list">
+                    <div>
+                      <dt>Kategori</dt>
+                      <dd>{statusResult.kategori}</dd>
+                    </div>
+                    <div>
+                      <dt>Laboratorium</dt>
+                      <dd>{statusResult.lab ? `${statusResult.lab.kode} — ${statusResult.lab.nama}` : "-"}</dd>
+                    </div>
+                    <div>
+                      <dt>Pelapor</dt>
+                      <dd>{statusResult.namaPelapor || "-"} {statusResult.nim ? `(NIM ${statusResult.nim})` : ""}</dd>
+                    </div>
+                    <div>
+                      <dt>Deskripsi</dt>
+                      <dd>{statusResult.deskripsi}</dd>
+                    </div>
+                  </dl>
+                  <p className="field-hint" style={{ marginTop: 10 }}>
+                    Terakhir diperbarui {new Date(statusResult.updatedAt).toLocaleString("id-ID")}.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>

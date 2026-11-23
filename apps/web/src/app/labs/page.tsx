@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
+import { api, uploadFile, fileUrl, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
 
-const EMPTY = { kode: "", nama: "", kapasitas: 30, lokasi: "" };
+const EMPTY = { kode: "", nama: "", kapasitas: 30, lokasi: "", foto: "" };
 
 export default function LabsPage() {
   const [labs, setLabs] = useState<any[]>([]);
@@ -17,6 +17,7 @@ export default function LabsPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [editLab, setEditLab] = useState<any>(null);
   const [editForm, setEditForm] = useState<any>({});
+  const [editMsg, setEditMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const isAdmin = me?.role === "ADMIN_SYSTEM";
@@ -68,12 +69,20 @@ export default function LabsPage() {
     return map;
   }, [labs, schedules, inventory]);
 
+  async function uploadPhoto(file: File) {
+    const data = await uploadFile(file);
+    return data.url;
+  }
+
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
     try {
-      await api("/labs", { method: "POST", body: { ...form, kapasitas: Number(form.kapasitas) } });
-      setMsg({ type: "success", text: `Lab ${form.kode} dibuat beserta QR statisnya.` });
+      let fotoUrl = form.foto;
+      if (form._fotoFile) {
+        fotoUrl = await uploadPhoto(form._fotoFile);
+      }
+      await api("/labs", { method: "POST", body: { ...form, foto: fotoUrl || undefined, kapasitas: Number(form.kapasitas) } });
       setForm(EMPTY);
       setShowForm(false);
       load();
@@ -85,24 +94,29 @@ export default function LabsPage() {
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editLab) return;
+    setEditMsg(null);
     try {
-      await api(`/labs/${editLab.id}`, { method: "PUT", body: { ...editForm, kapasitas: Number(editForm.kapasitas) } });
-      setMsg({ type: "success", text: `Data ${editLab.kode} diperbarui.` });
-      setEditLab(null);
-      load();
+      let fotoUrl = editForm.foto;
+      if (editForm._fotoFile) {
+        fotoUrl = await uploadPhoto(editForm._fotoFile);
+      }
+      const body: any = {
+        kode: editForm.kode,
+        nama: editForm.nama,
+        kapasitas: Number(editForm.kapasitas),
+        lokasi: editForm.lokasi,
+        status: editForm.status,
+      };
+      if (fotoUrl) body.foto = fotoUrl;
+      await api(`/labs/${editLab.id}`, { method: "PUT", body });
+      setEditMsg({ type: "success", text: `Data ${editLab.kode} diperbarui.` });
+      // Tunggu sebentar agar pesan sukses terbaca sebelum tutup modal
+      setTimeout(() => {
+        setEditLab(null);
+        load();
+      }, 800);
     } catch (err: any) {
-      setMsg({ type: "danger", text: err.message });
-    }
-  }
-
-  async function regenerateQr(lab: any) {
-    if (!window.confirm(`Buat ulang token QR statis untuk ${lab.kode}? QR cetak lama tidak berlaku.`)) return;
-    try {
-      await api(`/labs/${lab.id}/regenerate-qr`, { method: "PATCH" });
-      setMsg({ type: "success", text: "Token QR lab dibuat ulang. Cetak ulang QR yang lama." });
-      load();
-    } catch (err: any) {
-      setMsg({ type: "danger", text: err.message });
+      setEditMsg({ type: "danger", text: err?.message || "Gagal menyimpan perubahan." });
     }
   }
 
@@ -117,15 +131,6 @@ export default function LabsPage() {
     }
   }
 
-  async function copyToken(token: string) {
-    try {
-      await navigator.clipboard.writeText(token);
-      setMsg({ type: "success", text: "Token QR disalin ke papan klip." });
-    } catch {
-      setMsg({ type: "danger", text: "Tidak dapat menyalin token di peramban ini." });
-    }
-  }
-
   const totalKapasitas = labs.reduce((sum, l) => sum + (l.kapasitas || 0), 0);
   const totalSesi = schedules.length;
   const totalAset = inventory.length;
@@ -135,7 +140,7 @@ export default function LabsPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Manajemen Lab</h1>
-          <p className="page-subtitle">Kapasitas, lokasi, status, dan token QR statis setiap laboratorium.</p>
+          <p className="page-subtitle">Kapasitas, lokasi, dan status setiap laboratorium.</p>
         </div>
         {canManageLab && (
           <div className="page-actions">
@@ -188,7 +193,7 @@ export default function LabsPage() {
           <div className="card-head">
             <div>
               <h2 className="card-title">Lab baru</h2>
-              <p className="card-note">QR statis dibuat otomatis untuk absensi cadangan di ruang lab.</p>
+              <p className="card-note">Isi data laboratorium untuk dikelola.</p>
             </div>
           </div>
           <form onSubmit={create} className="form-row">
@@ -207,6 +212,16 @@ export default function LabsPage() {
             <div className="field">
               <label htmlFor="lab-lokasi">Lokasi</label>
               <input id="lab-lokasi" className="input" placeholder="Gedung C, lantai 3" value={form.lokasi} onChange={(e) => setForm({ ...form, lokasi: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="lab-foto">Foto lab</label>
+              <input id="lab-foto" type="file" accept="image/*" onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setForm({ ...form, _fotoFile: file });
+              }} />
+              {form._fotoFile && (
+                <p className="field-hint" style={{ marginTop: 4 }}>{form._fotoFile.name} · {(form._fotoFile.size / 1024).toFixed(1)} KB</p>
+              )}
             </div>
             <div className="field" style={{ justifyContent: "flex-end" }}>
               <button className="btn" type="submit">
@@ -242,6 +257,12 @@ export default function LabsPage() {
                   <span className={`badge ${lab.status === "AKTIF" ? "badge-success" : "badge-muted"}`}>{lab.status.toLowerCase()}</span>
                 </div>
 
+                {lab.foto && (
+                  <div className="lab-photo" style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid var(--line)" }}>
+                    <img src={fileUrl(lab.foto)} alt={lab.kode} style={{ width: "100%", height: 120, objectFit: "cover", display: "block" }} />
+                  </div>
+                )}
+
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   <div>
                     <div className="stat-label">Lokasi</div>
@@ -263,48 +284,17 @@ export default function LabsPage() {
                   </div>
                 </div>
 
-                <div style={{ borderTop: "1px dashed var(--line)", paddingTop: 10 }}>
-                  <div className="stat-label" style={{ marginBottom: 4 }}>
-                    Token QR statis
-                  </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <code
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        fontSize: 13.5,
-                        background: "var(--surface-2)",
-                        padding: "4px 7px",
-                        borderRadius: 4,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        flex: 1,
-                      }}
-                    >
-                      {lab.qrToken}
-                    </code>
-                    <button className="btn btn-ghost btn-sm" onClick={() => copyToken(lab.qrToken)} aria-label="Salin token QR">
-                      <Icon name="qr" size={14} />
-                    </button>
-                  </div>
-                  <p className="field-hint" style={{ marginTop: 4 }}>
-                    Dipakai hanya saat tidak ada QR sesi. Absensi tetap wajib peserta terdaftar.
-                  </p>
-                </div>
-
                 {canManageLab && (
                   <div className="table-actions" style={{ marginTop: "auto" }}>
                     <button
                       className="btn btn-secondary btn-sm"
                       onClick={() => {
+                        setEditMsg(null);
                         setEditLab(lab);
-                        setEditForm({ nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status });
+                        setEditForm({ kode: lab.kode, nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status, foto: lab.foto || "" });
                       }}
                     >
                       Ubah
-                    </button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => regenerateQr(lab)}>
-                      QR baru
                     </button>
                     <button className="btn btn-danger btn-sm" onClick={() => remove(lab)}>
                       Nonaktifkan
@@ -318,45 +308,107 @@ export default function LabsPage() {
       )}
 
       {editLab && (
-        <div className="panel reveal">
-          <div className="card-head">
-            <div>
-              <h3 className="panel-title" style={{ margin: 0 }}>
-                Ubah {editLab.kode}
-              </h3>
-              <p className="card-note">Kode lab tidak dapat diubah agar riwayat tetap konsisten.</p>
-            </div>
-            <button className="icon-btn" onClick={() => setEditLab(null)} aria-label="Tutup">
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-          <form onSubmit={saveEdit} className="form-row">
-            <div className="field">
-              <label htmlFor="edit-nama">Nama</label>
-              <input id="edit-nama" className="input" value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} required />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-kapasitas">Kapasitas</label>
-              <input id="edit-kapasitas" className="input" type="number" min={1} value={editForm.kapasitas} onChange={(e) => setEditForm({ ...editForm, kapasitas: e.target.value })} required />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-lokasi">Lokasi</label>
-              <input id="edit-lokasi" className="input" value={editForm.lokasi} onChange={(e) => setEditForm({ ...editForm, lokasi: e.target.value })} required />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-status">Status</label>
-              <select id="edit-status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
-                <option value="AKTIF">Aktif</option>
-                <option value="NONAKTIF">Nonaktif</option>
-              </select>
-            </div>
-            <div className="field" style={{ justifyContent: "flex-end" }}>
-              <button className="btn" type="submit">
-                Simpan perubahan
+        <>
+          <div
+            className="fixed inset-0 z-50"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 50,
+              background: "rgba(16, 32, 31, 0.45)",
+              backdropFilter: "blur(4px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 24,
+            }}
+            onClick={() => setEditLab(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditLab(null);
+            }}
+            tabIndex={-1}
+          >
+            <div
+              className="bg-surface rounded-xl border border-line shadow-2xl w-full max-w-md"
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--line)",
+                borderRadius: 10,
+                boxShadow:
+                  "0 24px 48px -12px rgba(16, 32, 31, 0.4), 0 8px 16px -8px rgba(16, 32, 31, 0.2)",
+                maxWidth: 480,
+                width: "100%",
+                padding: 20,
+                position: "relative",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                className="icon-btn"
+                onClick={() => setEditLab(null)}
+                aria-label="Tutup"
+                style={{
+                  position: "absolute",
+                  top: 10,
+                  right: 12,
+                }}
+              >
+                <Icon name="close" size={16} />
               </button>
+              <div>
+                <h3 className="panel-title" style={{ margin: 0 }}>
+                  Ubah {editLab.kode}
+                </h3>
+                <p className="card-note">Kode lab dapat diubah, namun pastikan kode baru belum digunakan oleh lab lain.</p>
+              </div>
+              {editMsg && (
+                <div className={`alert alert-${editMsg.type}`} role="status" style={{ marginBottom: 10 }}>
+                  {editMsg.text}
+                </div>
+              )}
+              <form onSubmit={saveEdit} className="form-row" style={{ marginTop: 14 }}>
+                <div className="field">
+                  <label htmlFor="edit-kode">Kode lab</label>
+                  <input id="edit-kode" className="input" value={editForm.kode} onChange={(e) => setEditForm({ ...editForm, kode: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-nama">Nama</label>
+                  <input id="edit-nama" className="input" value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-kapasitas">Kapasitas</label>
+                  <input id="edit-kapasitas" className="input" type="number" min={1} value={editForm.kapasitas} onChange={(e) => setEditForm({ ...editForm, kapasitas: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-lokasi">Lokasi</label>
+                  <input id="edit-lokasi" className="input" value={editForm.lokasi} onChange={(e) => setEditForm({ ...editForm, lokasi: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-foto">Foto lab</label>
+                  <input id="edit-foto" type="file" accept="image/*" onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) setEditForm({ ...editForm, _fotoFile: file });
+                  }} />
+                  {editForm._fotoFile && (
+                    <p className="field-hint" style={{ marginTop: 4 }}>{editForm._fotoFile.name} · {(editForm._fotoFile.size / 1024).toFixed(1)} KB</p>
+                  )}
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-status">Status</label>
+                  <select id="edit-status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+                    <option value="AKTIF">Aktif</option>
+                    <option value="NONAKTIF">Nonaktif</option>
+                  </select>
+                </div>
+                <div className="field" style={{ justifyContent: "flex-end" }}>
+                  <button className="btn" type="submit">
+                    Simpan perubahan
+                  </button>
+                </div>
+              </form>
             </div>
-          </form>
-        </div>
+          </div>
+        </>
       )}
     </>
   );

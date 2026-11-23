@@ -1,8 +1,8 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 
@@ -31,47 +31,57 @@ export default function DashboardPage() {
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     let alive = true;
-    async function load() {
-      try {
-        const meRes = await api<{ user: any }>("/auth/me");
-        if (!alive) return;
-        setMe(meRes.user);
-        const manager = ["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(meRes.user.role);
+    try {
+      const meRes = await api<{ user: any }>("/auth/me");
+      if (!alive) return;
+      setMe(meRes.user);
+      const manager = ["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(meRes.user.role);
 
-        const [t, l, mySch, myBookings] = await Promise.all([
-          api<Today>("/reports/today"),
-          api<any[]>("/labs"),
-          api<any[]>("/schedules/mine").catch(() => []),
-          api<any[]>("/bookings?limit=50"),
+      const per = withPeriode({});
+      const params = new URLSearchParams(per as Record<string, string>);
+      const [t, l, mySch, myBookings] = await Promise.all([
+        api<Today>(`/reports/today?${params.toString()}`),
+        api<any[]>("/labs"),
+        api<any[]>("/schedules/mine").catch(() => []),
+        api<any[]>(`/bookings?limit=50&${params.toString()}`),
+      ]);
+      if (!alive) return;
+      setToday(t);
+      setLabs(l);
+      setMine(mySch);
+      setBookings(myBookings);
+
+      if (manager) {
+        const [p, i] = await Promise.all([
+          api<any[]>(`/bookings?status=DIAJUKAN&limit=8&${params.toString()}`),
+          api<any[]>(`/issues?limit=8&${params.toString()}`),
         ]);
         if (!alive) return;
-        setToday(t);
-        setLabs(l);
-        setMine(mySch);
-        setBookings(myBookings);
-
-        if (manager) {
-          const [p, i] = await Promise.all([
-            api<any[]>("/bookings?status=DIAJUKAN&limit=8"),
-            api<any[]>("/issues?limit=8"),
-          ]);
-          if (!alive) return;
-          setPending(p);
-          setIssues(i.filter((x) => !["SELESAI", "DITOLAK"].includes(x.status)));
-        }
-      } catch {
-        /* Chrome menangani redirect bila sesi habis */
-      } finally {
-        if (alive) setLoading(false);
+        setPending(p);
+        setIssues(i.filter((x) => !["SELESAI", "DITOLAK"].includes(x.status)));
       }
+    } catch {
+      /* Chrome menangani redirect bila sesi habis */
+    } finally {
+      if (alive) setLoading(false);
     }
-    load();
-    return () => {
-      alive = false;
-    };
   }, []);
+
+  // Muat dashboard saat pertama kali render
+  useEffect(() => {
+    let alive = true;
+    load().then(() => { alive = false; });
+    return () => { alive = false; };
+  }, [load]);
+
+  // Muat ulang dashboard saat periode diganti dari sidebar
+  useEffect(() => {
+    const handler = () => load();
+    window.addEventListener("labops:periode-changed", handler);
+    return () => window.removeEventListener("labops:periode-changed", handler);
+  }, [load]);
 
   const isStaff = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role);
   const manager = me && ["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(me.role);

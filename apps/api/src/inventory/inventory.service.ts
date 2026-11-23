@@ -80,7 +80,8 @@ export class InventoryService {
     return results;
   }
 
-  summary() {
-    return this.prisma.inventoryItem.groupBy({ by: ["labId", "kondisi"], where: { deletedAt: null }, _count: { _all: true } });
+  summary(periodeId?: string) {
+    const perFilter = periodeId ? { periodeId } : {};
+    return this.prisma.inventoryItem.groupBy({ by: ["labId", "kondisi"], where: { deletedAt: null, ...perFilter }, _count: { _all: true } });
   }
 }

@@ -16,15 +16,15 @@ export class ReportsService {
     const [pendingBookings, approvedToday, openIssues, overdueIssues, sessions, attendanceToday, labsActive] = await Promise.all([
       this.prisma.booking.count({ where: { status: "DIAJUKAN", deletedAt: null, ...perFilter } }),
       this.prisma.booking.count({ where: { status: "DISETUJUI", deletedAt: null, tanggal: { gte: today, lt: tomorrow }, ...perFilter } }),
-      this.prisma.issue.count({ where: { deletedAt: null, status: { in: ["BARU", "DIVERIFIKASI", "DALAM_PENANGANAN"] } } }),
-      this.prisma.issue.count({ where: { deletedAt: null, status: { notIn: ["SELESAI", "DITOLAK"] }, dueAt: { lt: today } } }),
+      this.prisma.issue.count({ where: { deletedAt: null, status: { in: ["BARU", "DIVERIFIKASI", "DALAM_PENANGANAN"] }, ...perFilter } }),
+      this.prisma.issue.count({ where: { deletedAt: null, status: { notIn: ["SELESAI", "DITOLAK"] }, dueAt: { lt: today }, ...perFilter } }),
       this.prisma.schedule.findMany({
         where: { hari, deletedAt: null, status: "AKTIF", tanggalMulai: { lte: today }, tanggalSelesai: { gte: today }, ...perFilter },
         include: { lab: { select: { kode: true, nama: true } }, pengampu: { select: { nama: true } } },
         orderBy: { jamMulai: "asc" },
       }),
       this.prisma.attendance.count({ where: { scannedAt: { gte: today, lt: tomorrow }, deletedAt: null, ...perFilter } }),
-      this.prisma.lab.count({ where: { status: "AKTIF", deletedAt: null } }),
+      this.prisma.lab.count({ where: { status: "AKTIF", deletedAt: null, ...perFilter } }),
     ]);
 
     const enrolled = sessions.length
@@ -49,13 +49,13 @@ export class ReportsService {
     const perFilter = periodeId ? { periodeId } : {};
 
     const [users, labs, schedules, bookings, issues, attendance, inventory] = await Promise.all([
-      this.prisma.user.count({ where: { deletedAt: null, status: "ACTIVE" } }),
-      this.prisma.lab.count({ where: { deletedAt: null, status: "AKTIF" } }),
+      this.prisma.user.count({ where: { deletedAt: null, status: "ACTIVE", ...perFilter } }),
+      this.prisma.lab.count({ where: { deletedAt: null, status: "AKTIF", ...perFilter } }),
       this.prisma.schedule.count({ where: { deletedAt: null, status: "AKTIF", ...perFilter } }),
       this.prisma.booking.groupBy({ by: ["status"], where: { deletedAt: null, ...perFilter }, _count: { _all: true } }),
-      this.prisma.issue.groupBy({ by: ["status"], where: { deletedAt: null }, _count: { _all: true } }),
+      this.prisma.issue.groupBy({ by: ["status"], where: { deletedAt: null, ...perFilter }, _count: { _all: true } }),
       this.prisma.attendance.groupBy({ by: ["status"], where: { deletedAt: null, ...perFilter }, _count: { _all: true } }),
-      this.prisma.inventoryItem.groupBy({ by: ["kondisi"], where: { deletedAt: null }, _count: { _all: true } }),
+      this.prisma.inventoryItem.groupBy({ by: ["kondisi"], where: { deletedAt: null, ...perFilter }, _count: { _all: true } }),
     ]);
     const bookingMap: Record<string, number> = {};
     for (const b of bookings) bookingMap[b.status] = b._count._all;

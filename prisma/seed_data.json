@@ -499,17 +499,6 @@
     },
     {
       "labKode": "C208 C2Lab2",
-      "mataKuliah": "Praktikum Rekayasa & Arsitektur Basis Data",
-      "kelas": "A",
-      "dosen": null,
-      "hari": 3,
-      "jamMulai": "11:20",
-      "jamSelesai": "14:10",
-      "smt": "3",
-      "prodi": "SI"
-    },
-    {
-      "labKode": "C208 C2Lab2",
       "mataKuliah": "Praktikum Manajemen Proyek Sistem Informasi",
       "kelas": "A",
       "dosen": null,
@@ -528,28 +517,6 @@
       "jamMulai": "08:00",
       "jamSelesai": "10:50",
       "smt": "5",
-      "prodi": "SI"
-    },
-    {
-      "labKode": "C208 C2Lab2",
-      "mataKuliah": "Praktikum Konfigurasi & Implementasi Sistem Enterprise",
-      "kelas": "A",
-      "dosen": null,
-      "hari": 4,
-      "jamMulai": "11:20",
-      "jamSelesai": "14:10",
-      "smt": "5",
-      "prodi": "SI"
-    },
-    {
-      "labKode": "C208 C2Lab2",
-      "mataKuliah": "Praktikum Teknologi &  Lingkungan Kerja Digital",
-      "kelas": "A",
-      "dosen": null,
-      "hari": 4,
-      "jamMulai": "14:40",
-      "jamSelesai": "17:30",
-      "smt": "1",
       "prodi": "SI"
     },
     {
@@ -686,17 +653,6 @@
     },
     {
       "labKode": "D201",
-      "mataKuliah": "Praktikum Sistem & Teknologi Informasi",
-      "kelas": "B",
-      "dosen": null,
-      "hari": 4,
-      "jamMulai": "14:40",
-      "jamSelesai": "17:30",
-      "smt": "1",
-      "prodi": "INF"
-    },
-    {
-      "labKode": "D201",
       "mataKuliah": "Praktikum Analisis dan Perancangan Sistem Informasi",
       "kelas": "B",
       "dosen": null,
@@ -705,50 +661,6 @@
       "jamSelesai": "10:50",
       "smt": "3",
       "prodi": "SI"
-    },
-    {
-      "labKode": "D202",
-      "mataKuliah": "Praktikum Jaringan Komputer",
-      "kelas": "A",
-      "dosen": null,
-      "hari": 1,
-      "jamMulai": "14:40",
-      "jamSelesai": "17:30",
-      "smt": "3",
-      "prodi": "INF"
-    },
-    {
-      "labKode": "D202",
-      "mataKuliah": "Praktikum Jaringan Komputer",
-      "kelas": "D",
-      "dosen": null,
-      "hari": 3,
-      "jamMulai": "08:00",
-      "jamSelesai": "10:50",
-      "smt": "3",
-      "prodi": "INF"
-    },
-    {
-      "labKode": "D202",
-      "mataKuliah": "Praktikum Jaringan Komputer",
-      "kelas": "C",
-      "dosen": null,
-      "hari": 3,
-      "jamMulai": "11:20",
-      "jamSelesai": "14:10",
-      "smt": "3",
-      "prodi": "INF"
-    },
-    {
-      "labKode": "D202",
-      "mataKuliah": "Praktikum Jaringan Komputer",
-      "kelas": "B",
-      "dosen": null,
-      "hari": 3,
-      "jamMulai": "14:40",
-      "jamSelesai": "17:30",
-      "smt": "3",
-      "prodi": "INF"
     },
     {
       "labKode": "F103",

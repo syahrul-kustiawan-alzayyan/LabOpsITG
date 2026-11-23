@@ -16,7 +16,7 @@ export class InventoryController {
 
   @Get("summary")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER")
-  summary() { return this.svc.summary(); }
+  summary(@Query() q: any) { return this.svc.summary(q.periodeId); }
 
   @Get(":id")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN")

@@ -22,6 +22,27 @@ const APPLICANT_TYPE: Record<string, string> = {
   ASISTEN_DOSEN: "Asisten Dosen",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  DIAJUKAN: "Diajukan",
+  DIPROSES: "Diproses",
+  WAWANCARA: "Wawancara",
+  DITERIMA: "Diterima",
+  DITOLAK: "Ditolak",
+  CADANGAN: "Cadangan",
+  DIBUKA: "Dibuka",
+  DITUTUP: "Ditutup",
+};
+const STATUS_BADGE: Record<string, string> = {
+  DIAJUKAN: "badge-warning",
+  DIPROSES: "badge-info",
+  WAWANCARA: "badge-info",
+  DITERIMA: "badge-success",
+  DITOLAK: "badge-danger",
+  CADANGAN: "badge-muted",
+  DIBUKA: "badge-success",
+  DITUTUP: "badge-muted",
+};
+
 const EMPTY_FORM = {
   periodId: "",
   tipe: "ASISTEN_DOSEN",
@@ -54,6 +75,11 @@ export default function RekrutmenInfoPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ type: string; text: string } | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [statusIdentitas, setStatusIdentitas] = useState("");
+  const [statusResults, setStatusResults] = useState<any[]>([]);
+  const [statusError, setStatusError] = useState("");
+  const [statusLoading, setStatusLoading] = useState(false);
 
   useEffect(() => {
     loadPeriods();
@@ -140,6 +166,22 @@ export default function RekrutmenInfoPage() {
       setFormMsg({ type: "danger", text: err.message });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function checkApplicationStatus(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusError("");
+    setStatusResults([]);
+    setStatusLoading(true);
+    try {
+      const q = new URLSearchParams({ email: statusIdentitas });
+      const res = await api<any[]>(`/public/recruitment/status?${q}`, {}, false);
+      setStatusResults(Array.isArray(res) ? res : []);
+    } catch (err: any) {
+      setStatusError(err.message);
+    } finally {
+      setStatusLoading(false);
     }
   }
 
@@ -405,6 +447,85 @@ export default function RekrutmenInfoPage() {
             </form>
           </div>
         )}
+
+        <div className="card">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Cek status lamaran</h2>
+              <p className="card-note">Masukkan email atau NIM yang Anda cantumkan saat mengirim lamaran.</p>
+            </div>
+            <Icon name="search" size={18} />
+          </div>
+
+          <form onSubmit={checkApplicationStatus} className="form-grid">
+            <div className="field">
+              <label htmlFor="lr-identitas">Email atau NIM</label>
+              <input
+                id="lr-identitas"
+                className="input"
+                placeholder="Email atau NIM pelamar"
+                value={statusIdentitas}
+                onChange={(e) => setStatusIdentitas(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <button className="btn btn-secondary" type="submit" disabled={statusLoading}>
+                <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
+              </button>
+            </div>
+          </form>
+
+          {statusError && (
+            <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
+              {statusError}
+            </div>
+          )}
+
+          {statusResults.length > 0 && (
+            <div className="status-result-list">
+              {statusResults.map((a) => (
+                <div key={a.id} className="status-card">
+                  <div className="status-card-head">
+                    <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[a.status] || a.status}
+                    </span>
+                    <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>
+                      {a.periodeStatus === "DITUTUP" ? "Lowongan ditutup" : `Tenggat ${formatDate(a.tenggat)}`}
+                    </span>
+                  </div>
+                  <dl className="status-list">
+                    <div>
+                      <dt>Posisi</dt>
+                      <dd>{a.posisi}</dd>
+                    </div>
+                    <div>
+                      <dt>Mata kuliah</dt>
+                      <dd>{a.mataKuliah}</dd>
+                    </div>
+                    <div>
+                      <dt>Pelamar</dt>
+                      <dd>{a.namaLengkap} {a.nim ? `(NIM ${a.nim})` : ""}</dd>
+                    </div>
+                    <div>
+                      <dt>Email</dt>
+                      <dd>{a.emailKontak}</dd>
+                    </div>
+                    {a.catatanPenilaian && (
+                      <div>
+                        <dt>Catatan koordinator</dt>
+                        <dd>{a.catatanPenilaian}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <p className="field-hint" style={{ marginTop: 10 }}>
+                    Terakhir diperbarui {new Date(a.updatedAt).toLocaleString("id-ID")}.
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
     </PublicShell>
   );

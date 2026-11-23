@@ -61,9 +61,9 @@ async function main() {
     const labId = labMap[s.labKode];
     if (!labId) { skipped++; continue; }
     const pengampuId = s.dosen ? (dosenMap[s.dosen] || null) : null;
-    // check duplicate
+    // check duplicate: satu mata kuliah hanya boleh punya satu kelas dengan nama sama
     const dup = await prisma.schedule.findFirst({
-      where: { labId, hari: s.hari, jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, tanggalMulai: new Date("2026-09-01"), status: "AKTIF" },
+      where: { mataKuliah: s.mataKuliah, kelas: s.kelas, deletedAt: null },
     });
     if (dup) { skipped++; continue; }
     await prisma.schedule.create({

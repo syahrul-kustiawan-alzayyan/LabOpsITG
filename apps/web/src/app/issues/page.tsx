@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, fileUrl, uploadFile } from "@/lib/api";
+import { api, fileUrl, uploadFile, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 
 const KATEGORI = [
@@ -71,7 +71,7 @@ export default function IssuesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(withPeriode({}) as Record<string, string>);
       if (filterStatus) params.set("status", filterStatus);
       if (filterLab) params.set("labId", filterLab);
       if (filterUrgensi) params.set("urgensi", filterUrgensi);
@@ -100,6 +100,13 @@ export default function IssuesPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  // Muat ulang daftar kendala saat periode diganti dari sidebar
+  useEffect(() => {
+    const handler = () => load();
+    window.addEventListener("labops:periode-changed", handler);
+    return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
   const visible = useMemo(() => {

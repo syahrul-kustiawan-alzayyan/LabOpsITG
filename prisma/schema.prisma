@@ -154,6 +154,8 @@ model User {
   applications        Application[]
   notifications       Notification[]
   auditLogs           AuditLog[]
+  reportedBugs        SystemBug[] @relation("BugReporter")
+  resolvedBugs        SystemBug[] @relation("BugResolver")
   enrollments         ClassEnrollment[]
   prodi               Prodi?    @relation("ProdiUsers", fields: [prodiId], references: [id])
   prodiId             String?
@@ -203,6 +205,7 @@ model Periode {
   users       User[]
   inventoryItems InventoryItem[]
   labs        Lab[]
+  issues      Issue[]
 
   @@index([kode])
   @@index([isCurrent])
@@ -215,6 +218,7 @@ model Lab {
   kapasitas Int
   lokasi    String
   status    LabStatus @default(AKTIF)
+  foto      String?
   qrToken   String    @unique
   qrVersion Int       @default(1)
   deletedAt DateTime?
@@ -363,6 +367,10 @@ model Issue {
   item             InventoryItem? @relation(fields: [itemId], references: [id])
   penanggungJawab  User?          @relation("PenanggungJawab", fields: [penanggungJawabId], references: [id])
   history          IssueHistory[]
+  periode          Periode?       @relation(fields: [periodeId], references: [id])
+  periodeId        String?
+
+  @@index([periodeId])
 }
 
 model IssueHistory {
@@ -546,4 +554,43 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   actor User @relation(fields: [actorId], references: [id])
+}
+
+model SystemBug {
+  id            String   @id @default(cuid())
+  title         String
+  description   String
+  severity      BugSeverity @default(MEDIUM)
+  status        BugStatus   @default(OPEN)
+  page          String?
+  errorMessage  String?
+  stackTrace    String?
+  reportedBy    String?
+  reportedByName String?
+  resolvedAt    DateTime?
+  resolvedBy    String?
+  resolutionNote String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  reporter  User?  @relation("BugReporter", fields: [reportedBy], references: [id])
+  resolver  User?  @relation("BugResolver", fields: [resolvedBy], references: [id])
+
+  @@index([status])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+enum BugSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum BugStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
 }
