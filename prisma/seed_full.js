@@ -55,6 +55,15 @@ async function main() {
     dosenMap[d] = user.id;
   }
 
+  // ---------------------------------------------------------------- cleanup jadwal lama
+  // Hapus jadwal dan mata kuliah lama agar data tidak tumpang tindih saat re-seed.
+  await prisma.schedule.updateMany({
+    where: { deletedAt: null },
+    data: { status: "DIBATALKAN", deletedAt: new Date() },
+  });
+  await prisma.mataKuliah.deleteMany({});
+  console.log("Jadwal lama di-soft-delete dan mata kuliah lama dihapus (siap re-seed).");
+
   // schedules
   let created = 0, skipped = 0;
   for (const s of data.schedules) {

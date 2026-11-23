@@ -1,17 +1,15 @@
 /**
- * Seed data dummy instruktur & asisten dosen per mata kuliah.
+ * Seed data instruktur & asisten dosen per mata kuliah (dari file Excel "Data Instruktur dan Asisten.xlsx").
  *
- * - 7 instruktur dan 14 asisten dosen (role langsung INSTRUKTUR / ASISTEN_DOSEN)
- * - Setiap mata kuliah mendapat 1 instruktur + 2 asisten dosen (rotasi)
- * - Schedule milik mata kuliah ikut disinkronkan asistenIds-nya
+ * Data diperbarui dari:
+ *   Sheet "Daftar Instruktur & Asisten" — dosen pengampu, instruktur, dan asisten per praktikum
+ *   Sheet "Data Asisten" — NIM dan no HP asisten
+ *
+ * Setiap mata kuliah mendapat instruktur dan asisten yang sesuai data Excel (bukan rotasi).
+ * Schedule milik mata kuliah ikut disinkronkan asistenIds-nya.
  *
  * Jalankan: node prisma/seed_personel.js
- * Login instruktur (username / kata sandi):
- *   instruktur01 / aditya123    instruktur05 / dimas123
- *   instruktur02 / rani123      instruktur06 / nadia123
- *   instruktur03 / bayu123      instruktur07 / fajar123
- *   instruktur04 / siti123
- * Login asisten  : asisten01@labops.local / asisten123
+ * (Harus dijalankan setelah seed_full.js + backfill_mata_kuliah.js)
  */
 const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcrypt");
@@ -21,54 +19,177 @@ process.env.DATABASE_URL =
 
 const prisma = new PrismaClient();
 
+function slug(s) {
+  return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Normalisasi nama mata kuliah dari jadwal (mis. "Praktikum Sistem Multimedia")
+// menjadi kunci yang cocok dengan data personel (mis. "Praktikum Sistem Multimedia - INF")
+function normalizeMK(name) {
+  return String(name || "")
+    .replace(/\s*-\s*(INF|SISFO|TI|SI)\s*$/i, "")
+    .replace(/[&]/g, "dan")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+// ==================== INSTRUKTUR (dari Excel) ====================
 const INSTRUKTUR = [
-  { nama: "Aditya Pratama, M.Kom.", email: "instruktur01@labops.local", username: "instruktur01", password: "aditya123" },
-  { nama: "Rani Puspitasari, M.Kom.", email: "instruktur02@labops.local", username: "instruktur02", password: "rani123" },
-  { nama: "Bayu Nugroho, M.T.", email: "instruktur03@labops.local", username: "instruktur03", password: "bayu123" },
-  { nama: "Siti Fadhilah, M.Kom.", email: "instruktur04@labops.local", username: "instruktur04", password: "siti123" },
-  { nama: "Dimas Ramadhan, M.Kom.", email: "instruktur05@labops.local", username: "instruktur05", password: "dimas123" },
-  { nama: "Nadia Rahmawati, M.T.", email: "instruktur06@labops.local", username: "instruktur06", password: "nadia123" },
-  { nama: "Fajar Setiawan, M.Kom.", email: "instruktur07@labops.local", username: "instruktur07", password: "fajar123" },
+  { nama: "Gilang Ramadhan, S.Kom", email: "gilang.ramadhan@labops.local", password: "instruktur123" },
+  { nama: "Muhamad Rizki, S.Kom", email: "muhamad.rizki@labops.local", password: "instruktur123" },
+  { nama: "Syahrul Kustiawan, S.Kom", email: "syahrul.kustiawan@labops.local", password: "instruktur123" },
+  { nama: "Ica Asri Lestari, S.Kom.", email: "ica.asri@labops.local", password: "instruktur123" },
+  { nama: "Siti Saadah Rahmawati, S.Kom", email: "siti.saadah@labops.local", password: "instruktur123" },
+  { nama: "Gelar Panca Ginanjar, S.Kom", email: "gelar.panca@labops.local", password: "instruktur123" },
+  { nama: "Romi Yusnandar", email: "romi.yusnandar@labops.local", password: "instruktur123" },
+  { nama: "Susan Melinda, S.Kom", email: "susan.melinda@labops.local", password: "instruktur123" },
+  { nama: "Shifa Nur'aeni, S.Kom", email: "shifa.nuraeni@labops.local", password: "instruktur123" },
+  { nama: "Muhammad Daffa Aldyananta, S.Kom", email: "daffa.aldyananta@labops.local", password: "instruktur123" },
 ];
 
+// ==================== ASISTEN (dari Excel) ====================
 const ASISTEN = [
-  { nama: "Ahmad Rifqi", email: "asisten01@labops.local" },
-  { nama: "Bella Anjani", email: "asisten02@labops.local" },
-  { nama: "Chandra Wijaya", email: "asisten03@labops.local" },
-  { nama: "Dinda Larasati", email: "asisten04@labops.local" },
-  { nama: "Eko Saputra", email: "asisten05@labops.local" },
-  { nama: "Farah Nabila", email: "asisten06@labops.local" },
-  { nama: "Gilang Ramadhan", email: "asisten07@labops.local" },
-  { nama: "Hana Maulida", email: "asisten08@labops.local" },
-  { nama: "Ilham Firmansyah", email: "asisten09@labops.local" },
-  { nama: "Jihan Aulia", email: "asisten10@labops.local" },
-  { nama: "Kevin Halim", email: "asisten11@labops.local" },
-  { nama: "Lestari Wulandari", email: "asisten12@labops.local" },
-  { nama: "Miftah Rizki", email: "asisten13@labops.local" },
-  { nama: "Nabila Putri", email: "asisten14@labops.local" },
+  { nama: "Tabina Athifa Rahmaniya", nim: "2306110", email: "tabina.athifa@labops.local", hp: "085322478061" },
+  { nama: "Aghniya Afiatul Jannah", nim: "2306035", email: "aghniya.afiatul@labops.local", hp: "0895701284177" },
+  { nama: "Nenden Nurdianti", nim: "2406113", email: "nenden.nurdianti@labops.local", hp: "082164512962" },
+  { nama: "Kailla Salsabila", nim: "2306064", email: "kailla.salsabila@labops.local", hp: "087871761739" },
+  { nama: "Faujan Alamsyah", nim: null, email: "faujan.alamsyah@labops.local", hp: null },
+  { nama: "Mochamad Vicryandre Nurdin", nim: "2406084", email: "vicryandre.nurdin@labops.local", hp: "62895620019593" },
+  { nama: "Muhamad Ar Rasyid Rizki Oktavian", nim: "2306045", email: "ar.rasyid@labops.local", hp: "085724270179" },
+  { nama: "Zaki Muhamad", nim: "2306094", email: "zaki.muhamad@labops.local", hp: "083863662373" },
+  { nama: "Gea Natasya", nim: "2306154", email: "gea.natasya@labops.local", hp: "085703255760" },
+  { nama: "Raina Abdina", nim: "2306112", email: "raina.abdina@labops.local", hp: "082118542313" },
+  { nama: "Muhammad Daffa Adzdzikra Daniswara", nim: "2306082", email: "daffa.adzdzikra@labops.local", hp: "0895359723846" },
+  { nama: "Karina Hoirun Nisa", nim: "2306114", email: "karina.hoirun@labops.local", hp: "085703190780" },
+  { nama: "Muhammad Faiz Alfarizi", nim: "2306041", email: "faiz.alfarizi@labops.local", hp: "088809007295" },
+  { nama: "Alamahul Bayan", nim: "2306163", email: "alamahul.bayan@labops.local", hp: "081284183061" },
+  { nama: "Riyandi Muhamad Rizki", nim: "2307006", email: "riyandi.rizki@labops.local", hp: "+628888429887" },
+  { nama: "Hisyam Eka Pramudita", nim: "2307016", email: "hisyam.pramudita@labops.local", hp: "081217979505" },
+  { nama: "Euis Novianti", nim: "2307021", email: "euis.novianti@labops.local", hp: "089662280616" },
+  { nama: "M Nurhuda Awarul Rizal", nim: "2407043", email: "nurhuda.arizal@labops.local", hp: "081993330385" },
+  { nama: "Shabila Adelaila", nim: "2407015", email: "shabila.adelaila@labops.local", hp: "083851006836" },
+  { nama: "Haris Setiawan", nim: "2407024", email: "haris.setiawan@labops.local", hp: "083837397451" },
 ];
 
-async function upsertPersonel(list, role, defaultPassword) {
-  const users = [];
-  // Personel baru harus ikut periode akademik aktif, kalau tidak mereka tidak
-  // muncul saat halaman difilter per periode.
+// ==================== MAPPING MATA KULIAH → PERSONEL ====================
+// Kunci: nama mata kuliah (normalisasi, tanpa -INF/-SISFO)
+// Sumber: Sheet "Daftar Instruktur & Asisten"
+const MK_PERSONEL = {
+  "praktikum dasar pemrograman": {
+    instruktur: "Gilang Ramadhan, S.Kom",
+    asisten: ["Tabina Athifa Rahmaniya", "Aghniya Afiatul Jannah"],
+  },
+  "praktikum sistem dan teknologi informasi": {
+    instruktur: "Muhamad Rizki, S.Kom",
+    asisten: ["Nenden Nurdianti", "Tabina Athifa Rahmaniya"],
+  },
+  "praktikum sistem & teknologi informasi": {
+    instruktur: "Muhamad Rizki, S.Kom",
+    asisten: ["Nenden Nurdianti", "Tabina Athifa Rahmaniya"],
+  },
+  "praktikum jaringan komputer": {
+    instruktur: "Syahrul Kustiawan, S.Kom",
+    asisten: ["Kailla Salsabila", "Faujan Alamsyah", "Mochamad Vicryandre Nurdin", "Aghniya Afiatul Jannah"],
+  },
+  "praktikum grafik komputer": {
+    instruktur: "Ica Asri Lestari, S.Kom.",
+    asisten: ["Nenden Nurdianti", "Muhamad Ar Rasyid Rizki Oktavian", "Zaki Muhamad", "Mochamad Vicryandre Nurdin"],
+  },
+  "praktikum sistem multimedia": {
+    instruktur: "Siti Saadah Rahmawati, S.Kom",
+    asisten: ["Gea Natasya", "Zaki Muhamad", "Raina Abdina"],
+  },
+  "praktikum analisis dan desain berorientasi objek": {
+    instruktur: "Gelar Panca Ginanjar, S.Kom",
+    asisten: ["Kailla Salsabila", "Muhammad Daffa Adzdzikra Daniswara", "Aghniya Afiatul Jannah"],
+  },
+  "prak. analisis dan desain berorientasi objek": {
+    instruktur: "Gelar Panca Ginanjar, S.Kom",
+    asisten: ["Kailla Salsabila", "Muhammad Daffa Adzdzikra Daniswara", "Aghniya Afiatul Jannah"],
+  },
+  "praktikum pemrograman web": {
+    instruktur: "Romi Yusnandar",
+    asisten: ["Karina Hoirun Nisa", "Muhammad Faiz Alfarizi", "Alamahul Bayan"],
+  },
+  "praktikum algoritma dan pemrograman": {
+    instruktur: "Susan Melinda, S.Kom",
+    asisten: ["Riyandi Muhamad Rizki", "Hisyam Eka Pramudita"],
+  },
+  "prak. teknologi dan lingkungan kerja digital": {
+    instruktur: "Gelar Panca Ginanjar, S.Kom",
+    asisten: ["Euis Novianti", "M Nurhuda Awarul Rizal"],
+  },
+  "prak. rekayasa dan arsitektur basis data": {
+    instruktur: "Shifa Nur'aeni, S.Kom",
+    asisten: ["Shabila Adelaila", "Haris Setiawan"],
+  },
+  "prak. analisis dan perancangan sistem informasi": {
+    instruktur: null,
+    asisten: ["Hisyam Eka Pramudita"],
+  },
+  "prak. konfigurasi dan implementasi sistem enterprise": {
+    instruktur: null,
+    asisten: [],
+  },
+  "praktikum manajemen proyek si": {
+    instruktur: "Muhammad Daffa Aldyananta, S.Kom",
+    asisten: [],
+  },
+};
+
+async function upsertPerson(list, role, defaultPassword) {
   const current = await prisma.periode.findFirst({ where: { isCurrent: true }, select: { id: true } });
   for (const p of list) {
+    const email = p.email || `${slug(p.nama)}@labops.local`;
     const passwordHash = await bcrypt.hash(p.password || defaultPassword, 10);
-    const user = await prisma.user.upsert({
-      where: { email: p.email },
-      update: { nama: p.nama, passwordHash, role, subRoles: [role], status: "ACTIVE", deletedAt: null },
-      create: { nama: p.nama, email: p.email, passwordHash, role, subRoles: [role], periodeId: current?.id ?? null },
-      select: { id: true, nama: true, email: true },
+    await prisma.user.upsert({
+      where: { email },
+      update: {
+        nama: p.nama,
+        passwordHash,
+        role,
+        subRoles: [role],
+        status: "ACTIVE",
+        deletedAt: null,
+      },
+      create: {
+        nama: p.nama,
+        email,
+        passwordHash,
+        role,
+        subRoles: [role],
+        periodeId: current?.id ?? null,
+        status: "ACTIVE",
+      },
     });
-    users.push(user);
   }
-  return users;
+}
+
+// Build lookup: nama lowercased → user {id, nama, email}
+async function buildUserLookup(list, role) {
+  const emails = list.map((p) => p.email || `${slug(p.nama)}@labops.local`);
+  const users = await prisma.user.findMany({
+    where: { email: { in: emails }, role, deletedAt: null },
+    select: { id: true, nama: true, email: true },
+  });
+  const map = {};
+  for (const u of users) {
+    map[String(u.nama || "").trim().toLowerCase()] = u;
+  }
+  return map;
+}
+
+function findUser(map, nama) {
+  return map[String(nama || "").trim().toLowerCase()] || null;
 }
 
 (async () => {
-  const instruktur = await upsertPersonel(INSTRUKTUR, "INSTRUKTUR", "instruktur123");
-  const asisten = await upsertPersonel(ASISTEN, "ASISTEN_DOSEN", "asisten123");
+  await upsertPerson(INSTRUKTUR, "INSTRUKTUR", "instruktur123");
+  await upsertPerson(ASISTEN, "ASISTEN_DOSEN", "asisten123");
+
+  const instrukturMap = await buildUserLookup(INSTRUKTUR, "INSTRUKTUR");
+  const asistenMap = await buildUserLookup(ASISTEN, "ASISTEN_DOSEN");
 
   const courses = await prisma.mataKuliah.findMany({
     where: { deletedAt: null },
@@ -77,39 +198,63 @@ async function upsertPersonel(list, role, defaultPassword) {
   });
 
   const hasil = [];
-  for (let i = 0; i < courses.length; i++) {
-    const course = courses[i];
-    const inst = instruktur[i % instruktur.length];
-    const as1 = asisten[(i * 2) % asisten.length];
-    const as2 = asisten[(i * 2 + 1) % asisten.length];
-    const asistenIds = as1.id === as2.id ? [as1.id] : [as1.id, as2.id];
+  let assigned = 0, unassigned = 0;
+
+  for (const course of courses) {
+    const key = normalizeMK(course.nama);
+    const personel = MK_PERSONEL[key];
+
+    if (!personel) {
+      unassigned++;
+      console.log(`  ⚠️  Tidak ada personel untuk: ${course.nama}`);
+      continue;
+    }
+
+    const instUser = personel.instruktur ? findUser(instrukturMap, personel.instruktur) : null;
+    if (personel.instruktur && !instUser) {
+      console.log(`  ⚠️  Instruktur tidak ditemukan: "${personel.instruktur}" untuk ${course.nama}`);
+    }
+
+    const asistenNames = personel.asisten || [];
+    const asistenUsers = asistenNames.map((nama) => findUser(asistenMap, nama)).filter(Boolean);
+    const notFound = asistenNames.filter((nama) => !findUser(asistenMap, nama));
+    notFound.forEach((nama) =>
+      console.log(`  ⚠️  Asisten tidak ditemukan: "${nama}" untuk ${course.nama}`),
+    );
+    const asistenIds = asistenUsers.map((u) => u.id);
 
     await prisma.mataKuliah.update({
       where: { id: course.id },
-      data: { instrukturId: inst.id, asistenIds },
+      data: {
+        instrukturId: instUser ? instUser.id : null,
+        asistenIds,
+      },
     });
     await prisma.schedule.updateMany({
       where: { mataKuliahId: course.id, deletedAt: null },
       data: { asistenIds },
     });
 
+    assigned++;
     hasil.push({
       kode: course.kode,
       mataKuliah: course.nama,
-      instruktur: inst.nama,
-      asisten: [as1.nama, as2.nama],
+      instruktur: instUser ? instUser.nama : "—",
+      asisten: asistenUsers.map((u) => u.nama),
     });
   }
 
   console.log(
     JSON.stringify(
       {
-        instrukturDibuat: instruktur.length,
-        asistenDibuat: asisten.length,
-        mataKuliahTerisi: hasil.length,
+        instrukturDibuat: INSTRUKTUR.length,
+        asistenDibuat: ASISTEN.length,
+        mataKuliahDiproses: courses.length,
+        personelDitetapkan: assigned,
+        tanpaPersonel: unassigned,
         login: {
-          instruktur: "instruktur01 / aditya123 (s.d. instruktur07 / fajar123)",
-          asisten: "asisten01@labops.local / asisten123",
+          instruktur: INSTRUKTUR.map((i) => `${i.email} / ${i.password}`).join(", "),
+          asisten: ASISTEN.map((a) => `${a.email} / asisten123`).join(", "),
         },
         daftar: hasil,
       },
@@ -118,4 +263,8 @@ async function upsertPersonel(list, role, defaultPassword) {
     ),
   );
   await prisma.$disconnect();
-})();
+})().catch((err) => {
+  console.error(err);
+  prisma.$disconnect();
+  process.exitCode = 1;
+});
