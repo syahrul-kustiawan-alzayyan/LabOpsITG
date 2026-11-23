@@ -30,6 +30,16 @@ const KATEGORI_LABEL: Record<string, string> = {
   PERANGKAT_PENDUKUNG: "Perangkat Pendukung",
 };
 
+const kondisiStyle = (k: string) => {
+  switch (k) {
+    case "BAIK": return { backgroundColor: "#f0fdf4", borderColor: "#86efac", color: "#15803d" };
+    case "PERLU_PERAWATAN": return { backgroundColor: "#fffbeb", borderColor: "#fcd34d", color: "#d97706" };
+    case "RUSAK": return { backgroundColor: "#fff1f2", borderColor: "#fda4af", color: "#e11d48" };
+    case "DIHAPUSKAN": return { backgroundColor: "#f8fafc", borderColor: "#cbd5e1", color: "#475569" };
+    default: return { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1", color: "#64748b" };
+  }
+};
+
 export default function InventoryPage() {
   const [items, setItems] = useState<any[]>([]);
   const [labs, setLabs] = useState<any[]>([]);
@@ -43,7 +53,6 @@ export default function InventoryPage() {
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [detailItem, setDetailItem] = useState<any>(null);
 
-  const isAdmin = me?.role === "ADMIN_SYSTEM";
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role);
 
   const load = useCallback(async () => {
@@ -84,7 +93,6 @@ export default function InventoryPage() {
     return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
-  // Filtered & searched items
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((it) => {
@@ -101,7 +109,6 @@ export default function InventoryPage() {
     });
   }, [items, search, filterLab, filterKondisi, filterKategori]);
 
-  // Group items by lab for grid view
   const itemsByLab = useMemo(() => {
     const grouped: Record<string, any[]> = {};
     for (const it of visible) {
@@ -150,28 +157,8 @@ export default function InventoryPage() {
     }
   }
 
-  const kondisiStyle = (k: string) => {
-    switch (k) {
-      case "BAIK": return { backgroundColor: "#f0fdf4", borderColor: "#86efac", color: "#15803d" };
-      case "PERLU_PERAWATAN": return { backgroundColor: "#fffbeb", borderColor: "#fcd34d", color: "#d97706" };
-      case "RUSAK": return { backgroundColor: "#fff1f2", borderColor: "#fda4af", color: "#e11d48" };
-      case "DIHAPUSKAN": return { backgroundColor: "#f8fafc", borderColor: "#cbd5e1", color: "#475569" };
-      default: return { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1", color: "#64748b" };
-    }
-  };
-
-  const kategoriIcon = (k: string) => {
-    switch (k) {
-      case "PC": return "lab";
-      case "JARINGAN": return "lab";
-      case "PERIFERAL": return "lab";
-      default: return "lab";
-    }
-  };
-
   return (
-    <>
-      {/* HEADER */}
+    <div>
       <div className="mk-header">
         <div className="mk-header-body">
           <div>
@@ -229,7 +216,6 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* STATS CARDS */}
       <div className="mk-stats" style={{ marginBottom: 24 }}>
         <div className="mk-stat-card">
           <div className="mk-stat-icon bg-petrol-soft">
@@ -273,7 +259,6 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* FILTERS */}
       <div className="mk-card mk-filter-card" style={{ marginBottom: 24, padding: "16px 20px" }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div className="mk-field" style={{ flex: "1 1 260px", minWidth: 200 }}>
@@ -330,20 +315,19 @@ export default function InventoryPage() {
               className={`mk-btn-ghost mk-btn-sm ${viewMode === "grid" ? "bg-petrol-soft text-petrol-700" : ""}`}
               onClick={() => setViewMode("grid")}
             >
-              <Icon name="layout" size={14} /> Kartu
+              <Icon name="dashboard" size={14} /> Kartu
             </button>
             <button
               type="button"
               className={`mk-btn-ghost mk-btn-sm ${viewMode === "table" ? "bg-petrol-soft text-petrol-700" : ""}`}
               onClick={() => setViewMode("table")}
             >
-              <Icon name="list" size={14} /> Tabel
+              <Icon name="menu" size={14} /> Tabel
             </button>
           </div>
         </div>
       </div>
 
-      {/* EMPTY STATE */}
       {loading ? (
         <div className="mk-empty-card" style={{ textAlign: "center", padding: "60px 20px" }}>
           <div className="mk-skeleton" style={{ width: 48, height: 48, margin: "0 auto 12px", borderRadius: "12px" }} />
@@ -351,7 +335,7 @@ export default function InventoryPage() {
         </div>
       ) : visible.length === 0 ? (
         <div className="mk-empty-card" style={{ textAlign: "center", padding: "60px 20px" }}>
-          <Icon name="inventory" size={48} style={{ opacity: 0.3 }} />
+          <div style={{ opacity: 0.3, fontSize: 48, lineHeight: 1 }}><Icon name="inventory" size={48} /></div>
           <p className="mk-empty-title">Tidak ada aset yang ditemukan</p>
           <p className="mk-empty-text">
             Coba ubah filter lab, kategori, atau kondisi. Atau tambahkan aset baru.
@@ -362,121 +346,53 @@ export default function InventoryPage() {
             </button>
           )}
         </div>
-      ) : (
-        // GRID VIEW - grouped by lab
-        viewMode === "grid" ? (
-          <div className="mk-course-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
-            {Object.entries(itemsByLab).map(([labId, labItems]) => {
-              const lab = labs.find((l) => l.id === labId);
-              const lc = labCounts[labId] || { total: 0, baik: 0, rusak: 0 };
-              return (
-                <div key={labId} className="mk-card" style={{ borderRadius: 16, overflow: "hidden", border: "1px solid var(--line)" }}>
-                  <div className="mk-card-head" style={{ padding: "16px 20px", background: "var(--surface-soft)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <div>
-                        <h3 className="mk-card-title" style={{ margin: 0, fontSize: 16 }}>
-                          {lab?.kode}
-                        </h3>
-                        <p className="mk-card-note" style={{ margin: "2px 0 0", fontSize: 13 }}>
-                          {lab?.nama || "Lab tidak diketahui"}
-                        </p>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" })>{lc.total} aset</div>
-                        <div style={{ fontSize: 11, color: "var(--ink-soft)" })>{lc.baik} baik · {lc.rusak} rusak</div>
-                      </div>
+      ) : viewMode === "grid" ? (
+        <div className="mk-course-grid">
+          {Object.entries(itemsByLab).map(([labId, labItems]) => {
+            const lab = labs.find((l) => l.id === labId);
+            const lc = labCounts[labId] || { total: 0, baik: 0, rusak: 0 };
+            return (
+              <div key={labId} className="mk-card" style={{ borderRadius: 16, overflow: "hidden", border: "1px solid var(--line)" }}>
+                <div className="mk-card-head" style={{ padding: "16px 20px", background: "var(--surface-soft)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                    <div>
+                      <h3 className="mk-card-title" style={{ margin: 0, fontSize: 16 }}>{lab?.kode}</h3>
+                      <p className="mk-card-note" style={{ margin: "2px 0 0", fontSize: 13 }}>
+                        {lab?.nama || "Lab tidak diketahui"}
+                      </p>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>{lc.total} aset</div>
+                      <div style={{ fontSize: 11, color: "var(--ink-soft)" }}>{lc.baik} baik · {lc.rusak} rusak</div>
                     </div>
                   </div>
-                  <div style={{ padding: 16 }}>
-                    {labItems.map((it) => (
-                      <div key={it.id} className="mk-kelas-box" style={{ marginBottom: 12, padding: 14, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface)" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 }}>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: 15 }}>{it.nama}</div>
-                            <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 2 }}>{it.kodeAset}</div>
-                            {it.catatan && (
-                              <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 4 }}>
-                                {it.catatan.length > 120 ? it.catatan.slice(0, 120) + "…" : it.catatan}
-                              </div>
-                            )}
-                          </div>
-                          <span className="mk-badge" style={{ fontSize: 11.5, padding: "4px 10px", ...kondisiStyle(it.kondisi) }}>
-                            {KONDISI_LABEL[it.kondisi]}
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8, fontSize: 12.5, color: "var(--ink-soft)" }}>
-                          <span><Icon name="lab" size={13} style={{ marginRight: 6 }} /> {KATEGORI_LABEL[it.kategori] || it.kategori}</span>
-                          <span><Icon name="layout" size={13} style={{ marginRight: 6 }} /> {it.lab?.kode}</span>
-                        </div>
-                        <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-                          {canManageInventory && (
-                            <select
-                              className="mk-input"
-                              style={{ flex: 1, fontSize: 12, padding: "4px 8px", minHeight: 32 }}
-                              value={it.kondisi}
-                              onChange={(e) => updateKondisi(it.id, e.target.value)}
-                            >
-                              {KONDISI.map((k) => (
-                                <option key={k} value={k}>
-                                  {KONDISI_LABEL[k]}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          {canManageInventory && (
-                            <button
-                              className="mk-btn-danger mk-btn-sm"
-                              onClick={() => remove(it)}
-                              style={{ padding: "4px 10px", fontSize: 12 }}
-                            >
-                              Hapus
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          // TABLE VIEW
-          <div className="mk-card" style={{ overflow: "hidden", borderRadius: 16 }}>
-            <div className="mk-card-head" style={{ padding: "16px 20px", borderBottom: "1px solid var(--line)" }}>
-              <h3 className="mk-card-title" style={{ margin: 0, fontSize: 16 }}>Daftar Aset</h3>
-            </div>
-            <div style={{ overflowX: "auto" }}>
-              <table className="table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead>
-                  <tr style={{ borderBottom: "2px solid var(--line)" }}>
-                    <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kode aset</th>
-                    <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Nama aset</th>
-                    <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kategori</th>
-                    <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Lab</th>
-                    <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kondisi</th>
-                    <th style={{ textAlign: "right", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((it) => (
-                    <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
-                      <td style={{ padding: "12px 16px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)" }}>
-                        {it.kodeAset}
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "var(--ink)", fontSize: 13 }}>
-                        <div style={{ fontWeight: 500 }}>{it.nama}</div>
-                        {it.catatan && <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>{it.catatan}</div>}
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "var(--ink-soft)", fontSize: 12.5 }}>
-                        {KATEGORI_LABEL[it.kategori]}
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "var(--ink-soft)", fontSize: 12.5 }}>{it.lab?.kode}</td>
-                      <td style={{ padding: "12px 16px" }}>
-                        {canManageInventory ? (
+                <div style={{ padding: 16 }}>
+                  {labItems.map((it) => (
+                    <div key={it.id} className="mk-kelas-box" style={{ marginBottom: 12, padding: 14, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: 15 }}>{it.nama}</div>
+                          <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 2 }}>{it.kodeAset}</div>
+                          {it.catatan && (
+                            <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 4 }}>
+                              {it.catatan.length > 120 ? it.catatan.slice(0, 120) + "…" : it.catatan}
+                            </div>
+                          )}
+                        </div>
+                        <span className="mk-badge" style={{ fontSize: 11.5, padding: "4px 10px", ...kondisiStyle(it.kondisi) }}>
+                          {KONDISI_LABEL[it.kondisi]}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8, fontSize: 12.5, color: "var(--ink-soft)" }}>
+                        <span><span style={{ marginRight: 6 }}><Icon name="lab" size={13} /></span> {KATEGORI_LABEL[it.kategori] || it.kategori}</span>
+                        <span><span style={{ marginRight: 6 }}><Icon name="dashboard" size={13} /></span> {it.lab?.kode}</span>
+                      </div>
+                      <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+                        {canManageInventory && (
                           <select
                             className="mk-input"
-                            style={{ width: 150, fontSize: 12, padding: "4px 8px" }}
+                            style={{ flex: 1, fontSize: 12, padding: "4px 8px", minHeight: 32 }}
                             value={it.kondisi}
                             onChange={(e) => updateKondisi(it.id, e.target.value)}
                           >
@@ -486,27 +402,88 @@ export default function InventoryPage() {
                               </option>
                             ))}
                           </select>
-                        ) : (
-                          <span className={`mk-badge ${KONDISI_BADGE[it.kondisi] || "mk-badge-muted"}`}>{KONDISI_LABEL[it.kondisi]}</span>
                         )}
-                      </td>
-                      <td style={{ padding: "12px 16px", textAlign: "right" }}>
                         {canManageInventory && (
-                          <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px" }}>
+                          <button
+                            className="mk-btn-danger mk-btn-sm"
+                            onClick={() => remove(it)}
+                            style={{ padding: "4px 10px", fontSize: 12 }}
+                          >
                             Hapus
                           </button>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mk-card" style={{ overflow: "hidden", borderRadius: 16 }}>
+          <div className="mk-card-head" style={{ padding: "16px 20px", borderBottom: "1px solid var(--line)" }}>
+            <h3 className="mk-card-title" style={{ margin: 0, fontSize: 16 }}>Daftar Aset</h3>
           </div>
-        )
+          <div style={{ overflowX: "auto" }}>
+            <table className="table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr style={{ borderBottom: "2px solid var(--line)" }}>
+                  <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kode aset</th>
+                  <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Nama aset</th>
+                  <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kategori</th>
+                  <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Lab</th>
+                  <th style={{ textAlign: "left", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Kondisi</th>
+                  <th style={{ textAlign: "right", padding: "12px 16px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 12, textTransform: "uppercase" }}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((it) => (
+                  <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
+                    <td style={{ padding: "12px 16px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)" }}>
+                      {it.kodeAset}
+                    </td>
+                    <td style={{ padding: "12px 16px", color: "var(--ink)", fontSize: 13 }}>
+                      <div style={{ fontWeight: 500 }}>{it.nama}</div>
+                      {it.catatan && <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>{it.catatan}</div>}
+                    </td>
+                    <td style={{ padding: "12px 16px", color: "var(--ink-soft)", fontSize: 12.5 }}>
+                      {KATEGORI_LABEL[it.kategori]}
+                    </td>
+                    <td style={{ padding: "12px 16px", color: "var(--ink-soft)", fontSize: 12.5 }}>{it.lab?.kode}</td>
+                    <td style={{ padding: "12px 16px" }}>
+                      {canManageInventory ? (
+                        <select
+                          className="mk-input"
+                          style={{ width: 150, fontSize: 12, padding: "4px 8px" }}
+                          value={it.kondisi}
+                          onChange={(e) => updateKondisi(it.id, e.target.value)}
+                        >
+                          {KONDISI.map((k) => (
+                            <option key={k} value={k}>
+                              {KONDISI_LABEL[k]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`mk-badge ${KONDISI_BADGE[it.kondisi] || "mk-badge-muted"}`}>{KONDISI_LABEL[it.kondisi]}</span>
+                      )}
+                    </td>
+                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
+                      {canManageInventory && (
+                        <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px" }}>
+                          Hapus
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
-      {/* ADD ITEM FORM MODAL */}
       {detailItem && (
         <>
           <div className="mk-backdrop" onClick={() => setDetailItem(null)} style={{ zIndex: 80 }}>
@@ -563,9 +540,9 @@ export default function InventoryPage() {
                     </div>
                     <div className="mk-field">
                       <label className="mk-field-label">Kategori</label>
-                      <select className="mk-input" name="kategori" required>
+                      <select className="mk-input" name="kategori" required defaultValue={detailItem === "NEW" ? "" : detailItem.kategori}>
                         {KATEGORI.map((k) => (
-                          <option key={k} value={k} defaultSelected={detailItem !== "NEW" && detailItem.kategori === k}>
+                          <option key={k} value={k}>
                             {KATEGORI_LABEL[k]}
                           </option>
                         ))}
@@ -573,10 +550,10 @@ export default function InventoryPage() {
                     </div>
                     <div className="mk-field">
                       <label className="mk-field-label">Lab</label>
-                      <select className="mk-input" name="labId" required>
+                      <select className="mk-input" name="labId" required defaultValue={detailItem === "NEW" ? "" : detailItem.labId}>
                         <option value="">Pilih lab</option>
                         {labs.map((l) => (
-                          <option key={l.id} value={l.id} defaultSelected={detailItem !== "NEW" && detailItem.labId === l.id}>
+                          <option key={l.id} value={l.id}>
                             {l.kode} — {l.nama}
                           </option>
                         ))}
@@ -584,9 +561,9 @@ export default function InventoryPage() {
                     </div>
                     <div className="mk-field">
                       <label className="mk-field-label">Kondisi</label>
-                      <select className="mk-input" name="kondisi" required>
+                      <select className="mk-input" name="kondisi" required defaultValue={detailItem === "NEW" ? "" : detailItem.kondisi}>
                         {KONDISI.map((k) => (
-                          <option key={k} value={k} defaultSelected={detailItem !== "NEW" && detailItem.kondisi === k}>
+                          <option key={k} value={k}>
                             {KONDISI_LABEL[k]}
                           </option>
                         ))}
@@ -615,6 +592,6 @@ export default function InventoryPage() {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
