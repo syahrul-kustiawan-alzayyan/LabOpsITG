@@ -5254,6 +5254,7 @@ select.mk-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  background: linear-gradient(135deg, var(--petrol-600), var(--petrol));
 }
 .staff-modal-close {
   width: 34px;
