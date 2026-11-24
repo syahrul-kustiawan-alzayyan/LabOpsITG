@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
+import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
 
 const STATUS = ["DIAJUKAN", "DIPROSES", "WAWANCARA", "DITERIMA", "DITOLAK", "CADANGAN"];
@@ -128,6 +129,29 @@ export default function RecruitmentPage() {
     }
     return list.sort((a, b) => a.mk.localeCompare(b.mk));
   }, [applications]);
+
+  function exportGroup(g: { mk: string; posisi: string; items: any[] }) {
+    const rows = g.items.map((a) => ({
+      "Nama Pelamar": applicantName(a),
+      Email: applicantEmail(a),
+      NIM: a.nim || "",
+      "Jenis Pelamar": a.pelamarId ? "Akun kampus" : APPLICANT_TYPE[a.tipe] || "Publik",
+      Gelar: a.gelar || "",
+      "No. WhatsApp": a.noWhatsapp || "",
+      "Mata Kuliah": a.mataKuliahDilamar || "",
+      Nilai: a.nilai != null ? a.nilai : "",
+      "Ketersediaan Waktu": a.ketersediaan || "",
+      Status: STATUS_LABEL[a.status] || a.status,
+      "Catatan Penilaian": a.catatanPenilaian || "",
+      Tanggal: new Date(a.createdAt).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+    }));
+    const safeMk = String(g.mk).replace(/[^\w\s-]/gi, "_").trim();
+    downloadCsv(`lamaran-${safeMk}.csv`, rows);
+  }
 
   // Opsi dropdown mata kuliah: unik per nama, diurutkan alfabetis.
   const courseOptions = useMemo(() => {
@@ -593,17 +617,23 @@ export default function RecruitmentPage() {
                         {g.posisi && g.posisi !== "-" && (
                           <span className="badge badge-muted">{g.posisi}</span>
                         )}
-                        <span
-                          style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 600, color: "var(--ink-soft)" }}
-                        >
-                          {g.items.length} lamaran
-                        </span>
-                        <span
-                          style={{ fontSize: 11.5, color: "var(--ink-soft)" }}
-                        >
-                          {g.items.filter((a) => a.status === "DITERIMA").length} diterima •{" "}
-                          {g.items.filter((a) => a.status === "DITOLAK").length} ditolak
-                        </span>
+                        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-soft)" }}>
+                            {g.items.length} lamaran
+                          </span>
+                          <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>
+                            {g.items.filter((a) => a.status === "DITERIMA").length} diterima •{" "}
+                            {g.items.filter((a) => a.status === "DITOLAK").length} ditolak
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => exportGroup(g)}
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            <Icon name="report" size={14} /> Export CSV
+                          </button>
+                        </div>
                       </div>
                     </div>
                     <table className="table" style={{ marginBottom: 16 }}>
