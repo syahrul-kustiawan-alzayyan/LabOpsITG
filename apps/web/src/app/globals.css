@@ -216,9 +216,9 @@ a:hover {
 }
 
 .rail-period {
-  padding: 12px 16px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  background: rgba(0, 0, 0, 0.15);
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: #0a1b19;
 }
 .rail-period-label {
   font-size: 10px;
@@ -230,39 +230,39 @@ a:hover {
 }
 .rail-period-select {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 36px 8px 12px;
-  font-size: 14px;
+  min-height: 42px;
+  padding: 8px 40px 8px 14px;
+  font-size: 15px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d201e;
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 10px;
-  color: #e4edea;
-  font: inherit;
+  color: #fff;
+  font-family: inherit;
   cursor: pointer;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease, color 160ms ease;
+  transition: all 180ms ease;
   appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, rgba(255,255,255,0.2) 50%), linear-gradient(135deg, rgba(255,255,255,0.2) 50%, transparent 50%);
-  background-position: calc(100% - 12px) 14px, calc(100% - 7px) 14px;
-  background-size: 6px 6px, 6px 6px;
+  background-image: linear-gradient(45deg, transparent 50%, rgba(255,255,255,0.35) 50%), linear-gradient(135deg, rgba(255,255,255,0.35) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 14px, calc(100% - 8px) 14px;
+  background-size: 7px 7px, 7px 7px;
   background-repeat: no-repeat;
-  background-color: rgba(0, 0, 0, 0.2);
 }
 .rail-period-select:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: var(--petrol-600);
+  background: #0f2a28;
   color: #fff;
 }
 .rail-period-select:focus {
   outline: none;
   border-color: var(--petrol-600);
-  box-shadow: 0 0 0 3px rgba(20, 116, 111, 0.2);
-  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px rgba(20, 116, 111, 0.25);
+  background: #0d201e;
 }
 .rail-period-select option {
   background: #0c1b19;
-  color: #fff;
-  padding: 8px 10px;
+  color: #e4edea;
+  padding: 10px 12px;
+  font-size: 14px;
 }
 .rail-period-select:disabled {
   opacity: 0.55;
