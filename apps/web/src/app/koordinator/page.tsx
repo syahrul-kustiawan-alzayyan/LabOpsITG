@@ -70,7 +70,7 @@ export default function KoordinatorPage() {
         api<any[]>("/inventory/summary?" + params.toString()).catch(() => []),
         api<any[]>("/recruitment/periods?" + params.toString()).catch(() => []),
         api<any[]>("/recruitment/applications?" + params.toString()).catch(() => []),
-        api<any[]>("/bookings?status=DIAJUKAN&limit=5").catch(() => []),
+        api<any[]>("/bookings?" + params.toString() + "&status=DIAJUKAN&limit=5").catch(() => []),
         api<any[]>("/issues?limit=8&" + params.toString()).catch(() => []),
         api<any[]>(schedulesUrl).catch(() => []),
       ]);
