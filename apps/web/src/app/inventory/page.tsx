@@ -34,6 +34,8 @@ export default function InventoryPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailItem, setDetailItem] = useState<any>(null);
+  const [editItem, setEditItem] = useState<any>(null);
+  const [editJumlah, setEditJumlah] = useState("");
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -150,6 +152,29 @@ export default function InventoryPage() {
     }
   }
 
+  /** Ekstrak jumlah dari catatan (format: "Jumlah: X Unit") */
+  function extractJumlah(catatan: string | null | undefined): string {
+    if (!catatan) return "";
+    const m = catatan.match(/Jumlah:\s*([^|]+)/);
+    return m ? m[1]?.trim() : "";
+  }
+
+  /** Ubah jumlah + kondisi untuk satu item aset */
+  async function updateJumlahKondisi(id: string, jumlah: string, kondisi: string) {
+    try {
+      const catatan = jumlah ? `Jumlah: ${jumlah}` : "";
+      await api(`/inventory/${id}`, {
+        method: "PUT",
+        body: { kondisi, catatan },
+      });
+      setMsg({ type: "success", text: "Data aset diperbarui." });
+      setEditItem(null);
+      load();
+    } catch (err: any) {
+      setMsg({ type: "danger", text: err.message });
+    }
+  }
+
   const hasFilters = Boolean(filterLab || filterKondisi || filterKategori || search.trim());
 
   function clearFilters() {
@@ -175,25 +200,27 @@ export default function InventoryPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mk-header">
-        <div className="mk-header-body">
-          <div>
-            <h1 className="mk-page-title">Inventaris Lab</h1>
-            <p className="mk-page-sub">
-              Kelola aset per laboratorium, pantau kondisi perangkat, dan catat mutasi antar-ruang.
-            </p>
-          </div>
-          <div className="mk-header-actions">
-            <button className="mk-btn-ghost mk-btn-sm" onClick={exportVisible} title="Ekspor data yang sedang ditampilkan">
-              <Icon name="report" size={15} /> Ekspor
+      {/* Header — konsisten dengan halaman lain */}
+      <div className="staff-section-head reveal">
+        <div>
+          <h2 className="staff-section-title">Inventaris Lab</h2>
+          <p className="staff-section-note">
+            Kelola aset per laboratorium, pantau kondisi perangkat, dan catat mutasi antar-ruang.
+          </p>
+        </div>
+        <div className="staff-table-actions">
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={exportVisible}
+            title="Ekspor data yang sedang ditampilkan"
+          >
+            <Icon name="report" size={14} /> Ekspor CSV
+          </button>
+          {canManageInventory && (
+            <button className="btn btn-sm" onClick={() => setDetailItem("NEW")}>
+              <Icon name="plus" size={14} /> Tambah aset
             </button>
-            {canManageInventory && (
-              <button className="mk-btn-primary mk-btn-sm" onClick={() => setDetailItem("NEW")}>
-                <Icon name="plus" size={14} /> Tambah aset
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
@@ -439,11 +466,26 @@ export default function InventoryPage() {
                             )}
                           </td>
                           <td style={{ padding: "10px 14px", textAlign: "right" }}>
-                            {canManageInventory && (
-                              <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px", fontSize: 12 }}>
-                                Hapus
-                              </button>
-                            )}
+                            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                              {canManageInventory && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => {
+                                    setEditItem(it);
+                                    setEditJumlah(extractJumlah(it.catatan));
+                                  }}
+                                  style={{ padding: "4px 10px", fontSize: 12 }}
+                                >
+                                  Edit
+                                </button>
+                              )}
+                              {canManageInventory && (
+                                <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px", fontSize: 12 }}>
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -563,6 +605,79 @@ export default function InventoryPage() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal edit jumlah & kondisi */}
+      {editItem && (
+        <div className="mk-backdrop" onClick={() => setEditItem(null)} style={{ zIndex: 90 }}>
+          <div
+            className="mk-modal"
+            style={{ maxWidth: 500, width: "100%", maxHeight: "90vh", overflow: "auto" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mk-card-head" style={{ padding: "20px 24px 0", borderBottom: "none" }}>
+              <div>
+                <h3 className="mk-panel-title" style={{ margin: 0, fontSize: 18 }}>
+                  Edit Aset
+                </h3>
+                <p className="mk-card-note" style={{ margin: "4px 0 0" }}>
+                  {editItem.kodeAset} — {editItem.nama}
+                </p>
+              </div>
+              <button className="mk-icon-btn" onClick={() => setEditItem(null)} aria-label="Tutup">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            <div style={{ padding: "16px 24px 24px" }}>
+              <div className="mk-form-grid" style={{ gap: 16 }}>
+                <div className="mk-field">
+                  <label className="mk-field-label">Kode aset</label>
+                  <input className="mk-input" value={editItem.kodeAset} readOnly />
+                </div>
+                <div className="mk-field">
+                  <label className="mk-field-label">Nama aset</label>
+                  <input className="mk-input" value={editItem.nama} readOnly />
+                </div>
+                <div className="mk-field">
+                  <label className="mk-field-label">Jumlah</label>
+                  <input
+                    className="mk-input"
+                    type="number"
+                    min={0}
+                    value={editJumlah}
+                    onChange={(e) => setEditJumlah(e.target.value)}
+                    placeholder="Contoh: 5 Unit"
+                  />
+                </div>
+                <div className="mk-field">
+                  <label className="mk-field-label">Kondisi</label>
+                  <select
+                    className="mk-input"
+                    value={editItem.kondisi}
+                    onChange={(e) => setEditItem({ ...editItem, kondisi: e.target.value })}
+                  >
+                    {KONDISI.map((k) => (
+                      <option key={k} value={k}>{KONDISI_LABEL[k]}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="mk-form-actions" style={{ marginTop: 20, justifyContent: "flex-end" }}>
+                <button type="button" className="mk-btn-secondary mk-btn-sm" onClick={() => setEditItem(null)}>
+                  Batal
+                </button>
+                <button
+                  className="mk-btn-primary mk-btn-sm"
+                  type="button"
+                  onClick={() => updateJumlahKondisi(editItem.id, editJumlah, editItem.kondisi)}
+                  disabled={saving}
+                >
+                  {saving ? "Menyimpan…" : "Simpan perubahan"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
