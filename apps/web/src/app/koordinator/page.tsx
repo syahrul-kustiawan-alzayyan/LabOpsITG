@@ -32,6 +32,8 @@ function fmtShort(value?: string | null) {
   return new Date(value).toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
 }
 
+const HARI_NAMA = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
 export default function KoordinatorPage() {
   const [me, setMe] = useState<any>(null);
   const [today, setToday] = useState<any>(null);
@@ -45,6 +47,7 @@ export default function KoordinatorPage() {
   const [issues, setIssues] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [schedules, setSchedules] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     let alive = true;
@@ -58,7 +61,8 @@ export default function KoordinatorPage() {
       const todayUrl = "/reports/today?" + params.toString();
       const dashUrl = "/reports/dashboard?" + params.toString();
       const coursesUrl = "/courses?" + params.toString();
-      const [t, d, l, c, inv, p, apps, pendingBookings, issueList] = await Promise.all([
+      const schedulesUrl = "/schedules?" + params.toString();
+      const [t, d, l, c, inv, p, apps, pendingBookings, issueList, schedList] = await Promise.all([
         api<any>(todayUrl),
         api<any>(dashUrl),
         api<any[]>("/labs?" + params.toString()),
@@ -68,6 +72,7 @@ export default function KoordinatorPage() {
         api<any[]>("/recruitment/applications?" + params.toString()).catch(() => []),
         api<any[]>("/bookings?status=DIAJUKAN&limit=5").catch(() => []),
         api<any[]>("/issues?limit=8&" + params.toString()).catch(() => []),
+        api<any[]>(schedulesUrl).catch(() => []),
       ]);
       if (!alive) return;
 
@@ -80,6 +85,7 @@ export default function KoordinatorPage() {
       setApplications(apps);
       setPending(pendingBookings);
       setIssues(issueList.filter((i) => !["SELESAI", "DITOLAK"].includes(i.status)));
+      setSchedules(schedList);
     } catch (e: any) {
       if (alive) setError(e?.message || "Tidak dapat memuat dasbor koordinator.");
     } finally {
@@ -116,7 +122,7 @@ export default function KoordinatorPage() {
   );
 
   const rooms = useMemo(() => {
-    const map = new Map<string, { total: number; BAIK: number; PERLU_PERAWATAN: number; RUSAK: number; DIHAPUSKAN: number }>();
+    const map = new Map<string, any>();
     for (const lab of labs) {
       map.set(lab.id, { total: 0, BAIK: 0, PERLU_PERAWATAN: 0, RUSAK: 0, DIHAPUSKAN: 0 });
     }
@@ -137,6 +143,47 @@ export default function KoordinatorPage() {
     () => rooms.reduce((sum, r) => sum + r.PERLU_PERAWATAN + r.RUSAK, 0),
     [rooms],
   );
+
+  /** Gabungkan instruktur/asisten dengan mata kuliah yang diampu dan sesi jadwal mereka. */
+  const staffWithSchedule = useMemo(() => {
+    const map = new Map<string, any>();
+
+    const addPerson = (id: string, nama: string, role: string, email?: string) => {
+      if (!id || !nama) return;
+      if (!map.has(id)) map.set(id, { id, nama, role, email, courses: new Set<string>(), sessions: [] as any[] });
+    };
+
+    // Dari schedules: pengampu + asisten
+    for (const s of schedules) {
+      if (s.pengampu?.id) {
+        addPerson(s.pengampu.id, s.pengampu.nama, "Instruktur", s.pengampu.email);
+        const p = map.get(s.pengampu.id);
+        if (s.course?.nama) p.courses.add(s.course.nama);
+        p.sessions.push(s);
+      }
+      for (const a of (s.asisten || [])) {
+        addPerson(a.id, a.nama, "Asisten Dosen", a.email);
+        const p = map.get(a.id);
+        if (s.course?.nama) p.courses.add(s.course.nama);
+        p.sessions.push(s);
+      }
+    }
+
+    // Dari courses: instruktur mata kuliah
+    for (const c of courses) {
+      if (c.instruktur?.id) {
+        addPerson(c.instruktur.id, c.instruktur.nama, "Instruktur", c.instruktur.email);
+        const p = map.get(c.instruktur.id);
+        if (c.nama) p.courses.add(c.nama);
+      }
+    }
+
+    return Array.from(map.values()).map((p) => ({
+      ...p,
+      courses: Array.from(p.courses),
+      sessionCount: p.sessions.length,
+    })).sort((a, b) => a.nama.localeCompare(b.nama));
+  }, [schedules, courses]);
 
   const greeting = me?.nama ? me.nama.split(" ")[0] : "Rekan";
   const sessionsToday = today?.sessions || [];
@@ -415,94 +462,95 @@ export default function KoordinatorPage() {
           )}
         </div>
 
-        <div className="card">
+        <div className="card" style={{ marginTop: 16 }}>
           <div className="card-head">
             <div>
-              <h2 className="card-title">Lowongan instruktur &amp; asdos</h2>
-              <p className="card-note">Periode rekrutmen yang sedang berjalan.</p>
+              <h2 className="card-title">Tenaga Pengajar &amp; Jadwal</h2>
+              <p className="card-note">
+                Instruktur & asisten dosen, mata kuliah yang diampu, dan sesi jadwal praktikum.
+              </p>
             </div>
-            <Link href="/recruitment?tab=kelola" className="btn btn-secondary btn-sm">
-              Kelola <Icon name="chevron" size={13} />
+            <Link href="/schedules" className="btn btn-secondary btn-sm">
+              Kelola Jadwal <Icon name="chevron" size={13} />
             </Link>
           </div>
-          {openPeriods.length === 0 ? (
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Instruktur</span>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
+                {staffWithSchedule.filter((s) => s.role === "Instruktur").length}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Asisten Dosen</span>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
+                {staffWithSchedule.filter((s) => s.role === "Asisten Dosen").length}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Total Sesi</span>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
+                {staffWithSchedule.reduce((sum, s) => sum + s.sessionCount, 0)}
+              </span>
+            </div>
+          </div>
+          {staffWithSchedule.length === 0 ? (
             <div className="empty" style={{ padding: "24px 0" }}>
-              <Icon name="recruitment" size={20} />
-              <p className="empty-title">Belum ada lowongan dibuka</p>
-              <p className="empty-text">Buka periode rekrutmen untuk instruktur atau asisten dosen.</p>
-              <Link href="/recruitment?tab=kelola" className="btn btn-sm" style={{ marginTop: 10 }}>
-                <Icon name="plus" size={14} /> Buat lowongan
-              </Link>
+              <Icon name="users" size={20} />
+              <p className="empty-title">Belum ada tenaga pengajar</p>
+              <p className="empty-text">Tambahkan jadwal atau buka rekrutmen instruktur/asisten dosen.</p>
+              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <Link href="/recruitment?tab=kelola" className="btn btn-sm">
+                  <Icon name="plus" size={14} /> Buat Lowongan
+                </Link>
+                <Link href="/schedules" className="btn btn-secondary btn-sm">
+                  <Icon name="calendar" size={14} /> Buat Jadwal
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="room-list">
-              {openPeriods.slice(0, 5).map((p) => {
-                const days = Math.max(0, Math.ceil((new Date(p.tenggat).getTime() - Date.now()) / 86400000));
+              {staffWithSchedule.map((p) => {
+                const roleBadge = p.role === "Instruktur" ? "badge-info" : "badge-muted";
+                const upcoming = p.sessions.slice(0, 3);
                 return (
                   <div className="room-row" key={p.id}>
                     <div>
                       <div className="room-name">
-                        {p.tipe === "INSTRUKTUR" ? "Instruktur" : "Asisten Dosen"} · {p.mataKuliah}
+                        <span style={{ fontWeight: 600, color: "var(--ink)" }}>{p.nama}</span>
+                        <span className={`badge ${roleBadge} ${p.role === "Instruktur" ? "badge-info" : "badge-muted"}`} style={{ marginLeft: 8, fontSize: 10.5 }}>
+                          {p.role}
+                        </span>
                       </div>
                       <div className="room-sub">
-                        Kuota {p.kuota} · tenggat {fmtDate(p.tenggat)}
+                        {p.courses.length > 0
+                          ? `Mengampu: ${p.courses.slice(0, 2).join(p.courses.length > 2 ? ", …" : "")}`
+                          : "Belum ada mata kuliah"}
+                        {p.sessionCount > 0 ? ` · ${p.sessionCount} sesi jadwal` : ""}
                       </div>
                     </div>
-                    <span className={`badge ${days <= 3 ? "badge-warning" : "badge-info"}`}>
-                      {days} hari lagi
-                    </span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {upcoming.map((s) => (
+                        <span
+                          key={s.id}
+                          className="badge badge-muted"
+                          style={{ fontSize: 10.5, whiteSpace: "nowrap" }}
+                        >
+                          {HARI_NAMA[s.hari ?? 0]} {s.jamMulai}–{s.jamSelesai}
+                        </span>
+                      ))}
+                      {p.sessionCount > 3 && (
+                        <span className="badge badge-muted" style={{ fontSize: 10.5 }}>
+                          +{p.sessionCount - 3} lainnya
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
-      </div>
-
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-head">
-          <div>
-            <h2 className="card-title">Sesi laboratorium hari ini</h2>
-            <p className="card-note">
-              {sessionsToday.length} sesi terjadwal · {today?.labsActive ?? 0} lab aktif
-            </p>
-          </div>
-          <Link href="/schedules" className="btn btn-secondary btn-sm">
-            Semua jadwal <Icon name="chevron" size={13} />
-          </Link>
-        </div>
-        {sessionsToday.length === 0 ? (
-          <div className="empty" style={{ padding: "24px 0" }}>
-            <Icon name="calendar" size={20} />
-            <p className="empty-title">Tidak ada sesi hari ini</p>
-            <p className="empty-text">Laboratorium tidak dipakai untuk praktikum hari ini.</p>
-          </div>
-        ) : (
-          <div className="room-list">
-            {sessionsToday.slice(0, 6).map((s: any) => (
-              <div className="room-row" key={s.id}>
-                <div>
-                  <div className="room-name">
-                    {s.jamMulai}–{s.jamSelesai} · {s.mataKuliah || "Praktikum"}
-                  </div>
-                  <div className="room-sub">
-                    {s.kelas || s.namaKelas || "-"} · {s.lab?.kode} · {s.pengampu?.nama || "Belum ada pengampu"}
-                  </div>
-                </div>
-                <Link href="/schedules" className="btn btn-ghost btn-sm">
-                  Detail <Icon name="chevron" size={12} />
-                </Link>
-              </div>
-            ))}
-            {sessionsToday.length > 6 && (
-              <div className="room-row" style={{ justifyContent: "center" }}>
-                <Link href="/schedules" className="btn btn-secondary btn-sm">
-                  Lihat {sessionsToday.length - 6} sesi lainnya
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </>
   );
