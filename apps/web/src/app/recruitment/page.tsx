@@ -56,6 +56,9 @@ export default function RecruitmentPage() {
   const [statusApp, setStatusApp] = useState<any>(null);
   const [statusVal, setStatusVal] = useState("DIPROSES");
   const [catatan, setCatatan] = useState("");
+  const [editPeriodId, setEditPeriodId] = useState<string | null>(null);
+  const [editPeriodOpen, setEditPeriodOpen] = useState(false);
+  const [editPeriodForm, setEditPeriodForm] = useState<any>({ tipe: "", mataKuliah: "", kuota: "", persyaratan: "", tenggat: "", status: "" });
   const [uploading, setUploading] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -180,6 +183,42 @@ export default function RecruitmentPage() {
       });
       setMsg({ type: "success", text: "Periode rekrutmen dibuka." });
       setPeriodForm(EMPTY_PERIOD);
+      load();
+    } catch (err: any) {
+      setMsg({ type: "danger", text: err.message });
+    }
+  }
+
+  function openEditPeriod(p: any) {
+    setEditPeriodId(p.id);
+    setEditPeriodForm({
+      tipe: p.tipe || "",
+      mataKuliah: p.mataKuliah || "",
+      kuota: String(p.kuota || ""),
+      persyaratan: p.persyaratan || "",
+      tenggat: p.tenggat ? new Date(p.tenggat).toISOString().split("T")[0] : "",
+      status: p.status || "",
+    });
+    setEditPeriodOpen(true);
+  }
+
+  async function saveEditPeriod() {
+    if (!editPeriodId) return;
+    try {
+      await api(`/recruitment/periods/${editPeriodId}`, {
+        method: "PATCH",
+        body: {
+          tipe: editPeriodForm.tipe || undefined,
+          mataKuliah: editPeriodForm.mataKuliah || undefined,
+          kuota: editPeriodForm.kuota ? Number(editPeriodForm.kuota) : undefined,
+          persyaratan: editPeriodForm.persyaratan || undefined,
+          tenggat: editPeriodForm.tenggat || undefined,
+          status: editPeriodForm.status || undefined,
+        },
+      });
+      setMsg({ type: "success", text: "Periode rekrutmen diperbarui." });
+      setEditPeriodOpen(false);
+      setEditPeriodId(null);
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
@@ -494,7 +533,7 @@ export default function RecruitmentPage() {
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="card-head">
               <div>
-                <h2 className="card-title">Buka periode rekrutmen</h2>
+                <h2 className="card-title">Buka rekrutmen</h2>
                 <p className="card-note">Lowongan dibuka per jenis rekrutmen dan mata kuliah praktikum.</p>
               </div>
             </div>
@@ -548,7 +587,7 @@ export default function RecruitmentPage() {
               </div>
               <div>
                 <button className="btn" type="submit">
-                  Buka periode
+                  Buka rekrutmen
                 </button>
               </div>
             </form>
@@ -582,9 +621,14 @@ export default function RecruitmentPage() {
                       </td>
                       <td>
                         {p.status === "DIBUKA" && (
-                          <button className="btn btn-danger btn-sm" onClick={() => closePeriod(p)}>
-                            Tutup
-                          </button>
+                          <>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEditPeriod(p)}>
+                              Edit
+                            </button>
+                            <button className="btn btn-danger btn-sm" onClick={() => closePeriod(p)}>
+                              Tutup
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>
@@ -759,6 +803,114 @@ export default function RecruitmentPage() {
                   </button>
                   <button type="button" className="btn" onClick={saveStatus}>
                     Simpan keputusan
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {editPeriodOpen && editPeriodId && (
+            <div className="staff-modal-backdrop" onClick={() => setEditPeriodOpen(false)}>
+              <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="staff-modal-head">
+                  <div>
+                    <h3 className="staff-modal-title">Edit Periode Rekrutmen</h3>
+                    <p className="staff-modal-sub">Ubah data lowongan rekrutmen yang sudah dibuka.</p>
+                  </div>
+                  <button
+                    className="staff-modal-close"
+                    onClick={() => setEditPeriodOpen(false)}
+                    aria-label="Tutup"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </div>
+                <div className="staff-modal-body">
+                  <div className="staff-modal-section">
+                    <span className="staff-modal-section-title">Data Lowongan</span>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-tipe">Jenis rekrutmen</label>
+                      <select
+                        id="ep-tipe"
+                        className="staff-modal-input"
+                        value={editPeriodForm.tipe}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tipe: e.target.value })}
+                      >
+                        <option value="ASISTEN_DOSEN">Asisten Dosen</option>
+                        <option value="INSTRUKTUR">Instruktur</option>
+                      </select>
+                    </div>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-mk">Mata kuliah</label>
+                      <select
+                        id="ep-mk"
+                        className="staff-modal-input"
+                        value={editPeriodForm.mataKuliah}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, mataKuliah: e.target.value })}
+                      >
+                        <option value="">Pilih mata kuliah…</option>
+                        {courseOptions.map((c) => (
+                          <option key={c.id} value={c.nama}>
+                            {c.kode ? `${c.kode} — ${c.nama}` : c.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-kuota">Kuota</label>
+                      <input
+                        id="ep-kuota"
+                        className="staff-modal-input"
+                        type="number"
+                        min={1}
+                        value={editPeriodForm.kuota}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, kuota: e.target.value })}
+                      />
+                    </div>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-tenggat">Tenggat</label>
+                      <input
+                        id="ep-tenggat"
+                        className="staff-modal-input"
+                        type="date"
+                        value={editPeriodForm.tenggat}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tenggat: e.target.value })}
+                      />
+                    </div>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-status">Status</label>
+                      <select
+                        id="ep-status"
+                        className="staff-modal-input"
+                        value={editPeriodForm.status}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, status: e.target.value })}
+                      >
+                        <option value="DIBUKA">Dibuka</option>
+                        <option value="DITUTUP">Ditutup</option>
+                      </select>
+                    </div>
+                    <div className="staff-modal-field">
+                      <label className="staff-modal-label" htmlFor="ep-syarat">Persyaratan</label>
+                      <textarea
+                        id="ep-syarat"
+                        className="staff-modal-input"
+                        rows={2}
+                        placeholder="Mahasiswa aktif semester 3 ke atas, IPK minimal 3.0."
+                        value={editPeriodForm.persyaratan}
+                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, persyaratan: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="staff-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setEditPeriodOpen(false)}
+                  >
+                    Batal
+                  </button>
+                  <button type="button" className="btn" onClick={saveEditPeriod}>
+                    Simpan perubahan
                   </button>
                 </div>
               </div>
