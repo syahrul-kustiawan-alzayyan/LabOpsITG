@@ -144,8 +144,38 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
     try {
       const data = await api<any[]>("/periode");
       setPeriods(data);
-      const cur = data.find((p) => p.isCurrent) || data[0];
+
+      // Ambil pilihan tersimpan, tapi pastikan masih ada di database.
+      // Setelah reset/re-seed database, id lama bisa tidak valid dan membuat
+      // semua halaman terfilter ke periode yang tidak ada (data tampak kosong).
+      let storedId: string | null = null;
+      try {
+        storedId = localStorage.getItem("labops.selectedPeriodeId");
+      } catch {
+        /* localStorage tidak tersedia */
+      }
+      const stored = storedId ? data.find((p) => p.id === storedId) : undefined;
+      const cur = stored || data.find((p) => p.isCurrent) || data[0];
       setCurrentPeriod(cur);
+
+      if (cur?.id) {
+        try {
+          if (storedId !== cur.id) localStorage.setItem("labops.selectedPeriodeId", cur.id);
+        } catch {
+          /* abaikan */
+        }
+        // Pilihan lama tidak valid: beri tahu halaman yang sudah terlanjur
+        // memuat data dengan id lama agar memuat ulang.
+        if (storedId && !stored) {
+          try {
+            window.dispatchEvent(
+              new CustomEvent("labops:periode-changed", { detail: { periodeId: cur.id } }),
+            );
+          } catch {
+            /* abaikan */
+          }
+        }
+      }
     } catch {
       /* periode bersifat opsional di sidebar */
     }
@@ -154,16 +184,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loaded && user) loadPeriods();
   }, [loaded, user, loadPeriods]);
-
-  // Inisialisasi periode dari localStorage saat pertama kali dimuat
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("labops.selectedPeriodeId");
-      if (stored) {
-        setCurrentPeriod({ id: stored } as any);
-      }
-    }
-  }, []);
 
   async function switchPeriod(periodeId: string) {
     setPeriodLoading(true);
