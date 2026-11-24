@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query } from "@nestjs/common";
 import { BookingsService } from "./bookings.service";
 import { CreatePublicBookingDto } from "./dto/public-booking.dto";
 
@@ -20,8 +20,11 @@ export class BookingsPublicController {
     return this.svc.createPublic(body);
   }
 
-  @Get("status/:kode")
-  status(@Param("kode") kode: string, @Query("email") email: string) {
+  @Get("status")
+  status(
+    @Query("kode") kode?: string,
+    @Query("email") email?: string,
+  ) {
     return this.svc.findPublicStatus(kode, email);
   }
 }

@@ -194,32 +194,47 @@ export class BookingsService {
     };
   }
 
-  /** Cek status pengajuan publik memakai kode + email pencatat. */
-  async findPublicStatus(kode: string, email: string) {
-    const booking = await this.prisma.booking.findUnique({
-      where: { kodePengajuan: kode.trim().toUpperCase() },
-      include: { lab: { select: { kode: true, nama: true, lokasi: true } } },
-    });
-    if (!booking || booking.deletedAt) throw new NotFoundException("Pengajuan tidak ditemukan. Periksa kembali kode Anda.");
-    const emailCheck = (booking.emailPeminjam || "").toLowerCase();
-    if (!email || emailCheck !== email.trim().toLowerCase()) {
-      throw new NotFoundException("Kode dan email tidak cocok.");
+  /** Cek status pengajuan publik memakai email (kode opsional). */
+  async findPublicStatus(kode?: string, email?: string) {
+    const where: any = { deletedAt: null };
+
+    if (kode) {
+      where.kodePengajuan = kode.trim().toUpperCase();
     }
-    return {
-      kodePengajuan: booking.kodePengajuan,
-      status: booking.status,
-      lab: booking.lab,
-      tanggal: booking.tanggal,
-      jamMulai: booking.jamMulai,
-      jamSelesai: booking.jamSelesai,
-      keperluan: booking.keperluan,
-      jumlahPeserta: booking.jumlahPeserta,
-      kebutuhanKhusus: booking.kebutuhanKhusus,
-      alasanKeputusan: booking.alasanKeputusan,
-      namaPeminjam: booking.namaPeminjam,
-      createdAt: booking.createdAt,
-      updatedAt: booking.updatedAt,
-    };
+    if (email) {
+      where.emailPeminjam = email.trim().toLowerCase();
+    }
+
+    const hasKey = Boolean(kode || email);
+    if (!hasKey) {
+      throw new BadRequestException("Masukkan email untuk mencari status pengajuan.");
+    }
+
+    const bookings = await this.prisma.booking.findMany({
+      where,
+      include: { lab: { select: { kode: true, nama: true, lokasi: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (bookings.length === 0) {
+      throw new NotFoundException("Pengajuan tidak ditemukan. Periksa kembali email Anda.");
+    }
+
+    return bookings.map((b) => ({
+      kodePengajuan: b.kodePengajuan,
+      status: b.status,
+      lab: b.lab,
+      tanggal: b.tanggal,
+      jamMulai: b.jamMulai,
+      jamSelesai: b.jamSelesai,
+      keperluan: b.keperluan,
+      jumlahPeserta: b.jumlahPeserta,
+      kebutuhanKhusus: b.kebutuhanKhusus,
+      alasanKeputusan: b.alasanKeputusan,
+      namaPeminjam: b.namaPeminjam,
+      createdAt: b.createdAt,
+      updatedAt: b.updatedAt,
+    }));
   }
 
   async approve(id: string, actorId: string) {

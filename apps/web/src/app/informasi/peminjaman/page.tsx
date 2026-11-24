@@ -14,7 +14,6 @@ const STEPS = [
   { n: "03", title: "Simpan kode pengajuan", desc: "Kode dan email dipakai untuk memantau status tanpa perlu masuk." },
   { n: "04", title: "Tunggu persetujuan", desc: "Koordinator laboratorium meninjau pengajuan dan memberi keputusan." },
 ];
-
 const STATUS_LABEL: Record<string, string> = {
   DIAJUKAN: "Menunggu peninjauan",
   DISETUJUI: "Disetujui",
@@ -74,9 +73,9 @@ export default function PeminjamanInfoPage() {
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<{ kodePengajuan: string; keperluan: string; tanggal: string } | null>(null);
 
-  const [statusKode, setStatusKode] = useState("");
   const [statusEmail, setStatusEmail] = useState("");
   const [statusResult, setStatusResult] = useState<BookingStatus | null>(null);
+  const [statusResultAll, setStatusResultAll] = useState<BookingStatus[]>([]);
   const [statusError, setStatusError] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
   const [minTanggal, setMinTanggal] = useState("");
@@ -136,9 +135,9 @@ export default function PeminjamanInfoPage() {
         false,
       );
       setCreated(res);
-      setStatusKode(res.kodePengajuan);
       setStatusEmail(form.emailPeminjam);
       setStatusResult(null);
+      setStatusResultAll([]);
       setStatusError("");
       setForm({ ...EMPTY, labId: form.labId });
       setAvailability(null);
@@ -154,15 +153,21 @@ export default function PeminjamanInfoPage() {
     e.preventDefault();
     setStatusError("");
     setStatusResult(null);
+    setStatusResultAll([]);
     setStatusLoading(true);
     try {
-      const q = new URLSearchParams({ email: statusEmail });
-      const res = await api<BookingStatus>(
-        `/public/bookings/status/${encodeURIComponent(statusKode.trim())}?${q}`,
+      if (!statusEmail.trim()) {
+        throw new Error("Masukkan email untuk mencari status pengajuan.");
+      }
+      const q = new URLSearchParams({ email: statusEmail.trim() });
+      const res = await api<BookingStatus[]>(
+        `/public/bookings/status?${q}`,
         {},
         false,
       );
-      setStatusResult(res);
+      const results = Array.isArray(res) ? res : [res];
+      setStatusResult(results[0]);
+      setStatusResultAll(results);
     } catch (err: any) {
       setStatusError(err.message);
     } finally {
@@ -187,7 +192,7 @@ export default function PeminjamanInfoPage() {
             </h1>
             <p className="section-note">
               Ajukan pemakaian lab di luar jadwal praktikum. Tidak perlu masuk — cukup isi data dan
-              simpan kode pengajuan untuk memantau status.
+              gunakan email Anda untuk memantau status kapan saja.
             </p>
           </div>
         </div>
@@ -203,7 +208,7 @@ export default function PeminjamanInfoPage() {
                   Simpan kode pengajuan Anda
                 </h2>
                 <p className="card-note">
-                  Gunakan kode ini bersama email yang dicantumkan untuk memeriksa status kapan saja.
+                  Kode dan email yang Anda isi dipakai untuk memeriksa status kapan saja.
                 </p>
               </div>
             </div>
@@ -393,23 +398,12 @@ export default function PeminjamanInfoPage() {
               <div className="card-head">
                 <div>
                   <h2 className="card-title">Cek status pengajuan</h2>
-                  <p className="card-note">Masukkan kode pengajuan dan email yang Anda gunakan.</p>
+                  <p className="card-note">Masukkan email yang Anda gunakan saat mengajukan.</p>
                 </div>
                 <Icon name="search" size={18} />
               </div>
 
               <form onSubmit={checkStatus} className="form-grid">
-                <div className="field">
-                  <label htmlFor="s-kode">Kode pengajuan</label>
-                  <input
-                    id="s-kode"
-                    className="input"
-                    placeholder="PJM-XXXXXX-XXXXXX"
-                    value={statusKode}
-                    onChange={(e) => setStatusKode(e.target.value.toUpperCase())}
-                    required
-                  />
-                </div>
                 <div className="field">
                   <label htmlFor="s-email">Email</label>
                   <input
@@ -434,42 +428,51 @@ export default function PeminjamanInfoPage() {
                 </div>
               )}
 
-              {statusResult && (
+              {statusResultAll && statusResultAll.length > 0 && (
                 <div className="status-result">
-                  <div className="status-result-head">
-                    <code className="code-value">{statusResult.kodePengajuan}</code>
-                    <span className={`badge ${STATUS_BADGE[statusResult.status] || "badge-muted"}`}>
-                      {STATUS_LABEL[statusResult.status] || statusResult.status}
-                    </span>
-                  </div>
-                  <dl className="status-list">
-                    <div>
-                      <dt>Laboratorium</dt>
-                      <dd>{statusResult.lab ? `${statusResult.lab.kode} — ${labDisplayName(statusResult.lab.nama, statusResult.lab.kode)}` : "-"}</dd>
-                    </div>
-                    <div>
-                      <dt>Jadwal</dt>
-                      <dd>
-                        {fmtDate(statusResult.tanggal)} · {statusResult.jamMulai}–{statusResult.jamSelesai}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Keperluan</dt>
-                      <dd>{statusResult.keperluan}</dd>
-                    </div>
-                    <div>
-                      <dt>Peserta</dt>
-                      <dd>{statusResult.jumlahPeserta || "-"} orang</dd>
-                    </div>
-                  </dl>
-                  {statusResult.alasanKeputusan && (
-                    <div className="alert alert-danger" style={{ marginTop: 10 }}>
-                      Catatan koordinator: {statusResult.alasanKeputusan}
-                    </div>
+                  {statusResultAll.length > 1 && (
+                    <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
+                      Ditemukan {statusResultAll.length} pengajuan untuk email Anda:
+                    </p>
                   )}
-                  <p className="field-hint" style={{ marginTop: 10 }}>
-                    Status terakhir diperbarui {new Date(statusResult.updatedAt).toLocaleString("id-ID")}.
-                  </p>
+                  {statusResultAll.map((r) => (
+                    <div key={r.kodePengajuan} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, marginBottom: 10, background: "var(--surface)" }}>
+                      <div className="status-result-head" style={{ marginBottom: 10 }}>
+                        <code className="code-value">{r.kodePengajuan}</code>
+                        <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
+                          {STATUS_LABEL[r.status] || r.status}
+                        </span>
+                      </div>
+                      <dl className="status-list">
+                        <div>
+                          <dt>Laboratorium</dt>
+                          <dd>{r.lab ? `${r.lab.kode} — ${labDisplayName(r.lab.nama, r.lab.kode)}` : "-"}</dd>
+                        </div>
+                        <div>
+                          <dt>Jadwal</dt>
+                          <dd>
+                            {fmtDate(r.tanggal)} · {r.jamMulai}–{r.jamSelesai}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Keperluan</dt>
+                          <dd>{r.keperluan}</dd>
+                        </div>
+                        <div>
+                          <dt>Peserta</dt>
+                          <dd>{r.jumlahPeserta || "-"} orang</dd>
+                        </div>
+                      </dl>
+                      {r.alasanKeputusan && (
+                        <div className="alert alert-danger" style={{ marginTop: 10 }}>
+                          Catatan koordinator: {r.alasanKeputusan}
+                        </div>
+                      )}
+                      <p className="field-hint" style={{ marginTop: 10 }}>
+                        Status terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -515,7 +518,7 @@ export default function PeminjamanInfoPage() {
                 <Icon name="check" size={15} /> Persetujuan diberikan oleh koordinator laboratorium.
               </li>
               <li>
-                <Icon name="check" size={15} /> Simpan kode pengajuan untuk memantau status dan catatan koordinator.
+                <Icon name="check" size={15} /> Gunakan email Anda untuk memantau status dan catatan koordinator.
               </li>
             </ul>
           </article>
