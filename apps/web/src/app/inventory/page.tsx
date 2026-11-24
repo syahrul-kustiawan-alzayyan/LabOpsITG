@@ -34,6 +34,8 @@ export default function InventoryPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailItem, setDetailItem] = useState<any>(null);
+  const [editLabItems, setEditLabItems] = useState<any[]>(null);
+  const [editKondisiCounts, setEditKondisiCounts] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -150,6 +152,39 @@ export default function InventoryPage() {
     }
   }
 
+  async function saveLabJumlahKondisi() {
+    if (!editLabItems) return;
+    const total = Object.values(editKondisiCounts).reduce((a, b) => a + b, 0);
+    if (total !== editLabItems.length) {
+      setMsg({ type: "danger", text: "Total jumlah per kondisi harus sama dengan jumlah aset di lab ini." });
+      return;
+    }
+    try {
+      const sortedItems = [...editLabItems].sort((a, b) => {
+        const ka = KONDISI.indexOf(a.kondisi);
+        const kb = KONDISI.indexOf(b.kondisi);
+        return ka - kb;
+      });
+      let idx = 0;
+      const updates = sortedItems.map((it) => {
+        let kondisi = it.kondisi;
+        KONDISI.forEach((k) => {
+          if (idx < (editKondisiCounts[k] || 0)) {
+            kondisi = k;
+            idx++;
+          }
+        });
+        return api(`/inventory/${it.id}`, { method: "PUT", body: { kondisi } });
+      });
+      await Promise.all(updates);
+      setMsg({ type: "success", text: "Jumlah aset per kondisi diperbarui." });
+      setEditLabItems(null);
+      load();
+    } catch (err: any) {
+      setMsg({ type: "danger", text: err.message });
+    }
+  }
+
   const hasFilters = Boolean(filterLab || filterKondisi || filterKategori || search.trim());
 
   function clearFilters() {
@@ -175,25 +210,23 @@ export default function InventoryPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mk-header">
-        <div className="mk-header-body">
-          <div>
-            <h1 className="mk-page-title">Inventaris Lab</h1>
-            <p className="mk-page-sub">
-              Kelola aset per laboratorium, pantau kondisi perangkat, dan catat mutasi antar-ruang.
-            </p>
-          </div>
-          <div className="mk-header-actions">
-            <button className="mk-btn-ghost mk-btn-sm" onClick={exportVisible} title="Ekspor data yang sedang ditampilkan">
-              <Icon name="report" size={15} /> Ekspor
+      {/* Header — konsisten dengan halaman lain */}
+      <div className="staff-section-head reveal">
+        <div>
+          <h2 className="staff-section-title">Inventaris Lab</h2>
+          <p className="staff-section-note">
+            Kelola aset per laboratorium, pantau kondisi perangkat, dan catat mutasi antar-ruang.
+          </p>
+        </div>
+        <div className="staff-table-actions">
+          <button className="btn btn-secondary btn-sm" onClick={exportVisible} title="Ekspor data yang sedang ditampilkan">
+            <Icon name="report" size={14} /> Ekspor CSV
+          </button>
+          {canManageInventory && (
+            <button className="btn btn-sm" onClick={() => setDetailItem("NEW")}>
+              <Icon name="plus" size={14} /> Tambah aset
             </button>
-            {canManageInventory && (
-              <button className="mk-btn-primary mk-btn-sm" onClick={() => setDetailItem("NEW")}>
-                <Icon name="plus" size={14} /> Tambah aset
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
@@ -374,79 +407,56 @@ export default function InventoryPage() {
                   </div>
                 </div>
                 <div style={{ padding: 12 }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, background: "#fff" }}>
                     <thead>
                       <tr style={{ borderBottom: "2px solid var(--line-strong)" }}>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kode aset</th>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Nama aset</th>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kategori</th>
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kondisi</th>
+                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {labItems.map((it) => (
-                        <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
-                          <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
-                            {it.kodeAset}
-                          </td>
-                          <td style={{ padding: "10px 14px", color: "var(--ink)", fontSize: 13 }}>
-                            <div style={{ fontWeight: 600 }}>{it.nama}</div>
-                            {it.catatan && (
-                              <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                                {(it.catatan.length > 80 ? it.catatan.slice(0, 80) + "…" : it.catatan)}
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ padding: "10px 14px", color: "var(--ink-soft)", fontSize: 12.5 }}>
-                            {KATEGORI_LABEL[it.kategori] || it.kategori}
-                          </td>
-                          <td style={{ padding: "10px 14px" }}>
-                            {canManageInventory ? (
-                              <select
-                                className="mk-input"
-                                style={{ width: 150, fontSize: 12, padding: "4px 8px" }}
-                                value={it.kondisi}
-                                onChange={(e) => updateKondisi(it.id, e.target.value)}
-                                aria-label={`Ubah kondisi ${it.nama}`}
-                              >
-                                {KONDISI.map((k) => (
-                                  <option key={k} value={k}>{KONDISI_LABEL[k]}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span style={{
-                                background:
-                                  it.kondisi === "BAIK" ? "#f0f8f4" :
-                                  it.kondisi === "PERLU_PERAWATAN" ? "#fffbeb" :
-                                  it.kondisi === "RUSAK" ? "#fff1f2" :
-                                  "#f1f5f9",
-                                color:
-                                  it.kondisi === "BAIK" ? "#2f6b3c" :
-                                  it.kondisi === "PERLU_PERAWATAN" ? "#b45309" :
-                                  it.kondisi === "RUSAK" ? "#e11d48" :
-                                  "#475569",
-                                border: "1px solid transparent",
-                                fontSize: "11px",
-                                fontWeight: 700,
-                                padding: "3px 9px",
-                                borderRadius: "999px",
-                                textTransform: "uppercase",
-                                letterSpacing: "0.03em",
-                              }}>
-                                {KONDISI_LABEL[it.kondisi]}
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ padding: "10px 14px", textAlign: "right" }}>
-                            {canManageInventory && (
-                              <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px", fontSize: 12 }}>
-                                Hapus
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {KONDISI.map((k) => {
+                        const count = labItems.filter((it) => it.kondisi === k).length;
+                        const colorMap: Record<string, string> = {
+                          BAIK: "#2f6b3f",
+                          PERLU_PERAWATAN: "#b45309",
+                          RUSAK: "#e11d48",
+                          DIHAPUSKAN: "#475569",
+                        };
+                        return (
+                          <tr key={k} style={{ borderBottom: "1px solid var(--line)" }}>
+                            <td style={{ padding: "10px 14px", color: colorMap[k], fontWeight: 600, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.02em" }}>
+                              {KONDISI_LABEL[k]}
+                            </td>
+                            <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{count}</td>
+                            <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
+                          </tr>
+                        );
+                      })}
+                      <tr style={{ borderTop: "1px solid var(--line)" }}>
+                        <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink-soft)", fontSize: 13 }}>Total</td>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{labItems.length}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right" }}>
+                          {canManageInventory && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setEditLabItems(labItems);
+                                const counts: Record<string, number> = {};
+                                KONDISI.forEach((k) => {
+                                  counts[k] = labItems.filter((it) => it.kondisi === k).length;
+                                });
+                                setEditKondisiCounts(counts);
+                              }}
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -563,6 +573,52 @@ export default function InventoryPage() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal edit jumlah per kondisi per lab */}
+      {editLabItems && (
+        <div className="staff-modal-backdrop" onClick={() => setEditLabItems(null)} style={{ zIndex: 90 }}>
+          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="staff-modal-head">
+              <div>
+                <h3 className="staff-modal-title">Edit Jumlah Aset per Kondisi</h3>
+                <p className="staff-modal-sub">{labs.find((l) => l.id === editLabItems[0]?.labId)?.kode} — {labs.find((l) => l.id === editLabItems[0]?.labId)?.nama || "Lab"}</p>
+              </div>
+              <button className="staff-modal-close" onClick={() => setEditLabItems(null)} aria-label="Tutup">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            <div className="staff-modal-body">
+              <div className="staff-modal-section">
+                <span className="staff-modal-section-title">Jumlah aset per kondisi</span>
+                {KONDISI.map((k) => (
+                  <div className="staff-modal-field" key={k} style={{ marginBottom: 10 }}>
+                    <label className="staff-modal-label">{KONDISI_LABEL[k]}</label>
+                    <input
+                      className="staff-modal-input"
+                      type="number"
+                      min={0}
+                      value={editKondisiCounts[k] || 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setEditKondisiCounts({ ...editKondisiCounts, [k]: val });
+                      }}
+                    />
+                  </div>
+                ))}
+                <p className="staff-modal-hint">Total harus sama dengan {editLabItems.length} aset di lab ini.</p>
+              </div>
+            </div>
+            <div className="staff-modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setEditLabItems(null)}>
+                Batal
+              </button>
+              <button type="button" className="btn" onClick={saveLabJumlahKondisi} disabled={saving}>
+                {saving ? "Menyimpan…" : "Simpan perubahan"}
+              </button>
             </div>
           </div>
         </div>
