@@ -181,15 +181,50 @@ export default function InventoryPage() {
   const exportVisible = () =>
     downloadCsv(
       "inventaris-lab.csv",
-      visible.map((it) => ({
-        kodeAset: it.kodeAset,
-        nama: it.nama,
-        kategori: KATEGORI_LABEL[it.kategori] || it.kategori,
-        lab: it.lab?.kode,
-        kondisi: KONDISI_LABEL[it.kondisi] || it.kondisi,
-        jumlah: (it.catatan || "").match(/Jumlah:\s*([^|]+)/)?.[1]?.trim() || "",
-        catatan: it.catatan || "",
-      }))
+      visible.map((it) => {
+        const catatan = it.catatan || "";
+        const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n|]+)/);
+        const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n|]+)/);
+        const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n|]+)/);
+        let jumlahBaik: string, jumlahRusak: string;
+        if (jumlahBaikMatch && jumlahRusakMatch) {
+          jumlahBaik = jumlahBaikMatch[1]?.trim() || "0";
+          jumlahRusak = jumlahRusakMatch[1]?.trim() || "0";
+        } else if (jumlahMatch) {
+          const rusakFromOld = catatan.match(/Rusak:\s*([^,\n|]+)/);
+          if (rusakFromOld) {
+            jumlahRusak = rusakFromOld[1]?.trim() || "0";
+            jumlahBaik = jumlahMatch[1]?.trim() || "0";
+          } else {
+            const jumlah = jumlahMatch[1]?.trim() || "0";
+            if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
+              jumlahBaik = "0";
+              jumlahRusak = jumlah;
+            } else {
+              jumlahBaik = jumlah;
+              jumlahRusak = "0";
+            }
+          }
+        } else {
+          if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
+            jumlahBaik = "0";
+            jumlahRusak = "1";
+          } else {
+            jumlahBaik = "1";
+            jumlahRusak = "0";
+          }
+        }
+        return {
+          kodeAset: it.kodeAset,
+          nama: it.nama,
+          kategori: KATEGORI_LABEL[it.kategori] || it.kategori,
+          lab: it.lab?.kode,
+          kondisi: KONDISI_LABEL[it.kondisi] || it.kondisi,
+          jumlahBaik,
+          jumlahRusak,
+          catatan: it.catatan || "",
+        };
+      })
     );
 
   return (
@@ -405,21 +440,28 @@ export default function InventoryPage() {
                     <tbody>
                       {labItems.map((it) => {
                         const catatan = it.catatan || "";
-                        const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n]+)/);
-                        const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n]+)/);
-                        const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n]+)/);
+                        const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n|]+)/);
+                        const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n|]+)/);
+                        const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n|]+)/);
                         let jumlahBaik: string, jumlahRusak: string;
                         if (jumlahBaikMatch && jumlahRusakMatch) {
                           jumlahBaik = jumlahBaikMatch[1]?.trim() || "0";
                           jumlahRusak = jumlahRusakMatch[1]?.trim() || "0";
                         } else if (jumlahMatch) {
-                          const jumlah = jumlahMatch[1]?.trim() || "0";
-                          if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
-                            jumlahBaik = "0";
-                            jumlahRusak = jumlah;
+                          // Format: "Jumlah: 10 Set | Rusak: 1" or "Jumlah: 5 Unit"
+                          const rusakFromOld = catatan.match(/Rusak:\s*([^,\n|]+)/);
+                          if (rusakFromOld) {
+                            jumlahRusak = rusakFromOld[1]?.trim() || "0";
+                            jumlahBaik = jumlahMatch[1]?.trim() || "0";
                           } else {
-                            jumlahBaik = jumlah;
-                            jumlahRusak = "0";
+                            const jumlah = jumlahMatch[1]?.trim() || "0";
+                            if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
+                              jumlahBaik = "0";
+                              jumlahRusak = jumlah;
+                            } else {
+                              jumlahBaik = jumlah;
+                              jumlahRusak = "0";
+                            }
                           }
                         } else {
                           if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
