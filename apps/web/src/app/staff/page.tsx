@@ -2,7 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
+import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
+import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -190,8 +191,6 @@ export default function StaffPage() {
   const totalAsisten = new Set(flatRows.flatMap((r) => r.asisten.map((a) => a.id))).size;
   const unassigned = flatRows.filter((r) => r.instrukturId === UNASSIGNED).length;
 
-  const greeting = me?.nama ? me.nama.split(" ")[0] : "Rekan";
-
   function openEditSesi(s: SesiRow) {
     setEditSesi(s);
     setPengampuId(s.instrukturId === UNASSIGNED ? "" : s.instrukturId);
@@ -224,6 +223,32 @@ export default function StaffPage() {
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
     }
+  }
+
+  /* ---------- Export data ke Excel/CSV ---------- */
+
+  function exportStaffData() {
+    if (groups.length === 0) return;
+    const rows = groups.flatMap((inst) =>
+      inst.rows.map((r) => ({
+        "Instruktur": inst.nama,
+        "Email Instruktur": inst.email || "",
+        "NIM Instruktur": inst.nim || "",
+        "Mata Kuliah": r.nama,
+        "Kode MK": r.kode,
+        "Kelas": r.kelas,
+        "Hari": HARI[r.hari] || "-",
+        "Jam": `${r.jamMulai}-${r.jamSelesai}`,
+        "Lab Kode": r.labKode,
+        "Lab Nama": r.labNama || "",
+        "Asisten": r.asisten.map((a) => a.nama).join(", ") || "-",
+        "NIM Asisten": r.asisten.map((a) => a.nim).filter(Boolean).join(", ") || "-",
+        "Dosen Pengampu": r.dosenNama || "",
+        "Status": r.status || "",
+      }))
+    );
+    downloadCsv("instruktur-dan-asisten.csv", rows);
+    setMsg({ type: "success", text: "Data diekspor ke file CSV." });
   }
 
   /* ---------- Edit user (instruktur / asisten) via popup ---------- */
@@ -267,31 +292,6 @@ export default function StaffPage() {
 
   return (
     <>
-      <div className="page-header">
-        <div>
-          <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-            Data instruktur &amp; asisten dosen
-          </p>
-          <h1 className="page-title">Selamat datang, {greeting}</h1>
-          <p className="page-subtitle">
-            Daftar instruktur, dosen pengampu, dan asisten dosen per praktikum beserta detail jadwal:
-            kelas, hari, jam, dan lab. NIM ditampilkan untuk asisten dosen.
-          </p>
-        </div>
-        <div className="page-actions">
-          {isCoord && (
-            <Link href="/courses" className="btn btn-secondary">
-              <Icon name="book" size={16} /> Kelola mata kuliah
-            </Link>
-          )}
-          {isCoord && (
-            <Link href="/recruitment?tab=kelola" className="btn">
-              <Icon name="recruitment" size={16} /> Kelola rekrutmen
-            </Link>
-          )}
-        </div>
-      </div>
-
       {msg && (
         <div className={`alert alert-${msg.type}`} role="status">
           {msg.text}
@@ -398,6 +398,16 @@ export default function StaffPage() {
                 ))}
               </select>
             </div>
+          )}
+          {isCoord && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={exportStaffData}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              <Icon name="report" size={14} /> Export CSV
+            </button>
           )}
         </div>
       </div>
