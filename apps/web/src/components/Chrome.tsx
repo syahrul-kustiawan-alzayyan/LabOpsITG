@@ -19,26 +19,31 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dasbor", icon: "dashboard", roles: ["ADMIN_SYSTEM", "USER", "LEADER"], group: "Operasional" },
-  { href: "/koordinator", label: "Dasbor Koordinator", icon: "dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasional" },
-  { href: "/kaprodi", label: "Dasbor Kaprodi", icon: "dashboard", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Operasional" },
-  { href: "/instruktur", label: "Dasbor Instruktur", icon: "dashboard", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasional" },
-  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: null, group: "Operasional", coordGroup: "Menu Koordinator" },
-  { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasional", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/issues", label: "Kendala", icon: "issue", roles: null, group: "Operasional", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/attendance", label: "Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasional" },
-  { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasional" },
-  { href: "/attendance/admin", label: "Admin Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Manajemen" },
-  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Manajemen", coordGroup: "Menu Koordinator" },
-  { href: "/labs", label: "Lab", icon: "lab", roles: null, group: "Manajemen", coordGroup: "Menu Koordinator" },
-  { href: "/inventory", label: "Inventaris", icon: "inventory", roles: null, group: "Manajemen", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/reports", label: "Laporan", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan" },
-  { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Wawasan" },
-  { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
-  { href: "/bugs", label: "Pantau Bug", icon: "alert", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
-  { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan" },
+  // --- Operasi Laboratorium ---
+  { href: "/dashboard", label: "Dasbor", icon: "dashboard", roles: ["ADMIN_SYSTEM", "USER", "LEADER"], group: "Operasi Laboratorium" },
+  { href: "/koordinator", label: "Dasbor Koordinator", icon: "dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasi Laboratorium" },
+  { href: "/kaprodi", label: "Dasbor Kaprodi", icon: "dashboard", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Operasi Laboratorium" },
+  { href: "/instruktur", label: "Dasbor Instruktur", icon: "dashboard", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
+  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
+  { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/issues", label: "Kendala", icon: "issue", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/attendance", label: "Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
+  { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
+
+  // --- Manajemen Data ---
+  { href: "/attendance/admin", label: "Admin Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Manajemen Data" },
+  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
+  { href: "/labs", label: "Lab", icon: "lab", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator" },
+  { href: "/inventory", label: "Inventaris", icon: "inventory", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+
+  // --- Wawasan & Sistem ---
+  { href: "/reports", label: "Laporan", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
+  { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Wawasan & Sistem" },
+  { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
+  { href: "/bugs", label: "Pantau Bug", icon: "alert", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
+  { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
 ];
 
 const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance"];
@@ -339,6 +344,20 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="rail-foot">
+          {loaded && user && (
+            <div className="rail-user">
+              <div className="rail-user-profile" onClick={logout} role="button" tabIndex={0} aria-label="Keluar">
+                <span className="rail-user-avatar">{initials(user.nama)}</span>
+                <div className="rail-user-meta">
+                  <span className="rail-user-name">{user.nama || user.email}</span>
+                  <span className="rail-user-role">{ROLE_LABEL[user.role] || user.role}</span>
+                </div>
+                <button className="rail-user-logout" onClick={(e) => { e.stopPropagation(); logout(); }} aria-label="Keluar">
+                  <Icon name="logout" size={15} />
+                </button>
+              </div>
+            </div>
+          )}
           <div className="rail-divider" aria-hidden="true" />
           <button className="rail-toggle" onClick={toggleRail} aria-label={open ? "Sempitkan navigasi" : "Lebarkan navigasi"}>
             <Icon name="chevron" size={16} />
@@ -422,9 +441,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
                 <span className="avatar" aria-hidden="true">
                   {initials(user.nama)}
                 </span>
-                <button className="icon-btn" onClick={logout} aria-label="Keluar" title="Keluar">
-                  <Icon name="logout" size={18} />
-                </button>
               </div>
             ) : loaded ? (
               <Link href="/login" className="btn btn-sm">
