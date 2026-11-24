@@ -367,7 +367,7 @@ export default function KoordinatorPage() {
                 <p className="empty-text">Tidak ada pengajuan peminjaman yang menunggu.</p>
               </div>
             ) : (
-              pending.map((b) => (
+              pending.slice(0, 5).map((b) => (
                 <Link key={b.id} href="/bookings?status=DIAJUKAN" className="notif is-unread">
                   <strong>{b.keperluan}</strong>
                   <span className="notif-meta">
@@ -400,7 +400,7 @@ export default function KoordinatorPage() {
                 <p className="empty-text">Semua laporan sudah selesai atau ditolak.</p>
               </div>
             ) : (
-              issues.slice(0, 6).map((i) => (
+              issues.slice(0, 5).map((i) => (
                 <Link key={i.id} href="/issues" className="notif">
                   <strong>{i.nomorTiket} · {i.deskripsi}</strong>
                   <span className="notif-meta">
@@ -437,7 +437,7 @@ export default function KoordinatorPage() {
             </div>
           ) : (
             <div className="room-list">
-              {rooms.map((r) => (
+              {rooms.slice(0, 5).map((r) => (
                 <div className="room-row" key={r.lab.id}>
                   <div>
                     <Link href={`/inventory?labId=${r.lab.id}`} className="room-name room-link">
@@ -510,7 +510,7 @@ export default function KoordinatorPage() {
             </div>
           ) : (
             <div className="room-list">
-              {staffWithSchedule.map((p) => {
+              {staffWithSchedule.slice(0, 5).map((p) => {
                 const roleBadge = p.role === "Instruktur" ? "badge-info" : "badge-muted";
                 const upcoming = p.sessions.slice(0, 3);
                 return (
