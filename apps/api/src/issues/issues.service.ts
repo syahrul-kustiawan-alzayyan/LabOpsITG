@@ -104,10 +104,15 @@ export class IssuesService {
     return issue;
   }
 
-  /** Laporan dari halaman publik: tanpa akun, identitas cukup nama + NIM. */
+  /** Laporan dari halaman publik: tanpa akun, identitas cukup nama + NIM atau email. */
   async createPublic(data: any) {
     const lab = await this.prisma.lab.findUnique({ where: { id: data.labId } });
     if (!lab || lab.deletedAt || lab.status !== "AKTIF") throw new BadRequestException("Lab tidak tersedia");
+
+    // Minimal salah satu kontak (email atau NIM) harus diisi
+    if (!data.email && !data.nim) {
+      throw new BadRequestException("Email atau NIM harus diisi minimal salah satunya.");
+    }
 
     const nomorTiket = await this.genTicket();
     const urgensi = "SEDANG";
@@ -115,8 +120,9 @@ export class IssuesService {
       data: {
         nomorTiket,
         pelaporId: null,
-        namaPelapor: data.namaPelapor.trim(),
-        nim: data.nim.trim(),
+        namaPelapor: data.namaPelapor?.trim() || null,
+        emailPelapor: data.email?.trim() || null,
+        nim: data.nim?.trim() || null,
         labId: data.labId,
         periodeId: data.periodeId || (await this.currentPeriodeId()),
         kategori: data.kategori,
@@ -143,31 +149,49 @@ export class IssuesService {
     };
   }
 
-  /** Cek status tiket kendala publik memakai nomor tiket + email atau NIM pelapor. */
-  async findPublicStatus(nomorTiket: string, emailOrNim: string) {
-    const issue = await this.prisma.issue.findUnique({
-      where: { nomorTiket: nomorTiket.trim().toUpperCase() },
-      include: { lab: { select: { kode: true, nama: true } } },
-    });
-    if (!issue || issue.deletedAt) throw new NotFoundException("Tiket tidak ditemukan. Periksa kembali nomor tiket Anda.");
-    const key = emailOrNim.trim().toLowerCase();
-    const emailMatch = (issue.emailPelapor || "").toLowerCase() === key;
-    const nimMatch = (issue.nim || "").toLowerCase() === key;
-    if (!key || (!emailMatch && !nimMatch)) {
-      throw new NotFoundException("Nomor tiket dan email/NIM tidak cocok.");
+  /** Cek status tiket kendala publik memakai nomor tiket, email, atau NIM pelapor. */
+  async findPublicStatus(nomorTiket?: string, email?: string, nim?: string) {
+    const where: any = { deletedAt: null };
+
+    if (nomorTiket) {
+      where.nomorTiket = nomorTiket.trim().toUpperCase();
     }
-    return {
+    if (email) {
+      where.emailPelapor = email.trim();
+    }
+    if (nim) {
+      where.nim = nim.trim();
+    }
+
+    // Harus ada setidaknya satu kunci pencarian
+    const hasKey = Boolean(nomorTiket || email || nim);
+    if (!hasKey) {
+      throw new BadRequestException("Masukkan nomor tiket, email, atau NIM untuk mencari status.");
+    }
+
+    const issues = await this.prisma.issue.findMany({
+      where,
+      include: { lab: { select: { kode: true, nama: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (issues.length === 0) {
+      throw new NotFoundException("Tiket tidak ditemukan. Periksa kembali email atau NIM Anda.");
+    }
+
+    return issues.map((issue) => ({
       nomorTiket: issue.nomorTiket,
       status: issue.status,
       kategori: issue.kategori,
       lab: issue.lab,
       deskripsi: issue.deskripsi,
       namaPelapor: issue.namaPelapor,
+      email: issue.emailPelapor,
       nim: issue.nim,
       createdAt: issue.createdAt,
       updatedAt: issue.updatedAt,
       dueAt: issue.dueAt,
-    };
+    }));
   }
 
   async verify(id: string, penanggungJawabId: string, catatan: string | undefined, actorId: string) {

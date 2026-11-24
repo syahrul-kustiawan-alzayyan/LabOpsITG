@@ -1,4 +1,4 @@
-import { IsArray, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsArray, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 export const ISSUE_CATEGORIES = [
   "PERANGKAT",
@@ -27,13 +27,18 @@ export class CreatePublicIssueDto {
   @IsString({ each: true })
   fotoUrls?: string[];
 
+  @IsOptional()
   @IsString()
-  @MinLength(3)
   @MaxLength(120)
-  namaPelapor: string;
+  namaPelapor?: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(5, { message: "NIM tidak valid" })
   @MaxLength(30)
-  nim: string;
+  nim?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: "Format email tidak valid" })
+  @MaxLength(120)
+  email?: string;
 }

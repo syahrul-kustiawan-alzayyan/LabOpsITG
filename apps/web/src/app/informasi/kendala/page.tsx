@@ -23,6 +23,7 @@ const EMPTY = {
   deskripsi: "",
   namaPelapor: "",
   nim: "",
+  email: "",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -63,6 +64,7 @@ export default function KendalaInfoPage() {
   const [statusNomor, setStatusNomor] = useState("");
   const [statusIdentitas, setStatusIdentitas] = useState("");
   const [statusResult, setStatusResult] = useState<any>(null);
+  const [statusResultAll, setStatusResultAll] = useState<any[]>([]);
   const [statusError, setStatusError] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
 
@@ -120,13 +122,25 @@ export default function KendalaInfoPage() {
     setStatusResult(null);
     setStatusLoading(true);
     try {
-      const q = new URLSearchParams({ email: statusIdentitas });
+      const q = new URLSearchParams();
+      if (statusNomor.trim()) q.set("nomorTiket", statusNomor.trim());
+      if (statusIdentitas.trim()) {
+        // Coba deteksi apakah identitas adalah email atau NIM
+        if (statusIdentitas.trim().includes("@")) q.set("email", statusIdentitas.trim());
+        else q.set("nim", statusIdentitas.trim());
+      }
+      if (!q.has("nomorTiket") && !q.has("email") && !q.has("nim")) {
+        throw new Error("Masukkan nomor tiket, email, atau NIM untuk mencari status.");
+      }
       const res = await api<any>(
-        `/public/issues/status/${encodeURIComponent(statusNomor.trim())}?${q}`,
+        `/public/issues/status?${q.toString()}`,
         {},
         false,
       );
-      setStatusResult(res);
+      // API sekarang mengembalikan array; ambil hasil terbaru jika satu, atau semua
+      const results = Array.isArray(res) ? res : [res];
+      setStatusResult(results[0]);
+      setStatusResultAll(results);
     } catch (err: any) {
       setStatusError(err.message);
     } finally {
@@ -151,7 +165,8 @@ export default function KendalaInfoPage() {
             </h1>
             <p className="section-note">
               Laporkan kerusakan perangkat, gangguan jaringan, atau masalah fasilitas. Tidak perlu
-              masuk — cukup isi nama dan NIM, waktu pelaporan tercatat otomatis.
+              masuk — isi deskripsi dan minimal salah satu kontak (email atau NIM) kami catat untuk
+              verifikasi status nanti.
             </p>
           </div>
         </div>
@@ -272,26 +287,41 @@ export default function KendalaInfoPage() {
 
               <div className="form-row">
                 <div className="field">
-                  <label htmlFor="k-nama">Nama lengkap</label>
+                  <label htmlFor="k-nama">Nama lengkap (opsional)</label>
                   <input
                     id="k-nama"
                     className="input"
                     value={form.namaPelapor}
                     onChange={(e) => setForm({ ...form, namaPelapor: e.target.value })}
-                    required
+                    placeholder="Nama Anda"
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="k-nim">NIM</label>
+                  <label htmlFor="k-email">Email (opsional)</label>
+                  <input
+                    id="k-email"
+                    className="input"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder="contoh@email.com"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="k-nim">NIM (opsional)</label>
                   <input
                     id="k-nim"
                     className="input"
                     value={form.nim}
                     onChange={(e) => setForm({ ...form, nim: e.target.value })}
                     placeholder="Nomor induk mahasiswa"
-                    required
                   />
                 </div>
+              </div>
+
+              <div className="field-hint" style={{ marginTop: 8, fontSize: 12.5, color: "var(--ink-soft)" }}>
+                Minimal salah satu kontak (email atau NIM) harus diisi agar Anda dapat memeriksa status
+                nanti tanpa nomor tiket.
               </div>
 
               <div className="auto-time">
@@ -349,21 +379,20 @@ export default function KendalaInfoPage() {
               <div className="card-head">
                 <div>
                   <h2 className="card-title">Cek status tiket kendala</h2>
-                  <p className="card-note">Masukkan nomor tiket serta email atau NIM yang dicantumkan saat melaporkan.</p>
+                  <p className="card-note">Masukkan email atau NIM yang dicantumkan saat melaporkan. Nomor tiket opsional jika Anda sudah mengetahuinya.</p>
                 </div>
                 <Icon name="search" size={18} />
               </div>
 
               <form onSubmit={checkStatus} className="form-grid">
                 <div className="field">
-                  <label htmlFor="ks-nomor">Nomor tiket</label>
+                  <label htmlFor="ks-nomor">Nomor tiket (opsional)</label>
                   <input
                     id="ks-nomor"
                     className="input"
                     placeholder="KDL-XXXXXX-XXXXXX"
                     value={statusNomor}
                     onChange={(e) => setStatusNomor(e.target.value.toUpperCase())}
-                    required
                   />
                 </div>
                 <div className="field">
@@ -371,7 +400,7 @@ export default function KendalaInfoPage() {
                   <input
                     id="ks-identitas"
                     className="input"
-                    placeholder="Email atau NIM pelapor"
+                    placeholder="Email atau NIM yang dicantumkan saat pelaporan"
                     value={statusIdentitas}
                     onChange={(e) => setStatusIdentitas(e.target.value)}
                     required
@@ -390,35 +419,44 @@ export default function KendalaInfoPage() {
                 </div>
               )}
 
-              {statusResult && (
+              {statusResultAll && statusResultAll.length > 0 && (
                 <div className="status-result">
-                  <div className="status-result-head">
-                    <code className="code-value">{statusResult.nomorTiket}</code>
-                    <span className={`badge ${STATUS_BADGE[statusResult.status] || "badge-muted"}`}>
-                      {STATUS_LABEL[statusResult.status] || statusResult.status}
-                    </span>
-                  </div>
-                  <dl className="status-list">
-                    <div>
-                      <dt>Kategori</dt>
-                      <dd>{statusResult.kategori}</dd>
+                  {statusResultAll.length > 1 && (
+                    <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
+                      Ditemukan {statusResultAll.length} tiket untuk identitas Anda:
+                    </p>
+                  )}
+                  {statusResultAll.map((r) => (
+                    <div key={r.nomorTiket} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, marginBottom: 10, background: "var(--surface)" }}>
+                      <div className="status-result-head" style={{ marginBottom: 10 }}>
+                        <code className="code-value">{r.nomorTiket}</code>
+                        <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
+                          {STATUS_LABEL[r.status] || r.status}
+                        </span>
+                      </div>
+                      <dl className="status-list">
+                        <div>
+                          <dt>Kategori</dt>
+                          <dd>{r.kategori}</dd>
+                        </div>
+                        <div>
+                          <dt>Laboratorium</dt>
+                          <dd>{r.lab ? `${r.lab.kode} — ${r.lab.nama}` : "-"}</dd>
+                        </div>
+                        <div>
+                          <dt>Pelapor</dt>
+                          <dd>{r.namaPelapor || "-"} {r.nim ? `(NIM ${r.nim})` : ""} {r.email ? `· ${r.email}` : ""}</dd>
+                        </div>
+                        <div>
+                          <dt>Deskripsi</dt>
+                          <dd>{r.deskripsi}</dd>
+                        </div>
+                      </dl>
+                      <p className="field-hint" style={{ marginTop: 10 }}>
+                        Terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
+                      </p>
                     </div>
-                    <div>
-                      <dt>Laboratorium</dt>
-                      <dd>{statusResult.lab ? `${statusResult.lab.kode} — ${statusResult.lab.nama}` : "-"}</dd>
-                    </div>
-                    <div>
-                      <dt>Pelapor</dt>
-                      <dd>{statusResult.namaPelapor || "-"} {statusResult.nim ? `(NIM ${statusResult.nim})` : ""}</dd>
-                    </div>
-                    <div>
-                      <dt>Deskripsi</dt>
-                      <dd>{statusResult.deskripsi}</dd>
-                    </div>
-                  </dl>
-                  <p className="field-hint" style={{ marginTop: 10 }}>
-                    Terakhir diperbarui {new Date(statusResult.updatedAt).toLocaleString("id-ID")}.
-                  </p>
+                  ))}
                 </div>
               )}
             </div>
