@@ -216,41 +216,48 @@ a:hover {
 }
 
 .rail-period {
-  padding: 12px 16px 4px;
+  padding: 12px 16px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: rgba(0, 0, 0, 0.15);
 }
 .rail-period-label {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
+  color: #7a968f;
+  margin-bottom: 8px;
 }
 .rail-period-select {
   width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
-  font-size: 13px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
   color: #e4edea;
   font: inherit;
   cursor: pointer;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease, color 160ms ease;
   appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, rgba(255,255,255,0.15) 50%), linear-gradient(135deg, rgba(255,255,255,0.15) 50%, transparent 50%);
-  background-position: calc(100% - 10px) calc(1em + 2px), calc(100% - 5px) calc(1em + 1.5px);
+  background-image: linear-gradient(45deg, transparent 50%, rgba(255,255,255,0.2) 50%), linear-gradient(135deg, rgba(255,255,255,0.2) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 14px, calc(100% - 7px) 14px;
   background-size: 6px 6px, 6px 6px;
   background-repeat: no-repeat;
+  background-color: rgba(0, 0, 0, 0.2);
+}
+.rail-period-select:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
 .rail-period-select:focus {
   outline: none;
   border-color: var(--petrol-600);
-  box-shadow: 0 0 0 3px rgba(20, 116, 111, 0.15);
+  box-shadow: 0 0 0 3px rgba(20, 116, 111, 0.2);
+  background: rgba(255, 255, 255, 0.08);
 }
 .rail-period-select option {
   background: #0c1b19;
