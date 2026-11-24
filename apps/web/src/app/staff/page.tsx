@@ -7,12 +7,13 @@ import { Icon } from "@/components/Icon";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
-type Asisten = { id: string; nama: string; email: string };
+type Asisten = { id: string; nama: string; email: string; nim?: string | null };
 
 type SesiRow = {
   instrukturId: string;
   instrukturNama: string;
   instrukturEmail: string;
+  instrukturNim: string | null;
   courseId: string | null;
   dosenNama: string;
   dosenEmail: string;
@@ -43,9 +44,14 @@ export default function StaffPage() {
   const [asistenIds, setAsistenIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
+  /* Edit user (instruktur / asisten) popup */
+  const [editUserOpen, setEditUserOpen] = useState(false);
+  const [editUser, setEditUser] = useState<any>(null);
+  const [editUserForm, setEditUserForm] = useState<{ nama: string; email: string; nim: string }>({ nama: "", email: "", nim: "" });
+
   const isCoord = !!me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const isInstruktur = !!me && !isCoord && (me.role === "INSTRUKTUR" || me.subRoles?.includes("INSTRUKTUR"));
-  const colCount = isCoord ? 6 : 5;
+  const colCount = isCoord ? 7 : 6;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,6 +101,7 @@ export default function StaffPage() {
         instrukturId: inst?.id ?? UNASSIGNED,
         instrukturNama: inst?.nama ?? "Belum ada instruktur",
         instrukturEmail: inst?.email ?? "",
+        instrukturNim: inst?.nim ?? null,
         courseId: s.course?.id ?? s.mataKuliahId ?? null,
         dosenNama: dosen?.nama ?? (s.pengampu?.id !== inst?.id ? s.pengampu?.nama ?? "" : ""),
         dosenEmail: dosen?.email ?? "",
@@ -107,7 +114,12 @@ export default function StaffPage() {
         jamSelesai: s.jamSelesai || "--:--",
         labKode: s.lab?.kode || "-",
         labNama: s.lab?.nama ? (s.lab.nama.includes(" - ") ? s.lab.nama.split(" - ").slice(1).join(" - ") : s.lab.nama) : "",
-        asisten: (s.asisten || []).map((a: any) => ({ id: a.id, nama: a.nama, email: a.email })),
+        asisten: (s.asisten || []).map((a: any) => ({
+          id: a.id,
+          nama: a.nama,
+          email: a.email,
+          nim: a.nim ?? null,
+        })),
         status: s.status,
       });
     }
@@ -117,7 +129,7 @@ export default function StaffPage() {
   /** Kelompokkan per instruktur, lalu filter sesuai akses. */
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const map = new Map<string, { id: string; nama: string; email: string; rows: SesiRow[] }>();
+    const map = new Map<string, { id: string; nama: string; email: string; nim: string | null; rows: SesiRow[] }>();
 
     for (const r of flatRows) {
       if (r.instrukturId === UNASSIGNED && !isCoord) continue;
@@ -128,17 +140,18 @@ export default function StaffPage() {
         const hit =
           r.instrukturNama.toLowerCase().includes(q) ||
           r.instrukturEmail.toLowerCase().includes(q) ||
+          (r.instrukturNim || "").toLowerCase().includes(q) ||
           r.nama.toLowerCase().includes(q) ||
           r.dosenNama.toLowerCase().includes(q) ||
           r.kode.toLowerCase().includes(q) ||
           r.kelas.toLowerCase().includes(q) ||
           r.labKode.toLowerCase().includes(q) ||
-          r.asisten.some((a) => a.nama.toLowerCase().includes(q));
+          r.asisten.some((a) => a.nama.toLowerCase().includes(q) || (a.nim || "").toLowerCase().includes(q));
         if (!hit) continue;
       }
       const key = r.instrukturId;
       if (!map.has(key)) {
-        map.set(key, { id: r.instrukturId, nama: r.instrukturNama, email: r.instrukturEmail, rows: [] });
+        map.set(key, { id: r.instrukturId, nama: r.instrukturNama, email: r.instrukturEmail, nim: r.instrukturNim, rows: [] });
       }
       map.get(key)!.rows.push(r);
     }
@@ -171,7 +184,7 @@ export default function StaffPage() {
 
   const greeting = me?.nama ? me.nama.split(" ")[0] : "Rekan";
 
-  function openEdit(s: SesiRow) {
+  function openEditSesi(s: SesiRow) {
     setEditSesi(s);
     setPengampuId(s.instrukturId === UNASSIGNED ? "" : s.instrukturId);
     setAsistenIds(s.asisten.map((a) => a.id));
@@ -182,12 +195,10 @@ export default function StaffPage() {
     setAsistenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
-  async function save() {
+  async function saveSesi() {
     if (!editSesi) return;
     try {
       if (editSesi.courseId) {
-        // Instruktur & asisten melekat pada mata kuliah, jadi perubahan
-        // berlaku untuk semua kelas praktikum mata kuliah ini.
         await api(`/courses/${editSesi.courseId}`, {
           method: "PUT",
           body: { instrukturId: pengampuId || null, asistenIds },
@@ -201,6 +212,34 @@ export default function StaffPage() {
         setMsg({ type: "success", text: "Penugasan sesi disimpan." });
       }
       setEditSesi(null);
+      load();
+    } catch (err: any) {
+      setMsg({ type: "danger", text: err.message });
+    }
+  }
+
+  /* ---------- Edit user (instruktur / asisten) via popup ---------- */
+
+  function openEditUser(u: any) {
+    setEditUser(u);
+    setEditUserForm({ nama: u.nama || "", email: u.email || "", nim: u.nim || "" });
+    setEditUserOpen(true);
+  }
+
+  async function saveEditUser() {
+    if (!editUser) return;
+    try {
+      await api(`/users/${editUser.id}`, {
+        method: "PUT",
+        body: {
+          nama: editUserForm.nama || undefined,
+          email: editUserForm.email || undefined,
+          nim: editUserForm.nim || null,
+        },
+      });
+      setMsg({ type: "success", text: "Data pengguna disimpan." });
+      setEditUserOpen(false);
+      setEditUser(null);
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
@@ -228,7 +267,7 @@ export default function StaffPage() {
           <h1 className="page-title">Selamat datang, {greeting}</h1>
           <p className="page-subtitle">
             Daftar instruktur, dosen pengampu, dan asisten dosen per praktikum beserta detail jadwal:
-            kelas, hari, jam, dan lab.
+            kelas, hari, jam, dan lab. NIM ditampilkan untuk asisten dosen.
           </p>
         </div>
         <div className="page-actions">
@@ -294,7 +333,7 @@ export default function StaffPage() {
               <input
                 id="staff-search"
                 className="input"
-                placeholder="Instruktur, matkul, kelas, lab..."
+                placeholder="Instruktur, matkul, kelas, lab, NIM..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -324,6 +363,7 @@ export default function StaffPage() {
                 <th>Hari &amp; jam</th>
                 <th>Lab</th>
                 <th>Asisten dosen</th>
+                <th>NIM asisten</th>
                 {isCoord && <th style={{ width: 90 }}>Aksi</th>}
               </tr>
             </thead>
@@ -364,9 +404,21 @@ export default function StaffPage() {
                           {inst.email && (
                             <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{inst.email}</span>
                           )}
+                          {inst.nim && (
+                            <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>NIM: {inst.nim}</span>
+                          )}
                           <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 600, color: "var(--ink-soft)" }}>
                             {inst.rows.length} sesi
                           </span>
+                          {isCoord && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => openEditUser({ id: inst.id, nama: inst.nama, email: inst.email, nim: inst.nim, subRoles: [] })}
+                            >
+                              Edit
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -402,20 +454,54 @@ export default function StaffPage() {
                         </td>
                         <td>
                           {r.asisten.length > 0 ? (
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                               {r.asisten.map((a) => (
-                                <span key={a.id} className="badge badge-plain" style={{ fontSize: 11.5 }}>
-                                  {a.nama}
-                                </span>
+                                <Fragment key={a.id}>
+                                  <span
+                                    className="badge badge-plain"
+                                    style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}
+                                  >
+                                    {a.nama}
+                                  </span>
+                                  {a.nim && (
+                                    <span style={{ fontSize: 10.5, color: "var(--ink-soft)", fontFamily: "var(--font-mono)" }}>
+                                      {a.nim}
+                                    </span>
+                                  )}
+                                  {isCoord && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary btn-sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openEditUser({ id: a.id, nama: a.nama, email: a.email, nim: a.nim, subRoles: ["ASISTEN_DOSEN"] });
+                                      }}
+                                      style={{ marginLeft: 4 }}
+                                    >
+                                      Edit
+                                    </button>
+                                  )}
+                                </Fragment>
                               ))}
                             </div>
                           ) : (
                             <span style={{ color: "var(--ink-soft)", fontSize: 12.5 }}>Belum ada</span>
                           )}
                         </td>
+                        <td>
+                          {r.asisten.length > 0 ? (
+                            r.asisten.map((a) => (
+                              <span key={a.id} style={{ display: "block", fontSize: 11, color: "var(--ink-soft)", marginTop: 2 }}>
+                                {a.nim || "—"}
+                              </span>
+                            ))
+                          ) : (
+                            <span style={{ color: "var(--ink-soft)", fontSize: 12.5 }}>{"—"}</span>
+                          )}
+                        </td>
                         {isCoord && (
                           <td>
-                            <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEditSesi(r)}>
                               Atur
                             </button>
                           </td>
@@ -479,12 +565,101 @@ export default function StaffPage() {
           </div>
 
           <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
-            <button className="btn" onClick={save}>
+            <button className="btn" onClick={saveSesi}>
               Simpan penugasan
             </button>
             <button className="btn btn-secondary" onClick={() => setEditSesi(null)}>
               Batal
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Popup: edit data instruktur / asisten dosen */}
+      {editUserOpen && editUser && (
+        <div
+          className="modal-overlay"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 50,
+          }}
+          onClick={() => setEditUserOpen(false)}
+        >
+          <div
+            className="modal"
+            style={{
+              background: "#fff",
+              borderRadius: 8,
+              padding: 20,
+              minWidth: 360,
+              maxWidth: 520,
+              boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>Edit Data Pengajar</h3>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setEditUserOpen(false)}
+                aria-label="Tutup"
+                style={{ padding: 4 }}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            <p style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 16 }}>
+              {editUser.subRoles?.includes("ASISTEN_DOSEN") ? "Asisten Dosen" : "Instruktur"} • {editUser.email}
+            </p>
+            <form onSubmit={(e) => { e.preventDefault(); saveEditUser(); }}>
+              <div className="field" style={{ marginBottom: 12 }}>
+                <label htmlFor="edit-nama">Nama Lengkap</label>
+                <input
+                  id="edit-nama"
+                  className="input"
+                  value={editUserForm.nama}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, nama: e.target.value })}
+                />
+              </div>
+              <div className="field" style={{ marginBottom: 12 }}>
+                <label htmlFor="edit-email">Email</label>
+                <input
+                  id="edit-email"
+                  className="input"
+                  type="email"
+                  value={editUserForm.email}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
+                />
+              </div>
+              <div className="field" style={{ marginBottom: 16 }}>
+                <label htmlFor="edit-nim">NIM (asisten dosen)</label>
+                <input
+                  id="edit-nim"
+                  className="input"
+                  placeholder="Kosongkan jika bukan asisten"
+                  value={editUserForm.nim}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, nim: e.target.value })}
+                />
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setEditUserOpen(false)}
+                >
+                  Batal
+                </button>
+                <button type="submit" className="btn">
+                  Simpan
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

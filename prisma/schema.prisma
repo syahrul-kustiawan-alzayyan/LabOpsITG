@@ -135,6 +135,7 @@ model User {
   id           String     @id @default(cuid())
   nama         String
   email        String     @unique
+  nim          String?    @unique
   passwordHash String
   role         Role       @default(USER)
   subRoles     SubRole[]

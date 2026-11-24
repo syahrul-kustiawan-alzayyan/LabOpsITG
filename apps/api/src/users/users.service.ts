@@ -12,10 +12,11 @@ const PROVISIONABLE_SUBROLES = ["MAHASISWA", "INSTRUKTUR", "ASISTEN_DOSEN"];
 export class UsersService {
   constructor(private prisma: PrismaService, private audit: AuditService) {}
 
-  /** Koordinator hanya boleh mengelola akun non-privileged (role USER). */
+  /** Koordinator hanya boleh mengelola akun non-privileged. */
   private assertCoordinatorScope(actor: Actor | undefined, targetRole: string | undefined, subRoles?: string[]) {
     if (actor?.role !== "COORDINATOR") return;
-    if (targetRole && targetRole !== "USER") {
+    const MANAGEABLE_ROLES = ["USER", "INSTRUKTUR", "ASISTEN_DOSEN"];
+    if (targetRole && !MANAGEABLE_ROLES.includes(targetRole)) {
       throw new ForbiddenException("Koordinator hanya dapat mengelola akun mahasiswa, instruktur, atau asisten dosen");
     }
     if (subRoles?.some((r) => !PROVISIONABLE_SUBROLES.includes(r))) {
@@ -34,7 +35,7 @@ export class UsersService {
     if (q?.periodeId) where.periodeId = q.periodeId;
     return this.prisma.user.findMany({
       where,
-      select: { id: true, nama: true, email: true, role: true, subRoles: true, prodiId: true, periodeId: true, status: true, createdAt: true },
+      select: { id: true, nama: true, email: true, nim: true, role: true, subRoles: true, prodiId: true, periodeId: true, status: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -42,23 +43,23 @@ export class UsersService {
   }
 
   findOne(id: string) {
-    return this.prisma.user.findUnique({ where: { id }, select: { id: true, nama: true, email: true, role: true, subRoles: true, status: true } });
+    return this.prisma.user.findUnique({ where: { id }, select: { id: true, nama: true, email: true, nim: true, role: true, subRoles: true, status: true } });
   }
 
-  async create(data: { nama: string; email: string; password: string; role?: any; subRoles?: any[] }, actor?: Actor) {
+  async create(data: { nama: string; email: string; nim?: string; password: string; role?: any; subRoles?: any[] }, actor?: Actor) {
     this.assertCoordinatorScope(actor, data.role, data.subRoles);
     const exists = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (exists) throw new BadRequestException("Email sudah terdaftar");
     const passwordHash = await bcrypt.hash(data.password, 10);
     const user = await this.prisma.user.create({
-      data: { nama: data.nama, email: data.email, passwordHash, role: data.role || "USER", subRoles: data.subRoles || [] },
-      select: { id: true, nama: true, email: true, role: true, subRoles: true, status: true },
+      data: { nama: data.nama, email: data.email, nim: data.nim || null, passwordHash, role: data.role || "USER", subRoles: data.subRoles || [] },
+      select: { id: true, nama: true, email: true, nim: true, role: true, subRoles: true, status: true },
     });
     if (actor?.id) await this.audit.log({ actorId: actor.id, action: "CREATE_USER", objectType: "User", objectId: user.id, newValue: user });
     return user;
   }
 
-  async update(id: string, data: { nama?: string; role?: any; subRoles?: any[]; status?: any }, actor?: Actor) {
+  async update(id: string, data: { nama?: string; email?: string; nim?: string; role?: any; subRoles?: any[]; status?: any }, actor?: Actor) {
     const before = await this.prisma.user.findUnique({ where: { id } });
     this.assertCoordinatorScope(actor, before?.role, data.subRoles);
     if (actor?.role === "COORDINATOR" && data.role && data.role !== before?.role) {
@@ -66,8 +67,8 @@ export class UsersService {
     }
     const user = await this.prisma.user.update({
       where: { id },
-      data: { nama: data.nama, role: data.role, subRoles: data.subRoles, status: data.status },
-      select: { id: true, nama: true, email: true, role: true, subRoles: true, status: true },
+      data: { nama: data.nama, email: data.email, nim: data.nim, role: data.role, subRoles: data.subRoles, status: data.status },
+      select: { id: true, nama: true, email: true, nim: true, role: true, subRoles: true, status: true },
     });
     if (actor?.id) await this.audit.log({ actorId: actor.id, action: "UPDATE_USER", objectType: "User", objectId: id, oldValue: before, newValue: user });
     return user;

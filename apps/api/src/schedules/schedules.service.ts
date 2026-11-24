@@ -21,14 +21,14 @@ export class SchedulesService {
       where,
       include: {
         lab: { select: { kode: true, nama: true } },
-        pengampu: { select: { id: true, nama: true, email: true } },
+        pengampu: { select: { id: true, nama: true, email: true, nim: true } },
         course: {
           select: {
             id: true,
             kode: true,
             nama: true,
-            instruktur: { select: { id: true, nama: true, email: true } },
-            dosen: { select: { id: true, nama: true, email: true } },
+            instruktur: { select: { id: true, nama: true, email: true, nim: true } },
+            dosen: { select: { id: true, nama: true, email: true, nim: true } },
           },
         },
       },
@@ -38,7 +38,7 @@ export class SchedulesService {
     }).then(async (schedules) => {
       // attach asisten users
       const ids = Array.from(new Set(schedules.flatMap((s) => s.asistenIds || [])));
-      const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true, email: true } }) : [];
+      const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true, email: true, nim: true } }) : [];
       const map = Object.fromEntries(users.map((u) => [u.id, u]));
       return schedules.map((s) => ({ ...s, asisten: (s.asistenIds || []).map((id) => map[id]).filter(Boolean) }));
     });
@@ -47,7 +47,7 @@ export class SchedulesService {
   findOne(id: string) {
     return this.prisma.schedule.findUnique({ where: { id }, include: { lab: true, pengampu: true, course: { include: { dosen: { select: { id: true, nama: true } }, instruktur: { select: { id: true, nama: true } } } } } }).then(async (s) => {
       if (!s) return s;
-      const users = s.asistenIds?.length ? await this.prisma.user.findMany({ where: { id: { in: s.asistenIds } }, select: { id: true, nama: true, email: true } }) : [];
+      const users = s.asistenIds?.length ? await this.prisma.user.findMany({ where: { id: { in: s.asistenIds } }, select: { id: true, nama: true, email: true, nim: true } }) : [];
       return { ...s, asisten: users };
     });
   }
@@ -67,14 +67,14 @@ export class SchedulesService {
       },
       include: {
         lab: { select: { kode: true, nama: true } },
-        pengampu: { select: { id: true, nama: true, email: true } },
+        pengampu: { select: { id: true, nama: true, email: true, nim: true } },
         course: {
           select: {
             id: true,
             kode: true,
             nama: true,
-            instruktur: { select: { id: true, nama: true, email: true } },
-            dosen: { select: { id: true, nama: true, email: true } },
+            instruktur: { select: { id: true, nama: true, email: true, nim: true } },
+            dosen: { select: { id: true, nama: true, email: true, nim: true } },
           },
         },
       },
