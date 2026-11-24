@@ -35,7 +35,8 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [detailItem, setDetailItem] = useState<any>(null);
   const [editItem, setEditItem] = useState<any>(null);
-  const [editJumlah, setEditJumlah] = useState("");
+  const [editJumlahBaik, setEditJumlahBaik] = useState(0);
+  const [editJumlahRusak, setEditJumlahRusak] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -155,7 +156,7 @@ export default function InventoryPage() {
   async function saveItem() {
     if (!editItem) return;
     try {
-      const catatan = editJumlah ? `Jumlah: ${editJumlah}` : "";
+      const catatan = `Jumlah Baik: ${editJumlahBaik}, Jumlah Rusak: ${editJumlahRusak}`;
       await api(`/inventory/${editItem.id}`, {
         method: "PUT",
         body: { kondisi: editItem.kondisi, catatan },
@@ -396,14 +397,39 @@ export default function InventoryPage() {
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kode aset</th>
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Nama barang</th>
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kategori</th>
-                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah</th>
+                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah Baik</th>
+                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah Rusak</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
                       {labItems.map((it) => {
-                        const jumlahMatch = (it.catatan || "").match(/Jumlah:\s*([^|]+)/);
-                        const jumlah = jumlahMatch ? jumlahMatch[1]?.trim() : "1";
+                        const catatan = it.catatan || "";
+                        const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n]+)/);
+                        const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n]+)/);
+                        const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n]+)/);
+                        let jumlahBaik: string, jumlahRusak: string;
+                        if (jumlahBaikMatch && jumlahRusakMatch) {
+                          jumlahBaik = jumlahBaikMatch[1]?.trim() || "0";
+                          jumlahRusak = jumlahRusakMatch[1]?.trim() || "0";
+                        } else if (jumlahMatch) {
+                          const jumlah = jumlahMatch[1]?.trim() || "0";
+                          if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
+                            jumlahBaik = "0";
+                            jumlahRusak = jumlah;
+                          } else {
+                            jumlahBaik = jumlah;
+                            jumlahRusak = "0";
+                          }
+                        } else {
+                          if (it.kondisi === "RUSAK" || it.kondisi === "DIHAPUSKAN") {
+                            jumlahBaik = "0";
+                            jumlahRusak = "1";
+                          } else {
+                            jumlahBaik = "1";
+                            jumlahRusak = "0";
+                          }
+                        }
                         return (
                           <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
                             <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
@@ -420,7 +446,8 @@ export default function InventoryPage() {
                             <td style={{ padding: "10px 14px", color: "var(--ink-soft)", fontSize: 12.5 }}>
                               {KATEGORI_LABEL[it.kategori] || it.kategori}
                             </td>
-                            <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{jumlah}</td>
+                            <td style={{ padding: "10px 14px", fontWeight: 600, color: "#2f6b3f", fontSize: 13, textAlign: "right" }}>{jumlahBaik}</td>
+                            <td style={{ padding: "10px 14px", fontWeight: 600, color: "#e11d48", fontSize: 13, textAlign: "right" }}>{jumlahRusak}</td>
                             <td style={{ padding: "10px 14px", textAlign: "right" }}>
                               {canManageInventory && (
                                 <button
@@ -428,7 +455,8 @@ export default function InventoryPage() {
                                   className="btn btn-secondary btn-sm"
                                   onClick={() => {
                                     setEditItem(it);
-                                    setEditJumlah(jumlah);
+                                    setEditJumlahBaik(Number(jumlahBaik) || 0);
+                                    setEditJumlahRusak(Number(jumlahRusak) || 0);
                                   }}
                                   style={{ padding: "4px 10px", fontSize: 12 }}
                                 >
@@ -565,7 +593,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Modal edit jumlah & kondisi per item */}
+      {/* Modal edit jumlah baik & rusak per item */}
       {editItem && (
         <div className="staff-modal-backdrop" onClick={() => setEditItem(null)} style={{ zIndex: 90 }}>
           <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
@@ -594,23 +622,26 @@ export default function InventoryPage() {
                   <input className="staff-modal-input" value={KATEGORI_LABEL[editItem.kategori] || editItem.kategori} readOnly />
                 </div>
                 <div className="staff-modal-field">
-                  <label className="staff-modal-label">Jumlah</label>
+                  <label className="staff-modal-label">Jumlah Baik</label>
                   <input
                     className="staff-modal-input"
                     type="number"
                     min={0}
-                    value={editJumlah}
-                    onChange={(e) => setEditJumlah(e.target.value)}
-                    placeholder="Contoh: 5 Unit"
+                    value={editJumlahBaik}
+                    onChange={(e) => setEditJumlahBaik(Number(e.target.value) || 0)}
+                    placeholder="Contoh: 5"
                   />
                 </div>
                 <div className="staff-modal-field">
-                  <label className="staff-modal-label">Kondisi</label>
-                  <select className="staff-modal-input" value={editItem.kondisi} onChange={(e) => setEditItem({ ...editItem, kondisi: e.target.value })}>
-                    {KONDISI.map((k) => (
-                      <option key={k} value={k}>{KONDISI_LABEL[k]}</option>
-                    ))}
-                  </select>
+                  <label className="staff-modal-label">Jumlah Rusak</label>
+                  <input
+                    className="staff-modal-input"
+                    type="number"
+                    min={0}
+                    value={editJumlahRusak}
+                    onChange={(e) => setEditJumlahRusak(Number(e.target.value) || 0)}
+                    placeholder="Contoh: 1"
+                  />
                 </div>
               </div>
             </div>
