@@ -37,6 +37,7 @@ export default function InventoryPage() {
   const [editItem, setEditItem] = useState<any>(null);
   const [editJumlahBaik, setEditJumlahBaik] = useState(0);
   const [editJumlahRusak, setEditJumlahRusak] = useState(0);
+  const [editLemari, setEditLemari] = useState("");
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -156,7 +157,7 @@ export default function InventoryPage() {
   async function saveItem() {
     if (!editItem) return;
     try {
-      const catatan = `Jumlah Baik: ${editJumlahBaik}, Jumlah Rusak: ${editJumlahRusak}`;
+      const catatan = `Jumlah Baik: ${editJumlahBaik}, Jumlah Rusak: ${editJumlahRusak}${editLemari ? ', Lemari ' + editLemari : ''}`;
       await api(`/inventory/${editItem.id}`, {
         method: "PUT",
         body: { kondisi: editItem.kondisi, catatan },
@@ -186,6 +187,7 @@ export default function InventoryPage() {
         const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n|]+)/);
         const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n|]+)/);
         const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n|]+)/);
+        const lemariMatch = catatan.match(/Lemari\s*(\d+)/i);
         let jumlahBaik: string, jumlahRusak: string;
         if (jumlahBaikMatch && jumlahRusakMatch) {
           jumlahBaik = jumlahBaikMatch[1]?.trim() || "0";
@@ -214,6 +216,7 @@ export default function InventoryPage() {
             jumlahRusak = "0";
           }
         }
+        const lemari = lemariMatch ? lemariMatch[1]?.trim() || "-" : "-";
         return {
           kodeAset: it.kodeAset,
           nama: it.nama,
@@ -222,6 +225,7 @@ export default function InventoryPage() {
           kondisi: KONDISI_LABEL[it.kondisi] || it.kondisi,
           jumlahBaik,
           jumlahRusak,
+          lemari,
           catatan: it.catatan || "",
         };
       })
@@ -434,6 +438,7 @@ export default function InventoryPage() {
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kategori</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah Baik</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah Rusak</th>
+                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Lemari</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Aksi</th>
                       </tr>
                     </thead>
@@ -443,12 +448,12 @@ export default function InventoryPage() {
                         const jumlahBaikMatch = catatan.match(/Jumlah Baik:\s*([^,\n|]+)/);
                         const jumlahRusakMatch = catatan.match(/Jumlah Rusak:\s*([^,\n|]+)/);
                         const jumlahMatch = catatan.match(/Jumlah:\s*([^,\n|]+)/);
+                        const lemariMatch = catatan.match(/Lemari\s*(\d+)/i);
                         let jumlahBaik: string, jumlahRusak: string;
                         if (jumlahBaikMatch && jumlahRusakMatch) {
                           jumlahBaik = jumlahBaikMatch[1]?.trim() || "0";
                           jumlahRusak = jumlahRusakMatch[1]?.trim() || "0";
                         } else if (jumlahMatch) {
-                          // Format: "Jumlah: 10 Set | Rusak: 1" or "Jumlah: 5 Unit"
                           const rusakFromOld = catatan.match(/Rusak:\s*([^,\n|]+)/);
                           if (rusakFromOld) {
                             jumlahRusak = rusakFromOld[1]?.trim() || "0";
@@ -472,6 +477,7 @@ export default function InventoryPage() {
                             jumlahRusak = "0";
                           }
                         }
+                        const lemari = lemariMatch ? lemariMatch[1]?.trim() || "-" : "-";
                         return (
                           <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
                             <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
@@ -491,6 +497,11 @@ export default function InventoryPage() {
                             <td style={{ padding: "10px 14px", fontWeight: 600, color: "#2f6b3f", fontSize: 13, textAlign: "right" }}>{jumlahBaik}</td>
                             <td style={{ padding: "10px 14px", fontWeight: 600, color: "#e11d48", fontSize: 13, textAlign: "right" }}>{jumlahRusak}</td>
                             <td style={{ padding: "10px 14px", textAlign: "right" }}>
+                              <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: "6px", background: "var(--petrol-050)", color: "var(--petrol-600)", border: "1px solid rgba(15, 76, 76, 0.14)", fontSize: "12px", fontWeight: 600, fontFamily: "var(--font-mono)" }}>
+                                Lemari {lemari}
+                              </span>
+                            </td>
+                            <td style={{ padding: "10px 14px", textAlign: "right" }}>
                               {canManageInventory && (
                                 <button
                                   type="button"
@@ -499,6 +510,7 @@ export default function InventoryPage() {
                                     setEditItem(it);
                                     setEditJumlahBaik(Number(jumlahBaik) || 0);
                                     setEditJumlahRusak(Number(jumlahRusak) || 0);
+                                    setEditLemari(lemari === "-" ? "" : lemari);
                                   }}
                                   style={{ padding: "4px 10px", fontSize: 12 }}
                                 >
@@ -682,6 +694,18 @@ export default function InventoryPage() {
                     min={0}
                     value={editJumlahRusak}
                     onChange={(e) => setEditJumlahRusak(Number(e.target.value) || 0)}
+                    placeholder="Contoh: 1"
+                  />
+                </div>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label">Lemari</label>
+                  <input
+                    className="staff-modal-input"
+                    type="number"
+                    min={1}
+                    max={4}
+                    value={editLemari}
+                    onChange={(e) => setEditLemari(e.target.value)}
                     placeholder="Contoh: 1"
                   />
                 </div>
