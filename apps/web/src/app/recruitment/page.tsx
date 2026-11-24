@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 
@@ -111,6 +111,23 @@ export default function RecruitmentPage() {
 
   const openPeriods = useMemo(() => periods.filter((p) => p.status === "DIBUKA" && new Date(p.tenggat) >= new Date(new Date().toDateString())), [periods]);
   const pendingApps = applications.filter((a) => ["DIAJUKAN", "DIPROSES", "WAWANCARA"].includes(a.status));
+
+  /** Kelompokkan lamaran per mata kuliah / posisi. */
+  const appsByMk = useMemo(() => {
+    const map = new Map<string, { mk: string; posisi: string; items: any[] }>();
+    for (const a of applications) {
+      const mk = a.mataKuliahDilamar || a.period?.mataKuliah || "-";
+      const posisi = a.period?.posisi || "-";
+      const key = `${mk}||${posisi}`;
+      if (!map.has(key)) map.set(key, { mk, posisi, items: [] });
+      map.get(key)!.items.push(a);
+    }
+    const list = [...map.values()];
+    for (const g of list) {
+      g.items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    return list.sort((a, b) => a.mk.localeCompare(b.mk));
+  }, [applications]);
 
   // Opsi dropdown mata kuliah: unik per nama, diurutkan alfabetis.
   const courseOptions = useMemo(() => {
@@ -561,132 +578,159 @@ export default function RecruitmentPage() {
               </div>
             </div>
             <div className="table-wrap" style={{ border: "none", borderRadius: 0 }}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Pelamar</th>
-                    <th>Posisi</th>
-                    <th>MK dilamar</th>
-                    <th>Berkas</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {applications.length === 0 ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className="empty" style={{ padding: 24 }}>
-                          <p className="empty-text">Belum ada lamaran masuk.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    applications.map((a) => (
-                      <tr key={a.id}>
-                        <td>
-                          <div style={{ fontWeight: 550 }}>{applicantName(a)}</div>
-                          <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{applicantEmail(a)}</div>
-                          <div style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <span className={`badge ${a.pelamarId ? "badge-info" : "badge-warning"}`}>
-                              {a.pelamarId ? "Akun kampus" : APPLICANT_TYPE[a.tipe] || "Publik"}
-                            </span>
-                            {a.nim && <span className="num">NIM {a.nim}</span>}
-                            {a.gelar && <span>{a.gelar}</span>}
-                            {a.noWhatsapp && <span className="num">WA {a.noWhatsapp}</span>}
-                          </div>
-                        </td>
-                        <td>{a.period?.posisi}</td>
-                        <td>
-                          <div>{a.mataKuliahDilamar}</div>
-                          {a.nilai != null && (
-                            <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>Nilai/IPK {a.nilai}</div>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}>
-                            {a.suratLamaranUrl ? (
-                              <a href={fileUrl(a.suratLamaranUrl)} target="_blank" rel="noreferrer">
-                                Surat lamaran
-                              </a>
-                            ) : (
-                              <span style={{ color: "var(--ink-soft)" }}>Surat lamaran —</span>
-                            )}
-                            {a.cvUrl ? (
-                              <a href={fileUrl(a.cvUrl)} target="_blank" rel="noreferrer">
-                                CV
-                              </a>
-                            ) : (
-                              <span style={{ color: "var(--ink-soft)" }}>CV —</span>
-                            )}
-                            {a.transkripUrl ? (
-                              <a href={fileUrl(a.transkripUrl)} target="_blank" rel="noreferrer">
-                                Transkrip nilai
-                              </a>
-                            ) : (
-                              <span style={{ color: "var(--ink-soft)" }}>Transkrip —</span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
-                        </td>
-                        <td>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => {
-                              setStatusApp(a);
-                              setStatusVal(a.status);
-                              setCatatan(a.catatanPenilaian || "");
-                            }}
-                          >
-                            Ubah status
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+              {appsByMk.length === 0 ? (
+                <div className="empty" style={{ padding: 24 }}>
+                  <p className="empty-text">Belum ada lamaran masuk.</p>
+                </div>
+              ) : (
+                appsByMk.map((g) => (
+                  <Fragment key={g.mk}>
+                    <div style={{ padding: "14px 16px 8px", borderBottom: "1px solid var(--line)" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                        <span style={{ fontWeight: 700, color: "var(--petrol-600)", fontSize: 15 }}>
+                          {g.mk}
+                        </span>
+                        {g.posisi && g.posisi !== "-" && (
+                          <span className="badge badge-muted">{g.posisi}</span>
+                        )}
+                        <span
+                          style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 600, color: "var(--ink-soft)" }}
+                        >
+                          {g.items.length} lamaran
+                        </span>
+                        <span
+                          style={{ fontSize: 11.5, color: "var(--ink-soft)" }}
+                        >
+                          {g.items.filter((a) => a.status === "DITERIMA").length} diterima •{" "}
+                          {g.items.filter((a) => a.status === "DITOLAK").length} ditolak
+                        </span>
+                      </div>
+                    </div>
+                    <table className="table" style={{ marginBottom: 16 }}>
+                      <thead>
+                        <tr>
+                          <th>Pelamar</th>
+                          <th>NIM</th>
+                          <th>Berkas</th>
+                          <th>Status</th>
+                          <th>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.items.map((a) => (
+                          <tr key={a.id} className="staff-sesi-row">
+                            <td>
+                              <div style={{ fontWeight: 550 }}>{applicantName(a)}</div>
+                              <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{applicantEmail(a)}</div>
+                              <div style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                <span className={`badge ${a.pelamarId ? "badge-info" : "badge-warning"}`}>
+                                  {a.pelamarId ? "Akun kampus" : APPLICANT_TYPE[a.tipe] || "Publik"}
+                                </span>
+                                {a.gelar && <span>{a.gelar}</span>}
+                                {a.noWhatsapp && <span className="num">WA {a.noWhatsapp}</span>}
+                              </div>
+                            </td>
+                            <td style={{ fontFamily: "var(--font-mono)" }}>{a.nim || "—"}</td>
+                            <td>
+                              <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}>
+                                {a.suratLamaranUrl ? (
+                                  <a href={fileUrl(a.suratLamaranUrl)} target="_blank" rel="noreferrer">
+                                    Surat lamaran
+                                  </a>
+                                ) : (
+                                  <span style={{ color: "var(--ink-soft)" }}>Surat lamaran —</span>
+                                )}
+                                {a.cvUrl ? (
+                                  <a href={fileUrl(a.cvUrl)} target="_blank" rel="noreferrer">
+                                    CV
+                                  </a>
+                                ) : (
+                                  <span style={{ color: "var(--ink-soft)" }}>CV —</span>
+                                )}
+                                {a.transkripUrl ? (
+                                  <a href={fileUrl(a.transkripUrl)} target="_blank" rel="noreferrer">
+                                    Transkrip nilai
+                                  </a>
+                                ) : (
+                                  <span style={{ color: "var(--ink-soft)" }}>Transkrip —</span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
+                            </td>
+                            <td>
+                              <button
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => {
+                                  setStatusApp(a);
+                                  setStatusVal(a.status);
+                                  setCatatan(a.catatanPenilaian || "");
+                                }}
+                              >
+                                Ubah status
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </Fragment>
+                ))
+              )}
             </div>
           </div>
 
+          {/* Modal: keputusan lamaran */}
           {statusApp && (
-            <div className="panel reveal">
-              <div className="card-head">
-                <div>
-                  <h3 className="panel-title" style={{ margin: 0 }}>
-                    Keputusan lamaran · {applicantName(statusApp)}
-                  </h3>
-                  <p className="card-note">Status Diterima otomatis menambahkan sub-peran asisten/instruktur.</p>
+            <div className="staff-modal-backdrop" onClick={() => setStatusApp(null)}>
+              <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="staff-modal-head">
+                  <div>
+                    <h3 className="staff-modal-title">Keputusan lamaran</h3>
+                    <p className="staff-modal-sub">{applicantName(statusApp)} &middot; {statusApp.mataKuliahDilamar}</p>
+                  </div>
+                  <button
+                    className="staff-modal-close"
+                    onClick={() => setStatusApp(null)}
+                    aria-label="Tutup"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
                 </div>
-                <button className="icon-btn" onClick={() => setStatusApp(null)} aria-label="Tutup">
-                  <Icon name="close" size={16} />
-                </button>
-              </div>
-              <div className="form-row">
-                <div className="field">
-                  <label htmlFor="as-status">Status</label>
-                  <select id="as-status" value={statusVal} onChange={(e) => setStatusVal(e.target.value)}>
-                    {STATUS.map((s) => (
-                      <option key={s} value={s}>
-                        {STATUS_LABEL[s]}
-                      </option>
-                    ))}
-                  </select>
+                <div className="staff-modal-body">
+                  <div className="staff-modal-section">
+                    <span className="staff-modal-section-title">Status</span>
+                    <div className="staff-modal-field">
+                      <select id="as-status" value={statusVal} onChange={(e) => setStatusVal(e.target.value)}>
+                        {STATUS.map((s) => (
+                          <option key={s} value={s}>
+                            {STATUS_LABEL[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="staff-modal-section">
+                    <span className="staff-modal-section-title">Catatan penilaian</span>
+                    <div className="staff-modal-field">
+                      <input id="as-catatan" className="staff-modal-input" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ringkasan hasil seleksi atau jadwal wawancara" />
+                      <p className="staff-modal-hint">Status Diterima otomatis menambahkan sub-peran asisten/instruktur.</p>
+                    </div>
+                  </div>
                 </div>
-                <div className="field" style={{ flex: 2 }}>
-                  <label htmlFor="as-catatan">Catatan penilaian</label>
-                  <input id="as-catatan" className="input" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ringkasan hasil seleksi atau jadwal wawancara" />
+                <div className="staff-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setStatusApp(null)}
+                  >
+                    Batal
+                  </button>
+                  <button type="button" className="btn" onClick={saveStatus}>
+                    Simpan keputusan
+                  </button>
                 </div>
-              </div>
-              <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-                <button className="btn" onClick={saveStatus}>
-                  Simpan keputusan
-                </button>
-                <button className="btn btn-secondary" onClick={() => setStatusApp(null)}>
-                  Batal
-                </button>
               </div>
             </div>
           )}
