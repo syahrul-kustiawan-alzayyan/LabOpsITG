@@ -34,8 +34,9 @@ export default function InventoryPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailItem, setDetailItem] = useState<any>(null);
-  const [editItem, setEditItem] = useState<any>(null);
-  const [editJumlah, setEditJumlah] = useState("");
+  const [editLabItems, setEditLabItems] = useState<any[]>(null);
+  const [editJumlahBaik, setEditJumlahBaik] = useState(0);
+  const [editJumlahRusak, setEditJumlahRusak] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -131,10 +132,21 @@ export default function InventoryPage() {
     });
   }, [itemsByLab, labs]);
 
-  async function updateKondisi(id: string, kondisi: string) {
+  async function saveLabJumlahKondisi() {
+    if (!editLabItems) return;
+    const total = editJumlahBaik + editJumlahRusak;
+    if (total !== editLabItems.length) {
+      setMsg({ type: "danger", text: "Total jumlah baik dan rusak harus sama dengan jumlah aset di lab ini." });
+      return;
+    }
     try {
-      await api(`/inventory/${id}`, { method: "PUT", body: { kondisi } });
-      setMsg({ type: "success", text: "Kondisi aset diperbarui." });
+      const updates = editLabItems.map((it, i) => {
+        const kondisi = i < editJumlahBaik ? "BAIK" : "RUSAK";
+        return api(`/inventory/${it.id}`, { method: "PUT", body: { kondisi } });
+      });
+      await Promise.all(updates);
+      setMsg({ type: "success", text: "Jumlah aset per kondisi diperbarui." });
+      setEditLabItems(null);
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
@@ -146,29 +158,6 @@ export default function InventoryPage() {
     try {
       await api(`/inventory/${item.id}`, { method: "DELETE" });
       setMsg({ type: "success", text: "Item dihapus dari daftar aktif." });
-      load();
-    } catch (err: any) {
-      setMsg({ type: "danger", text: err.message });
-    }
-  }
-
-  /** Ekstrak jumlah dari catatan (format: "Jumlah: X Unit") */
-  function extractJumlah(catatan: string | null | undefined): string {
-    if (!catatan) return "";
-    const m = catatan.match(/Jumlah:\s*([^|]+)/);
-    return m ? m[1]?.trim() : "";
-  }
-
-  /** Ubah jumlah + kondisi untuk satu item aset */
-  async function updateJumlahKondisi(id: string, jumlah: string, kondisi: string) {
-    try {
-      const catatan = jumlah ? `Jumlah: ${jumlah}` : "";
-      await api(`/inventory/${id}`, {
-        method: "PUT",
-        body: { kondisi, catatan },
-      });
-      setMsg({ type: "success", text: "Data aset diperbarui." });
-      setEditItem(null);
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
@@ -404,91 +393,42 @@ export default function InventoryPage() {
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead>
                       <tr style={{ borderBottom: "2px solid var(--line-strong)" }}>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kode aset</th>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Nama aset</th>
-                        <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kategori</th>
                         <th style={{ textAlign: "left", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Kondisi</th>
+                        <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Jumlah</th>
                         <th style={{ textAlign: "right", padding: "10px 14px", color: "var(--ink-soft)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {labItems.map((it) => (
-                        <tr key={it.id} style={{ borderBottom: "1px solid var(--line)" }}>
-                          <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink)", fontSize: 12.5, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
-                            {it.kodeAset}
-                          </td>
-                          <td style={{ padding: "10px 14px", color: "var(--ink)", fontSize: 13 }}>
-                            <div style={{ fontWeight: 600 }}>{it.nama}</div>
-                            {it.catatan && (
-                              <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                                {(it.catatan.length > 80 ? it.catatan.slice(0, 80) + "…" : it.catatan)}
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ padding: "10px 14px", color: "var(--ink-soft)", fontSize: 12.5 }}>
-                            {KATEGORI_LABEL[it.kategori] || it.kategori}
-                          </td>
-                          <td style={{ padding: "10px 14px" }}>
-                            {canManageInventory ? (
-                              <select
-                                className="mk-input"
-                                style={{ width: 150, fontSize: 12, padding: "4px 8px" }}
-                                value={it.kondisi}
-                                onChange={(e) => updateKondisi(it.id, e.target.value)}
-                                aria-label={`Ubah kondisi ${it.nama}`}
-                              >
-                                {KONDISI.map((k) => (
-                                  <option key={k} value={k}>{KONDISI_LABEL[k]}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span style={{
-                                background:
-                                  it.kondisi === "BAIK" ? "#f0f8f4" :
-                                  it.kondisi === "PERLU_PERAWATAN" ? "#fffbeb" :
-                                  it.kondisi === "RUSAK" ? "#fff1f2" :
-                                  "#f1f5f9",
-                                color:
-                                  it.kondisi === "BAIK" ? "#2f6b3c" :
-                                  it.kondisi === "PERLU_PERAWATAN" ? "#b45309" :
-                                  it.kondisi === "RUSAK" ? "#e11d48" :
-                                  "#475569",
-                                border: "1px solid transparent",
-                                fontSize: "11px",
-                                fontWeight: 700,
-                                padding: "3px 9px",
-                                borderRadius: "999px",
-                                textTransform: "uppercase",
-                                letterSpacing: "0.03em",
-                              }}>
-                                {KONDISI_LABEL[it.kondisi]}
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ padding: "10px 14px", textAlign: "right" }}>
-                            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                              {canManageInventory && (
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => {
-                                    setEditItem(it);
-                                    setEditJumlah(extractJumlah(it.catatan));
-                                  }}
-                                  style={{ padding: "4px 10px", fontSize: 12 }}
-                                >
-                                  Edit
-                                </button>
-                              )}
-                              {canManageInventory && (
-                                <button className="mk-btn-danger mk-btn-sm" onClick={() => remove(it)} style={{ padding: "4px 10px", fontSize: 12 }}>
-                                  Hapus
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                      <tr style={{ borderBottom: "1px solid var(--line)" }}>
+                        <td style={{ padding: "10px 14px", color: "#2f6b3f", fontWeight: 600, fontSize: 13 }}>Baik</td>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{baik}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
+                      </tr>
+                      <tr style={{ borderBottom: "1px solid var(--line)" }}>
+                        <td style={{ padding: "10px 14px", color: "#e11d48", fontWeight: 600, fontSize: 13 }}>Rusak</td>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{rusak}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
+                      </tr>
+                      <tr style={{ borderTop: "1px solid var(--line)" }}>
+                        <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink-soft)", fontSize: 13 }}>Total</td>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{labItems.length}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right" }}>
+                          {canManageInventory && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setEditLabItems(labItems);
+                                setEditJumlahBaik(baik);
+                                setEditJumlahRusak(rusak);
+                              }}
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -610,74 +550,70 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Modal edit jumlah & kondisi */}
-      {editItem && (
-        <div className="mk-backdrop" onClick={() => setEditItem(null)} style={{ zIndex: 90 }}>
-          <div
-            className="mk-modal"
-            style={{ maxWidth: 500, width: "100%", maxHeight: "90vh", overflow: "auto" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mk-card-head" style={{ padding: "20px 24px 0", borderBottom: "none" }}>
+      {/* Modal edit jumlah baik & rusak per lab */}
+      {editLabItems && (
+        <div className="staff-modal-backdrop" onClick={() => setEditLabItems(null)} style={{ zIndex: 90 }}>
+          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="staff-modal-head">
               <div>
-                <h3 className="mk-panel-title" style={{ margin: 0, fontSize: 18 }}>
-                  Edit Aset
-                </h3>
-                <p className="mk-card-note" style={{ margin: "4px 0 0" }}>
-                  {editItem.kodeAset} — {editItem.nama}
+                <h3 className="staff-modal-title">Edit Jumlah Aset per Kondisi</h3>
+                <p className="staff-modal-sub">
+                  {labs.find((l) => l.id === editLabItems[0]?.labId)?.kode} —{" "}
+                  {labs.find((l) => l.id === editLabItems[0]?.labId)?.nama || "Lab"}
                 </p>
               </div>
-              <button className="mk-icon-btn" onClick={() => setEditItem(null)} aria-label="Tutup">
+              <button
+                className="staff-modal-close"
+                onClick={() => setEditLabItems(null)}
+                aria-label="Tutup"
+              >
                 <Icon name="close" size={16} />
               </button>
             </div>
-            <div style={{ padding: "16px 24px 24px" }}>
-              <div className="mk-form-grid" style={{ gap: 16 }}>
-                <div className="mk-field">
-                  <label className="mk-field-label">Kode aset</label>
-                  <input className="mk-input" value={editItem.kodeAset} readOnly />
-                </div>
-                <div className="mk-field">
-                  <label className="mk-field-label">Nama aset</label>
-                  <input className="mk-input" value={editItem.nama} readOnly />
-                </div>
-                <div className="mk-field">
-                  <label className="mk-field-label">Jumlah</label>
+            <div className="staff-modal-body">
+              <div className="staff-modal-section">
+                <span className="staff-modal-section-title">Jumlah aset per kondisi</span>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label">Baik</label>
                   <input
-                    className="mk-input"
+                    className="staff-modal-input"
                     type="number"
                     min={0}
-                    value={editJumlah}
-                    onChange={(e) => setEditJumlah(e.target.value)}
-                    placeholder="Contoh: 5 Unit"
+                    value={editJumlahBaik}
+                    onChange={(e) => setEditJumlahBaik(Number(e.target.value))}
                   />
                 </div>
-                <div className="mk-field">
-                  <label className="mk-field-label">Kondisi</label>
-                  <select
-                    className="mk-input"
-                    value={editItem.kondisi}
-                    onChange={(e) => setEditItem({ ...editItem, kondisi: e.target.value })}
-                  >
-                    {KONDISI.map((k) => (
-                      <option key={k} value={k}>{KONDISI_LABEL[k]}</option>
-                    ))}
-                  </select>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label">Rusak</label>
+                  <input
+                    className="staff-modal-input"
+                    type="number"
+                    min={0}
+                    value={editJumlahRusak}
+                    onChange={(e) => setEditJumlahRusak(Number(e.target.value))}
+                  />
                 </div>
+                <p className="staff-modal-hint">
+                  Total harus sama dengan {editLabItems.length} aset di lab ini.
+                </p>
               </div>
-              <div className="mk-form-actions" style={{ marginTop: 20, justifyContent: "flex-end" }}>
-                <button type="button" className="mk-btn-secondary mk-btn-sm" onClick={() => setEditItem(null)}>
-                  Batal
-                </button>
-                <button
-                  className="mk-btn-primary mk-btn-sm"
-                  type="button"
-                  onClick={() => updateJumlahKondisi(editItem.id, editJumlah, editItem.kondisi)}
-                  disabled={saving}
-                >
-                  {saving ? "Menyimpan…" : "Simpan perubahan"}
-                </button>
-              </div>
+            </div>
+            <div className="staff-modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditLabItems(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={saveLabJumlahKondisi}
+                disabled={saving}
+              >
+                {saving ? "Menyimpan…" : "Simpan perubahan"}
+              </button>
             </div>
           </div>
         </div>
