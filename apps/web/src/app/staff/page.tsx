@@ -32,6 +32,15 @@ type SesiRow = {
 
 const UNASSIGNED = "__belum_ditugaskan__";
 
+function initials(nama: string) {
+  return nama
+    .split(" ")
+    .map((p) => p[0]?.toUpperCase())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("");
+}
+
 export default function StaffPage() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -51,7 +60,6 @@ export default function StaffPage() {
 
   const isCoord = !!me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const isInstruktur = !!me && !isCoord && (me.role === "INSTRUKTUR" || me.subRoles?.includes("INSTRUKTUR"));
-  const colCount = isCoord ? 7 : 6;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -290,71 +298,112 @@ export default function StaffPage() {
         </div>
       )}
 
-      <div className="ops-strip reveal">
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="staff" size={14} /> Instruktur pengampu
-          </span>
-          <span className="ops-stat-value">{uniqueInstruktur}</span>
-          <span className="ops-stat-note">memegang sesi praktikum</span>
+      {/* Section: Ringkasan */}
+      <div className="staff-section-head reveal">
+        <div>
+          <h2 className="staff-section-title">Ringkasan Tim Pengajar</h2>
+          <p className="staff-section-note">
+            Jumlah instruktur, sesi jadwal, dan asisten dosen yang terdaftar pada periode aktif.
+          </p>
         </div>
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="calendar" size={14} /> Total sesi jadwal
-          </span>
-          <span className="ops-stat-value">{totalSesi}</span>
-          <span className="ops-stat-note">periode aktif</span>
-        </div>
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="users" size={14} /> Asisten dosen
-          </span>
-          <span className="ops-stat-value">{totalAsisten}</span>
-          <span className="ops-stat-note">terdaftar pada jadwal</span>
-        </div>
-        <div className={`ops-stat ${unassigned ? "is-alert" : ""}`}>
-          <span className="ops-stat-label">
-            <Icon name="calendar" size={14} /> Sesi tanpa instruktur
-          </span>
-          <span className="ops-stat-value">{unassigned}</span>
-          <span className="ops-stat-note">{unassigned ? "perlu ditugaskan" : "semua terisi"}</span>
+        <div className="staff-table-actions">
+          {isCoord && (
+            <Link href="/courses" className="btn btn-secondary btn-sm">
+              <Icon name="book" size={14} /> Kelola mata kuliah
+            </Link>
+          )}
+          {isCoord && (
+            <Link href="/recruitment?tab=kelola" className="btn btn-sm">
+              <Icon name="recruitment" size={14} /> Kelola rekrutmen
+            </Link>
+          )}
         </div>
       </div>
 
-      <div className="card card-flush reveal reveal-2" style={{ marginBottom: 22 }}>
-        <div className="card-head">
-          <div>
-            <h2 className="card-title">Instruktur &amp; Jadwal Praktikum</h2>
-            <p className="card-note">Satu baris per sesi jadwal, dikelompokkan menurut instruktur mata kuliah.</p>
+      <div className="staff-stats reveal reveal-2">
+        <div className="staff-stat">
+          <div className="staff-stat-icon bg-petrol-soft">
+            <Icon name="staff" size={16} />
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginLeft: "auto", alignItems: "flex-end" }}>
-            <div className="field" style={{ minWidth: 230 }}>
-              <label htmlFor="staff-search">Cari</label>
-              <input
-                id="staff-search"
-                className="input"
-                placeholder="Instruktur, matkul, kelas, lab, NIM..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            {isCoord && (
-              <div className="field" style={{ minWidth: 200 }}>
-                <label htmlFor="staff-filter">Instruktur</label>
-                <select id="staff-filter" value={filterStaff} onChange={(e) => setFilterStaff(e.target.value)}>
-                  <option value="">Semua instruktur</option>
-                  {instrukturOptions.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.nama}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+          <div className="staff-stat-body">
+            <span className="staff-stat-label">Instruktur</span>
+            <span className="staff-stat-value">{uniqueInstruktur}</span>
+            <span className="staff-stat-note">memegang sesi praktikum</span>
           </div>
         </div>
+        <div className="staff-stat">
+          <div className="staff-stat-icon bg-info-soft">
+            <Icon name="calendar" size={16} />
+          </div>
+          <div className="staff-stat-body">
+            <span className="staff-stat-label">Sesi jadwal</span>
+            <span className="staff-stat-value">{totalSesi}</span>
+            <span className="staff-stat-note">periode aktif</span>
+          </div>
+        </div>
+        <div className="staff-stat">
+          <div className="staff-stat-icon bg-signal-soft">
+            <Icon name="users" size={16} />
+          </div>
+          <div className="staff-stat-body">
+            <span className="staff-stat-label">Asisten dosen</span>
+            <span className="staff-stat-value">{totalAsisten}</span>
+            <span className="staff-stat-note">terdaftar pada jadwal</span>
+          </div>
+        </div>
+        <div className={`staff-stat ${unassigned ? "is-alert" : ""}`}>
+          <div className="staff-stat-icon bg-signal-soft">
+            <Icon name="calendar" size={16} />
+          </div>
+          <div className="staff-stat-body">
+            <span className="staff-stat-label">Tanpa instruktur</span>
+            <span className="staff-stat-value">{unassigned}</span>
+            <span className="staff-stat-note">{unassigned ? "perlu ditugaskan" : "semua terisi"}</span>
+          </div>
+        </div>
+      </div>
 
-        <div className="table-wrap" style={{ border: "none", borderRadius: 0 }}>
+      {/* Section: Tabel */}
+      <div className="staff-section-head reveal reveal-3">
+        <div>
+          <h2 className="staff-section-title">Instruktur &amp; Jadwal Praktikum</h2>
+          <p className="staff-section-note">
+            Satu baris per sesi jadwal, dikelompokkan menurut instruktur mata kuliah.
+          </p>
+        </div>
+        <div className="staff-filter-row">
+          <div className="staff-filter-field">
+            <label className="staff-filter-label" htmlFor="staff-search">
+              Cari
+            </label>
+            <input
+              id="staff-search"
+              className="input"
+              placeholder="Instruktur, matkul, kelas, lab, NIM…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          {isCoord && (
+            <div className="staff-filter-field">
+              <label className="staff-filter-label" htmlFor="staff-filter">
+                Instruktur
+              </label>
+              <select id="staff-filter" value={filterStaff} onChange={(e) => setFilterStaff(e.target.value)}>
+                <option value="">Semua instruktur</option>
+                {instrukturOptions.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card card-flush reveal reveal-4" style={{ marginBottom: 22 }}>
+        <div className="table-wrap" style={{ border: "none", borderRadius: 0, overflow: "visible" }}>
           <table className="table">
             <thead>
               <tr>
@@ -370,51 +419,51 @@ export default function StaffPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={colCount}>
+                  <td colSpan={7} style={{ padding: 40 }}>
                     <div className="skeleton" style={{ height: 40 }} />
                   </td>
                 </tr>
               ) : groups.length === 0 ? (
                 <tr>
-                  <td colSpan={colCount}>
-                    <div className="empty" style={{ padding: 24 }}>
-                      <Icon name="users" size={24} />
-                      <p className="empty-title">Belum ada data instruktur &amp; jadwal</p>
-                      <p className="empty-text">Setujui lamaran rekrutmen dan buat jadwal praktikum agar muncul di sini.</p>
+                  <td colSpan={7}>
+                    <div className="staff-empty">
+                      <div className="staff-empty-icon">
+                        <Icon name="users" size={28} />
+                      </div>
+                      <p className="staff-empty-title">Belum ada data instruktur &amp; jadwal</p>
+                      <p className="staff-empty-text">
+                        Setujui lamaran rekrutmen dan buat jadwal praktikum agar muncul di sini.
+                      </p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 groups.map((inst) => (
                   <Fragment key={inst.id}>
-                    <tr style={{ background: "var(--petrol-050)", borderTop: "2px solid var(--petrol-600)" }}>
-                      <td colSpan={colCount} style={{ padding: "9px 16px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              color: "var(--petrol-600)",
-                              fontSize: 13,
-                              letterSpacing: "0.02em",
-                              textTransform: "uppercase",
-                            }}
-                          >
-                            {inst.nama}
-                          </span>
-                          {inst.email && (
-                            <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{inst.email}</span>
-                          )}
-                          {inst.nim && (
-                            <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>NIM: {inst.nim}</span>
-                          )}
-                          <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 600, color: "var(--ink-soft)" }}>
-                            {inst.rows.length} sesi
-                          </span>
+                    {/* Instructor group header */}
+                    <tr className="staff-inst-head">
+                      <td colSpan={7}>
+                        <div className="staff-inst-meta">
+                          <div className="staff-inst-avatar">{initials(inst.nama)}</div>
+                          <div className="staff-inst-info">
+                            <span className="staff-inst-name">{inst.nama}</span>
+                            {inst.email && <span className="staff-inst-email">{inst.email}</span>}
+                            {inst.nim && <span className="staff-inst-nim">NIM: {inst.nim}</span>}
+                          </div>
+                          <span className="staff-inst-count">{inst.rows.length} sesi</span>
                           {isCoord && (
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
-                              onClick={() => openEditUser({ id: inst.id, nama: inst.nama, email: inst.email, nim: inst.nim, subRoles: [] })}
+                              onClick={() =>
+                                openEditUser({
+                                  id: inst.id,
+                                  nama: inst.nama,
+                                  email: inst.email,
+                                  nim: inst.nim,
+                                  subRoles: [],
+                                })
+                              }
                             >
                               Edit
                             </button>
@@ -422,16 +471,18 @@ export default function StaffPage() {
                         </div>
                       </td>
                     </tr>
+                    {/* Session rows */}
                     {inst.rows.map((r) => (
-                      <tr key={r.id} style={{ verticalAlign: "top" }}>
+                      <tr key={r.id} className="staff-sesi-row">
                         <td>
-                          <div style={{ fontWeight: 550 }}>{r.nama}</div>
+                          <div style={{ fontWeight: 600 }}>{r.nama}</div>
                           <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2, fontFamily: "var(--font-mono)" }}>
                             {r.kode}
                           </div>
                           {r.dosenNama && (
                             <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                              Dosen: {r.dosenNama}
+                              <span style={{ fontWeight: 500, fontFamily: "var(--font-mono)" }}>Dosen:</span>{" "}
+                              {r.dosenNama}
                             </div>
                           )}
                         </td>
@@ -457,28 +508,27 @@ export default function StaffPage() {
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                               {r.asisten.map((a) => (
                                 <Fragment key={a.id}>
-                                  <span
-                                    className="badge badge-plain"
-                                    style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}
-                                  >
+                                  <span className="staff-asisten">
                                     {a.nama}
+                                    <span className="staff-asisten-nim">{a.nim || "—"}</span>
                                   </span>
-                                  {a.nim && (
-                                    <span style={{ fontSize: 10.5, color: "var(--ink-soft)", fontFamily: "var(--font-mono)" }}>
-                                      {a.nim}
-                                    </span>
-                                  )}
                                   {isCoord && (
                                     <button
                                       type="button"
-                                      className="btn btn-secondary btn-sm"
+                                      className="staff-asisten-edit"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        openEditUser({ id: a.id, nama: a.nama, email: a.email, nim: a.nim, subRoles: ["ASISTEN_DOSEN"] });
+                                        openEditUser({
+                                          id: a.id,
+                                          nama: a.nama,
+                                          email: a.email,
+                                          nim: a.nim,
+                                          subRoles: ["ASISTEN_DOSEN"],
+                                        });
                                       }}
-                                      style={{ marginLeft: 4 }}
+                                      aria-label={`Edit ${a.nama}`}
                                     >
-                                      Edit
+                                      ✎
                                     </button>
                                   )}
                                 </Fragment>
@@ -517,7 +567,7 @@ export default function StaffPage() {
       </div>
 
       {editSesi && isCoord && (
-        <div className="panel reveal">
+        <div className="statur-panel panel reveal">
           <div className="card-head">
             <div>
               <h3 className="panel-title" style={{ margin: 0 }}>
@@ -577,89 +627,87 @@ export default function StaffPage() {
 
       {/* Popup: edit data instruktur / asisten dosen */}
       {editUserOpen && editUser && (
-        <div
-          className="modal-overlay"
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.45)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 50,
-          }}
-          onClick={() => setEditUserOpen(false)}
-        >
-          <div
-            className="modal"
-            style={{
-              background: "#fff",
-              borderRadius: 8,
-              padding: 20,
-              minWidth: 360,
-              maxWidth: 520,
-              boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>Edit Data Pengajar</h3>
+        <div className="staff-modal-backdrop" onClick={() => setEditUserOpen(false)}>
+          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="staff-modal-head">
+              <div>
+                <h3 className="staff-modal-title">
+                  Edit Data {editUser.subRoles?.includes("ASISTEN_DOSEN") ? "Asisten Dosen" : "Instruktur"}
+                </h3>
+                <p className="staff-modal-sub">{editUser.email}</p>
+              </div>
               <button
-                type="button"
-                className="icon-btn"
+                className="staff-modal-close"
                 onClick={() => setEditUserOpen(false)}
                 aria-label="Tutup"
-                style={{ padding: 4 }}
               >
                 <Icon name="close" size={16} />
               </button>
             </div>
-            <p style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 16 }}>
-              {editUser.subRoles?.includes("ASISTEN_DOSEN") ? "Asisten Dosen" : "Instruktur"} • {editUser.email}
-            </p>
-            <form onSubmit={(e) => { e.preventDefault(); saveEditUser(); }}>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="edit-nama">Nama Lengkap</label>
-                <input
-                  id="edit-nama"
-                  className="input"
-                  value={editUserForm.nama}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, nama: e.target.value })}
-                />
+            <div className="staff-modal-body">
+              <div className="staff-modal-section">
+                <span className="staff-modal-section-title">
+                  Data Diri
+                </span>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label" htmlFor="edit-nama">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    id="edit-nama"
+                    className="staff-modal-input"
+                    value={editUserForm.nama}
+                    onChange={(e) => setEditUserForm({ ...editUserForm, nama: e.target.value })}
+                  />
+                </div>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label" htmlFor="edit-email">
+                    Email
+                  </label>
+                  <input
+                    id="edit-email"
+                    className="staff-modal-input"
+                    type="email"
+                    value={editUserForm.email}
+                    onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
+                  />
+                </div>
               </div>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label htmlFor="edit-email">Email</label>
-                <input
-                  id="edit-email"
-                  className="input"
-                  type="email"
-                  value={editUserForm.email}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
-                />
-              </div>
-              <div className="field" style={{ marginBottom: 16 }}>
-                <label htmlFor="edit-nim">NIM (asisten dosen)</label>
-                <input
-                  id="edit-nim"
-                  className="input"
-                  placeholder="Kosongkan jika bukan asisten"
-                  value={editUserForm.nim}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, nim: e.target.value })}
-                />
-              </div>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setEditUserOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" className="btn">
-                  Simpan
-                </button>
-              </div>
-            </form>
+              {editUser.subRoles?.includes("ASISTEN_DOSEN") && (
+                <div className="staff-modal-section">
+                  <span className="staff-modal-section-title">
+                    NIM Asisten
+                  </span>
+                  <div className="staff-modal-field">
+                    <label className="staff-modal-label" htmlFor="edit-nim">
+                      NIM (Nomor Induk Mahasiswa)
+                    </label>
+                    <input
+                      id="edit-nim"
+                      className="staff-modal-input"
+                      placeholder="Contoh: 2306114"
+                      value={editUserForm.nim}
+                      onChange={(e) => setEditUserForm({ ...editUserForm, nim: e.target.value })}
+                    />
+                    <p className="staff-modal-hint">
+                      NIM digunakan untuk identifikasi asisten dosen pada jadwal praktikum.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="staff-modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditUserOpen(false)}
+              >
+                Batal
+              </button>
+              <button type="submit" className="btn" onClick={(e) => { e.preventDefault(); saveEditUser(); }}>
+                Simpan
+              </button>
+            </div>
           </div>
         </div>
       )}

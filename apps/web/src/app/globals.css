@@ -4968,8 +4968,434 @@ select.mk-input {
 }
 
 /* ============================================================
+   STAFF PAGE — Instruktur & Asisten Dosen
+   ============================================================ */
+
+/* Section header */
+.staff-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.staff-section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 4px;
+  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+}
+.staff-section-note {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  margin: 0;
+  line-height: 1.55;
+}
+
+/* Stat row (smaller than ops-strip, fits inside card) */
+.staff-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.staff-stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.staff-stat:hover {
+  border-color: var(--line-strong);
+  box-shadow: 0 6px 14px -10px rgba(16, 32, 31, 0.15);
+}
+.staff-stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+.staff-stat-icon.bg-petrol-soft { background: var(--petrol-050); color: var(--petrol-600); }
+.staff-stat-icon.bg-signal-soft { background: var(--signal-050); color: var(--signal); }
+.staff-stat-icon.bg-info-soft { background: #eef6fb; color: var(--info); }
+.staff-stat-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.staff-stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.staff-stat-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.staff-stat-note {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  opacity: 0.85;
+}
+
+/* Instructor group header (rowspan) */
+.staff-inst-head {
+  background: var(--petrol-050);
+  border-top: 3px solid var(--petrol-600);
+}
+.staff-inst-head td[colspan] {
+  padding: 10px 16px;
+}
+.staff-inst-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.staff-inst-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--petrol-600), var(--petrol));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px -4px rgba(15, 76, 76, 0.4);
+}
+.staff-inst-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.staff-inst-name {
+  font-weight: 700;
+  color: var(--petrol-600);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.staff-inst-email {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+}
+.staff-inst-nim {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+}
+.staff-inst-count {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface);
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+}
+
+/* Session row */
+.staff-sesi-row td {
+  vertical-align: middle;
+}
+.staff-sesi-row:hover td {
+  background: var(--surface-2);
+}
+
+/* Assistant badge with NIM */
+.staff-asisten {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.staff-asisten-nim {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--petrol-600);
+  font-family: var(--font-mono);
+  background: var(--petrol-050);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.staff-asisten-edit {
+  margin-left: 4px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 140ms ease;
+}
+.staff-asisten-edit:hover {
+  background: var(--petrol-050);
+  border-color: var(--petrol-600);
+  color: var(--petrol-600);
+}
+
+/* Empty state */
+.staff-empty {
+  text-align: center;
+  padding: 56px 24px;
+}
+.staff-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--petrol-050);
+  color: var(--petrol-600);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  font-size: 30px;
+}
+.staff-empty-title {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.staff-empty-text {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* Filter controls */
+.staff-filter-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.staff-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+}
+.staff-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Table header actions */
+.staff-table-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Modal */
+.staff-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(16, 32, 31, 0.42);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 220ms ease both;
+}
+.staff-modal {
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: 0 28px 60px -20px rgba(16, 32, 31, 0.5);
+  animation: slideUp 300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  width: 100%;
+  max-height: 90vh;
+}
+.staff-modal-head {
+  padding: 22px 26px 16px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.staff-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background 150ms ease, transform 150ms ease;
+  flex-shrink: 0;
+}
+.staff-modal-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.05);
+}
+.staff-modal-close svg {
+  width: 17px;
+  height: 17px;
+}
+.staff-modal-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  flex: 1;
+}
+.staff-modal-sub {
+  font-size: 13.5px;
+  color: #d7e9e5;
+  margin-top: 4px;
+}
+.staff-modal-body {
+  padding: 22px 26px;
+  overflow-y: auto;
+  flex: 1;
+  max-height: 60vh;
+}
+.staff-modal-section {
+  margin-bottom: 18px;
+}
+.staff-modal-section:last-child {
+  margin-bottom: 0;
+}
+.staff-modal-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.staff-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.staff-modal-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.staff-modal-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.staff-modal-input:focus {
+  outline: none;
+  border-color: var(--petrol-600);
+  box-shadow: 0 0 0 3px rgba(15, 76, 76, 0.1);
+}
+.staff-modal-hint {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.staff-modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 16px 26px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+/* Atur panel (existing pattern kept consistent) */
+.statur-panel {
+  margin-top: 18px;
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .staff-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .staff-filter-field {
+    min-width: auto;
+  }
+  .staff-modal {
+    max-height: 95vh;
+    border-radius: 16px;
+  }
+  .staff-modal-backdrop {
+    padding: 12px;
+  }
+  .staff-modal-body {
+    padding: 18px 20px;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .staff-modal-backdrop,
+  .staff-modal {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ============================================================
    INVENTORY PAGE — modern UI/UX
    ============================================================ */
+
 
 /* Color soft variants */
 :root {
