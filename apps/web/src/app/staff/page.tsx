@@ -567,60 +567,77 @@ export default function StaffPage() {
       </div>
 
       {editSesi && isCoord && (
-        <div className="statur-panel panel reveal">
-          <div className="card-head">
-            <div>
-              <h3 className="panel-title" style={{ margin: 0 }}>
-                Atur penugasan &middot; {editSesi.nama} ({editSesi.kelas})
-              </h3>
-              <p className="card-note">
-                {editSesi.labKode} &middot; {HARI[editSesi.hari]} &middot; {editSesi.jamMulai}-{editSesi.jamSelesai}
-              </p>
+        <div className="staff-modal-backdrop" onClick={() => setEditSesi(null)}>
+          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="staff-modal-head">
+              <div>
+                <h3 className="staff-modal-title">Atur Penugasan</h3>
+                <p className="staff-modal-sub">
+                  {editSesi.nama} ({editSesi.kelas}) &middot; {editSesi.labKode} &middot; {HARI[editSesi.hari]} &middot; {editSesi.jamMulai}-{editSesi.jamSelesai}
+                </p>
+              </div>
+              <button
+                className="staff-modal-close"
+                onClick={() => setEditSesi(null)}
+                aria-label="Tutup"
+              >
+                <Icon name="close" size={16} />
+              </button>
             </div>
-            <button className="icon-btn" onClick={() => setEditSesi(null)} aria-label="Tutup">
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="edit-pengampu">Instruktur (pengampu)</label>
-              <select id="edit-pengampu" value={pengampuId} onChange={(e) => setPengampuId(e.target.value)}>
-                <option value="">Belum ditentukan</option>
-                {instructors.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nama}
-                  </option>
-                ))}
-              </select>
+            <div className="staff-modal-body">
+              <div className="staff-modal-section">
+                <span className="staff-modal-section-title">Instruktur (Pengampu)</span>
+                <div className="staff-modal-field">
+                  <select
+                    id="edit-pengampu"
+                    className="staff-modal-input"
+                    value={pengampuId}
+                    onChange={(e) => setPengampuId(e.target.value)}
+                  >
+                    <option value="">Belum ditentukan</option>
+                    {instructors.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="staff-modal-section">
+                <span className="staff-modal-section-title">Asisten Dosen</span>
+                <div className="staff-modal-field">
+                  <label className="staff-modal-label">Pilih satu atau lebih asisten</label>
+                  <div className="chip-row" style={{ marginTop: 8 }}>
+                    {assistants.map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className={`chip ${asistenIds.includes(u.id) ? "is-active" : ""}`}
+                        onClick={() => toggleAsisten(u.id)}
+                        aria-pressed={asistenIds.includes(u.id)}
+                      >
+                        {asistenIds.includes(u.id) && <Icon name="check" size={12} />} {u.nama}
+                      </button>
+                    ))}
+                    {assistants.length === 0 && (
+                      <span className="field-hint">Belum ada akun dengan sub-peran asisten dosen.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div className="field" style={{ marginTop: 12 }}>
-            <label>Asisten dosen (bisa lebih dari satu)</label>
-            <div className="chip-row">
-              {assistants.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  className={`chip ${asistenIds.includes(u.id) ? "is-active" : ""}`}
-                  onClick={() => toggleAsisten(u.id)}
-                  aria-pressed={asistenIds.includes(u.id)}
-                >
-                  {asistenIds.includes(u.id) && <Icon name="check" size={12} />} {u.nama}
-                </button>
-              ))}
-              {assistants.length === 0 && <span className="field-hint">Belum ada akun dengan sub-peran asisten dosen.</span>}
+            <div className="staff-modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditSesi(null)}
+              >
+                Batal
+              </button>
+              <button type="button" className="btn" onClick={saveSesi}>
+                Simpan penugasan
+              </button>
             </div>
-          </div>
-
-          <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
-            <button className="btn" onClick={saveSesi}>
-              Simpan penugasan
-            </button>
-            <button className="btn btn-secondary" onClick={() => setEditSesi(null)}>
-              Batal
-            </button>
           </div>
         </div>
       )}
