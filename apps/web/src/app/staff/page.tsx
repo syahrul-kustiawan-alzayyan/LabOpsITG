@@ -13,6 +13,9 @@ type SesiRow = {
   instrukturId: string;
   instrukturNama: string;
   instrukturEmail: string;
+  courseId: string | null;
+  dosenNama: string;
+  dosenEmail: string;
   id: string;
   kode: string;
   nama: string;
@@ -41,6 +44,7 @@ export default function StaffPage() {
   const [loading, setLoading] = useState(true);
 
   const isCoord = !!me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
+  const isInstruktur = !!me && !isCoord && (me.role === "INSTRUKTUR" || me.subRoles?.includes("INSTRUKTUR"));
   const colCount = isCoord ? 6 : 5;
 
   const load = useCallback(async () => {
@@ -79,15 +83,21 @@ export default function StaffPage() {
     return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
-  /** Satu baris = satu sesi jadwal, lengkap dengan instruktur pengampu. */
+  /** Satu baris = satu sesi jadwal. Instruktur diambil dari mata kuliah
+   * (kolom "Instruktur" pada data rekrutmen), dosen pengampu ditampilkan
+   * sebagai informasi pendamping. */
   const flatRows = useMemo<SesiRow[]>(() => {
     const rows: SesiRow[] = [];
     for (const s of schedules) {
-      const p = s.pengampu;
+      const inst = s.course?.instruktur;
+      const dosen = s.course?.dosen;
       rows.push({
-        instrukturId: p?.id ?? UNASSIGNED,
-        instrukturNama: p?.nama ?? "Belum ada pengampu",
-        instrukturEmail: p?.email ?? "",
+        instrukturId: inst?.id ?? UNASSIGNED,
+        instrukturNama: inst?.nama ?? "Belum ada instruktur",
+        instrukturEmail: inst?.email ?? "",
+        courseId: s.course?.id ?? s.mataKuliahId ?? null,
+        dosenNama: dosen?.nama ?? (s.pengampu?.id !== inst?.id ? s.pengampu?.nama ?? "" : ""),
+        dosenEmail: dosen?.email ?? "",
         id: s.id,
         kode: s.course?.kode || "-",
         nama: s.course?.nama || s.mataKuliah || "-",
@@ -111,12 +121,15 @@ export default function StaffPage() {
 
     for (const r of flatRows) {
       if (r.instrukturId === UNASSIGNED && !isCoord) continue;
+      // Instruktur hanya melihat sesi yang menjadi pengajarnya (lewat mata kuliah)
+      if (isInstruktur && r.instrukturId !== me?.id) continue;
       if (filterStaff && r.instrukturId !== filterStaff) continue;
       if (q) {
         const hit =
           r.instrukturNama.toLowerCase().includes(q) ||
           r.instrukturEmail.toLowerCase().includes(q) ||
           r.nama.toLowerCase().includes(q) ||
+          r.dosenNama.toLowerCase().includes(q) ||
           r.kode.toLowerCase().includes(q) ||
           r.kelas.toLowerCase().includes(q) ||
           r.labKode.toLowerCase().includes(q) ||
@@ -172,11 +185,21 @@ export default function StaffPage() {
   async function save() {
     if (!editSesi) return;
     try {
-      await api(`/schedules/${editSesi.id}`, {
-        method: "PUT",
-        body: { pengampuId: pengampuId || null, asistenIds },
-      });
-      setMsg({ type: "success", text: "Penugasan sesi disimpan." });
+      if (editSesi.courseId) {
+        // Instruktur & asisten melekat pada mata kuliah, jadi perubahan
+        // berlaku untuk semua kelas praktikum mata kuliah ini.
+        await api(`/courses/${editSesi.courseId}`, {
+          method: "PUT",
+          body: { instrukturId: pengampuId || null, asistenIds },
+        });
+        setMsg({ type: "success", text: "Tim pengajar mata kuliah disimpan untuk semua kelas." });
+      } else {
+        await api(`/schedules/${editSesi.id}`, {
+          method: "PUT",
+          body: { pengampuId: pengampuId || null, asistenIds },
+        });
+        setMsg({ type: "success", text: "Penugasan sesi disimpan." });
+      }
       setEditSesi(null);
       load();
     } catch (err: any) {
@@ -204,7 +227,8 @@ export default function StaffPage() {
           </p>
           <h1 className="page-title">Selamat datang, {greeting}</h1>
           <p className="page-subtitle">
-            Data pengampu dan asisten dosen beserta detail jadwal praktikum: kelas, hari, jam, dan lab.
+            Daftar instruktur, dosen pengampu, dan asisten dosen per praktikum beserta detail jadwal:
+            kelas, hari, jam, dan lab.
           </p>
         </div>
         <div className="page-actions">
@@ -251,7 +275,7 @@ export default function StaffPage() {
         </div>
         <div className={`ops-stat ${unassigned ? "is-alert" : ""}`}>
           <span className="ops-stat-label">
-            <Icon name="calendar" size={14} /> Sesi tanpa pengampu
+            <Icon name="calendar" size={14} /> Sesi tanpa instruktur
           </span>
           <span className="ops-stat-value">{unassigned}</span>
           <span className="ops-stat-note">{unassigned ? "perlu ditugaskan" : "semua terisi"}</span>
@@ -262,7 +286,7 @@ export default function StaffPage() {
         <div className="card-head">
           <div>
             <h2 className="card-title">Instruktur &amp; Jadwal Praktikum</h2>
-            <p className="card-note">Satu baris per sesi jadwal, dikelompokkan menurut instruktur pengampu.</p>
+            <p className="card-note">Satu baris per sesi jadwal, dikelompokkan menurut instruktur mata kuliah.</p>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginLeft: "auto", alignItems: "flex-end" }}>
             <div className="field" style={{ minWidth: 230 }}>
@@ -353,6 +377,11 @@ export default function StaffPage() {
                           <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2, fontFamily: "var(--font-mono)" }}>
                             {r.kode}
                           </div>
+                          {r.dosenNama && (
+                            <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
+                              Dosen: {r.dosenNama}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <span className="badge badge-plain">{r.kelas}</span>

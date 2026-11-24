@@ -22,7 +22,15 @@ export class SchedulesService {
       include: {
         lab: { select: { kode: true, nama: true } },
         pengampu: { select: { id: true, nama: true, email: true } },
-        course: { select: { id: true, kode: true, nama: true, instruktur: { select: { id: true, nama: true } } } },
+        course: {
+          select: {
+            id: true,
+            kode: true,
+            nama: true,
+            instruktur: { select: { id: true, nama: true, email: true } },
+            dosen: { select: { id: true, nama: true, email: true } },
+          },
+        },
       },
       orderBy: [{ hari: "asc" }, { jamMulai: "asc" }],
       skip: (page - 1) * limit,
@@ -60,7 +68,15 @@ export class SchedulesService {
       include: {
         lab: { select: { kode: true, nama: true } },
         pengampu: { select: { id: true, nama: true, email: true } },
-        course: { select: { id: true, kode: true, nama: true, instruktur: { select: { id: true, nama: true } } } },
+        course: {
+          select: {
+            id: true,
+            kode: true,
+            nama: true,
+            instruktur: { select: { id: true, nama: true, email: true } },
+            dosen: { select: { id: true, nama: true, email: true } },
+          },
+        },
       },
       orderBy: [{ hari: "asc" }, { jamMulai: "asc" }],
     });
