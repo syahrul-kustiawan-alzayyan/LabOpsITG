@@ -35,8 +35,7 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [detailItem, setDetailItem] = useState<any>(null);
   const [editLabItems, setEditLabItems] = useState<any[]>(null);
-  const [editJumlahBaik, setEditJumlahBaik] = useState(0);
-  const [editJumlahRusak, setEditJumlahRusak] = useState(0);
+  const [editKondisiCounts, setEditKondisiCounts] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
 
   const canManageInventory = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role || "");
@@ -134,14 +133,26 @@ export default function InventoryPage() {
 
   async function saveLabJumlahKondisi() {
     if (!editLabItems) return;
-    const total = editJumlahBaik + editJumlahRusak;
+    const total = Object.values(editKondisiCounts).reduce((a, b) => a + b, 0);
     if (total !== editLabItems.length) {
-      setMsg({ type: "danger", text: "Total jumlah baik dan rusak harus sama dengan jumlah aset di lab ini." });
+      setMsg({ type: "danger", text: "Total jumlah per kondisi harus sama dengan jumlah aset di lab ini." });
       return;
     }
     try {
-      const updates = editLabItems.map((it, i) => {
-        const kondisi = i < editJumlahBaik ? "BAIK" : "RUSAK";
+      const sortedItems = [...editLabItems].sort((a, b) => {
+        const ka = KONDISI.indexOf(a.kondisi);
+        const kb = KONDISI.indexOf(b.kondisi);
+        return ka - kb;
+      });
+      let idx = 0;
+      const updates = sortedItems.map((it) => {
+        let kondisi = it.kondisi;
+        KONDISI.forEach((k) => {
+          if (idx < (editKondisiCounts[k] || 0)) {
+            kondisi = k;
+            idx++;
+          }
+        });
         return api(`/inventory/${it.id}`, { method: "PUT", body: { kondisi } });
       });
       await Promise.all(updates);
@@ -365,8 +376,6 @@ export default function InventoryPage() {
           {orderedLabIds.map((labId) => {
             const lab = labs.find((l) => l.id === labId);
             const labItems = itemsByLab[labId];
-            const baik = labItems.filter((it) => it.kondisi === "BAIK").length;
-            const rusak = labItems.filter((it) => it.kondisi === "RUSAK").length;
             const namaLab = lab?.nama?.replace(/^DAFTAR INVENTARIS RUANG\s*\/?\s*/, "") || "Lab tidak diketahui";
 
             return (
@@ -381,10 +390,10 @@ export default function InventoryPage() {
                         {namaLab}
                       </p>
                       <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "var(--ink-soft)" }}>
-                        {labItems.length} aset{rusak > 0 ? ` · ${rusak} rusak` : " · semua baik"}
+                        {labItems.length} aset{labItems.filter((it) => it.kondisi === "RUSAK").length > 0 ? ` · ${labItems.filter((it) => it.kondisi === "RUSAK").length} rusak` : " · semua baik"}
                       </p>
                     </div>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 16, fontWeight: 700, color: rusak > 0 ? "#e11d48" : "var(--ink)", lineHeight: 1.1 }}>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 16, fontWeight: 700, color: labItems.filter((it) => it.kondisi === "RUSAK").length > 0 ? "#e11d48" : "var(--ink)", lineHeight: 1.1 }}>
                       {labItems.length}
                     </span>
                   </div>
@@ -399,16 +408,24 @@ export default function InventoryPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr style={{ borderBottom: "1px solid var(--line)" }}>
-                        <td style={{ padding: "10px 14px", color: "#2f6b3f", fontWeight: 600, fontSize: 13 }}>Baik</td>
-                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{baik}</td>
-                        <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
-                      </tr>
-                      <tr style={{ borderBottom: "1px solid var(--line)" }}>
-                        <td style={{ padding: "10px 14px", color: "#e11d48", fontWeight: 600, fontSize: 13 }}>Rusak</td>
-                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{rusak}</td>
-                        <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
-                      </tr>
+                      {KONDISI.map((k) => {
+                        const count = labItems.filter((it) => it.kondisi === k).length;
+                        const colorMap: Record<string, string> = {
+                          BAIK: "#2f6b3f",
+                          PERLU_PERAWATAN: "#b45309",
+                          RUSAK: "#e11d48",
+                          DIHAPUSKAN: "#475569",
+                        };
+                        return (
+                          <tr key={k} style={{ borderBottom: "1px solid var(--line)" }}>
+                            <td style={{ padding: "10px 14px", color: colorMap[k], fontWeight: 600, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.02em" }}>
+                              {KONDISI_LABEL[k]}
+                            </td>
+                            <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{count}</td>
+                            <td style={{ padding: "10px 14px", textAlign: "right" }}></td>
+                          </tr>
+                        );
+                      })}
                       <tr style={{ borderTop: "1px solid var(--line)" }}>
                         <td style={{ padding: "10px 14px", fontWeight: 600, color: "var(--ink-soft)", fontSize: 13 }}>Total</td>
                         <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ink)", fontSize: 13, textAlign: "right" }}>{labItems.length}</td>
@@ -419,8 +436,11 @@ export default function InventoryPage() {
                               className="btn btn-secondary btn-sm"
                               onClick={() => {
                                 setEditLabItems(labItems);
-                                setEditJumlahBaik(baik);
-                                setEditJumlahRusak(rusak);
+                                const counts: Record<string, number> = {};
+                                KONDISI.forEach((k) => {
+                                  counts[k] = labItems.filter((it) => it.kondisi === k).length;
+                                });
+                                setEditKondisiCounts(counts);
                               }}
                               style={{ padding: "4px 10px", fontSize: 12 }}
                             >
@@ -573,28 +593,23 @@ export default function InventoryPage() {
             <div className="staff-modal-body">
               <div className="staff-modal-section">
                 <span className="staff-modal-section-title">Jumlah aset per kondisi</span>
-                <div className="staff-modal-field">
-                  <label className="staff-modal-label">Baik</label>
-                  <input
-                    className="staff-modal-input"
-                    type="number"
-                    min={0}
-                    value={editJumlahBaik}
-                    onChange={(e) => setEditJumlahBaik(Number(e.target.value))}
-                  />
-                </div>
-                <div className="staff-modal-field">
-                  <label className="staff-modal-label">Rusak</label>
-                  <input
-                    className="staff-modal-input"
-                    type="number"
-                    min={0}
-                    value={editJumlahRusak}
-                    onChange={(e) => setEditJumlahRusak(Number(e.target.value))}
-                  />
-                </div>
+                {KONDISI.map((k) => (
+                  <div className="staff-modal-field" key={k} style={{ marginBottom: 10 }}>
+                    <label className="staff-modal-label">{KONDISI_LABEL[k]}</label>
+                    <input
+                      className="staff-modal-input"
+                      type="number"
+                      min={0}
+                      value={editKondisiCounts[k] || 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setEditKondisiCounts({ ...editKondisiCounts, [k]: val });
+                      }}
+                    />
+                  </div>
+                ))}
                 <p className="staff-modal-hint">
-                  Total harus sama dengan {editLabItems.length} aset di lab ini.
+                  Total harus sama dengan {editLabItems?.length} aset di lab ini.
                 </p>
               </div>
             </div>
