@@ -242,65 +242,68 @@ export default function LabsPage() {
           ))}
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
+        <div className="lab-grid">
           {labs.map((lab) => {
             const st = stats[lab.id] || { sessions: 0, assets: 0, broken: 0 };
             return (
-              <article className="card" key={lab.id} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div className="card-head" style={{ marginBottom: 0 }}>
+              <article className={`lab-card ${lab.status === "NONAKTIF" ? "status-nonaktif" : ""}`} key={lab.id}>
+                <div className="lab-card-header">
                   <div>
-                    <h2 className="card-title" style={{ fontFamily: "var(--font-mono)", letterSpacing: "-0.02em" }}>
-                      {lab.kode}
-                    </h2>
-                    <p className="card-note">{labDisplayName(lab.nama, lab.kode)}</p>
+                    <h2 className="lab-card-name">{lab.kode}</h2>
+                    <p className="lab-card-meta">{labDisplayName(lab.nama, lab.kode)}</p>
                   </div>
                   <span className={`badge ${lab.status === "AKTIF" ? "badge-success" : "badge-muted"}`}>{lab.status.toLowerCase()}</span>
                 </div>
 
                 {lab.foto && (
-                  <div className="lab-photo" style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", border: "1px solid var(--line)" }}>
-                    <img src={fileUrl(lab.foto)} alt={lab.kode} style={{ width: "100%", height: 120, objectFit: "cover", display: "block" }} />
-                  </div>
+                  <img
+                    src={fileUrl(lab.foto)}
+                    alt={lab.kode}
+                    className="lab-card-image"
+                  />
                 )}
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <div>
-                    <div className="stat-label">Lokasi</div>
-                    <div style={{ fontSize: 15.5 }}>{labRoom(lab.nama, lab.lokasi)}</div>
+                <div className="lab-card-body">
+                  <div className="lab-card-meta">
+                    <span>
+                      <Icon name="lab" size={12} className="icon-inline" />
+                      {labRoom(lab.nama, lab.lokasi)}
+                    </span>
+                    <span className="meta-divider"></span>
+                    <span>{lab.kapasitas} kursi</span>
+                    <span className="meta-divider"></span>
+                    <span>{st.sessions} sesi</span>
                   </div>
-                  <div>
-                    <div className="stat-label">Kapasitas</div>
-                    <div style={{ fontSize: 15.5, fontFamily: "var(--font-mono)" }}>{lab.kapasitas} kursi</div>
-                  </div>
-                  <div>
-                    <div className="stat-label">Sesi terjadwal</div>
-                    <div style={{ fontSize: 15.5, fontFamily: "var(--font-mono)" }}>{st.sessions}</div>
-                  </div>
-                  <div>
-                    <div className="stat-label">Aset / bermasalah</div>
-                    <div style={{ fontSize: 15.5, fontFamily: "var(--font-mono)" }}>
-                      {st.assets} <span style={{ color: st.broken ? "var(--signal)" : "var(--ink-soft)" }}>/ {st.broken}</span>
-                    </div>
-                  </div>
-                </div>
 
-                {canManageLab && (
-                  <div className="table-actions" style={{ marginTop: "auto" }}>
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setEditMsg(null);
-                        setEditLab(lab);
-                        setEditForm({ kode: lab.kode, nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status, foto: lab.foto || "" });
-                      }}
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <span style={{ fontSize: 12.5, color: "var(--ink-soft)", fontFamily: "var(--font-mono)" }}>
+                      <strong>Aset:</strong> {st.assets}
+                    </span>
+                    <span
+                      style={{ fontSize: 12.5, color: st.broken ? "var(--signal)" : "var(--ink-soft)", fontFamily: "var(--font-mono)" }}
                     >
-                      Ubah
-                    </button>
-                    <button className="btn btn-danger btn-sm" onClick={() => remove(lab)}>
-                      Nonaktifkan
-                    </button>
+                      <strong>Bermasalah:</strong> {st.broken}
+                    </span>
                   </div>
-                )}
+
+                  {canManageLab && (
+                    <div className="lab-card-actions">
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setEditMsg(null);
+                          setEditLab(lab);
+                          setEditForm({ kode: lab.kode, nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status, foto: lab.foto || "" });
+                        }}
+                      >
+                        Ubah
+                      </button>
+                      <button className="btn btn-danger btn-sm" onClick={() => remove(lab)}>
+                        Nonaktifkan
+                      </button>
+                    </div>
+                  )}
+                </div>
               </article>
             );
           })}

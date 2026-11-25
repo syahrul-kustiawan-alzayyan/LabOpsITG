@@ -6629,6 +6629,11 @@ select.mk-input {
   outline-offset: 2px;
 }
 
+.icon-inline {
+  display: inline-block;
+  margin-right: 6px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
