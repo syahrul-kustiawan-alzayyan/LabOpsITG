@@ -709,13 +709,13 @@ export default function CoursesPage() {
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <div className="card card-flush" style={{ marginTop: 16 }}>
-          <div className="staff-empty">
-            <div className="staff-empty-icon">
-              <Icon name="book" size={30} />
+        <div className="card card-flush" style={{ marginTop: 16, textAlign: "center" }}>
+          <div className="staff-empty" style={{ padding: 32 }}>
+            <div className="staff-empty-icon" style={{ marginBottom: 16 }}>
+              <Icon name="book" size={40} />
             </div>
-            <p className="staff-empty-title">Belum ada mata kuliah yang cocok</p>
-            <p className="staff-empty-text">
+            <h3 className="staff-empty-title" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Belum ada mata kuliah yang cocok</h3>
+            <p className="staff-empty-text" style={{ marginTop: 8, color: "var(--ink-soft)", lineHeight: 1.6 }}>
               {courses.length === 0
                 ? "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
                 : "Ubah kata kunci atau filter status untuk melihat mata kuliah lain."}
@@ -742,36 +742,44 @@ export default function CoursesPage() {
                   }
                 }}
               >
-                <div className="course-card-header">
-                  <div>
-                    <span className="badge badge-plain" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                      {course.kode}
-                    </span>
-                    <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
-                      {isAktif ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  {canManage && (
-                    <div className="course-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={(e) => { e.stopPropagation(); openEdit(course); }}
-                      >
-                        <Icon name="edit" size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={(e) => { e.stopPropagation(); remove(course); }}
-                      >
-                        <Icon name="trash" size={14} />
-                      </button>
+                <div className="course-card-header" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
+                    <div style={{ display: "flex", flex: 1, minWidth: 120 }}>
+                      <span className="badge badge-plain" style={{ fontFamily: "var(--font-mono)", fontSize: 12, fontWeight: 600 }}>
+                        {course.kode}
+                      </span>
+                      <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
+                        {isAktif ? "Aktif" : "Nonaktif"}
+                      </span>
                     </div>
-                  )}
+                    {canManage && (
+                      <div className="course-actions" style={{ marginLeft: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={(e) => { e.stopPropagation(); openEdit(course); }}
+                          aria-label="Edit mata kuliah"
+                          title="Edit"
+                        >
+                          <Icon name="edit" size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={(e) => { e.stopPropagation(); remove(course); }}
+                          aria-label="Hapus mata kuliah"
+                          title="Hapus"
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <h3 className="course-name" style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--ink)" }}>
+                    {course.nama}
+                  </h3>
                 </div>
-                <div className="course-card-body">
-                  <h2 className="course-name">{course.nama}</h2>
+                <div className="course-card-body" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
                   <div className="course-meta">
                     <span>{course.sks} SKS · Semester {course.semester}</span>
                     {course.prodi && (
@@ -789,10 +797,14 @@ export default function CoursesPage() {
                       </div>
                     )}
                   </div>
-                  <div className="course-actions-final" style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span className="course-kelas-count">{(course.kelas?.length || 0)} kelas</span>
-                    <span className="course-card-open" onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}>
-                      <Icon name="chevron" size={13} />
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", justifyContent: "flex-end" }}>
+                    <span 
+                      className="course-card-open" 
+                      onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}
+                      style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--petrol-600)", fontWeight: 500 }}
+                    >
+                      Lihat detail
+                      <Icon name="chevron" size={12} />
                     </span>
                   </div>
                 </div>
