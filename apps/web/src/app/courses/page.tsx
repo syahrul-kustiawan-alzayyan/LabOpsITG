@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Pagination } from "@/components/Pagination";
 import { labDisplayName } from "@/lib/lab-label";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -86,6 +87,8 @@ export default function CoursesPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [prodiFilter, setProdiFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<any>(EMPTY_FORM);
@@ -165,7 +168,7 @@ export default function CoursesPage() {
 
   const NO_PRODI = "__none__";
 
-  const visible = useMemo(() => {
+  const filteredVisible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return courses.filter((c) => {
       if (statusFilter && c.status !== statusFilter) return false;
@@ -187,6 +190,16 @@ export default function CoursesPage() {
       );
     });
   }, [courses, search, statusFilter, prodiFilter]);
+
+  const visible = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredVisible.slice(start, start + pageSize);
+  }, [filteredVisible, page, pageSize]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, prodiFilter]);
 
   const stats = useMemo(() => {
     const totalKelas = courses.reduce((sum, c) => sum + (c.kelas?.length || 0), 0);
@@ -772,106 +785,116 @@ export default function CoursesPage() {
           )}
         </div>
       ) : (
-        <div className="course-grid" style={{ marginTop: 16 }}>
-          {visible.map((course, idx) => {
-            const asistenCount = (course.asisten || []).length;
-            const dosenNama = course.dosen?.nama || "Belum ditentukan";
-            const instrukturNama = course.instruktur?.nama || "Belum ditentukan";
-            const isAktif = course.status === "AKTIF";
-            const kelasCount = (course.kelas?.length || 0);
-            const dosenInitial = dosenNama.charAt(0).toUpperCase();
-            const instrukturInitial = instrukturNama.charAt(0).toUpperCase();
-            return (
-              <article
-                className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"}`}
-                key={course.id}
-                style={{ animationDelay: `${idx * 80}ms` }}
-                onClick={() => setDetailCourse(course)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setDetailCourse(course);
-                  }
-                }}
-              >
-                <div className="course-card-header-enhanced">
-                  <div className="course-card-header-top">
-                    <div className="course-card-header-left">
-                      <span className="course-kode-badge">{course.kode}</span>
-                      <span className={`course-status-badge ${isAktif ? "course-status-aktif" : "course-status-nonaktif-badge"}`}>
-                        {isAktif ? "Aktif" : "Nonaktif"}
-                      </span>
+        <>
+          <div className="course-grid" style={{ marginTop: 16 }}>
+            {visible.map((course, idx) => {
+              const asistenCount = (course.asisten || []).length;
+              const dosenNama = course.dosen?.nama || "Belum ditentukan";
+              const instrukturNama = course.instruktur?.nama || "Belum ditentukan";
+              const isAktif = course.status === "AKTIF";
+              const kelasCount = (course.kelas?.length || 0);
+              const dosenInitial = dosenNama.charAt(0).toUpperCase();
+              const instrukturInitial = instrukturNama.charAt(0).toUpperCase();
+              return (
+                <article
+                  className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"}`}
+                  key={course.id}
+                  style={{ animationDelay: `${idx * 80}ms` }}
+                  onClick={() => setDetailCourse(course)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailCourse(course);
+                    }
+                  }}
+                >
+                  <div className="course-card-header-enhanced">
+                    <div className="course-card-header-top">
+                      <div className="course-card-header-left">
+                        <span className="course-kode-badge">{course.kode}</span>
+                        <span className={`course-status-badge ${isAktif ? "course-status-aktif" : "course-status-nonaktif-badge"}`}>
+                          {isAktif ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+                      <div className="course-actions-overlay">
+                        {canManage && (
+                          <>
+                            <button
+                              type="button"
+                              className="course-icon-btn"
+                              onClick={(e) => { e.stopPropagation(); openEdit(course); }}
+                              aria-label="Edit mata kuliah"
+                            >
+                              <Icon name="edit" size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="course-icon-btn btn-danger"
+                              onClick={(e) => { e.stopPropagation(); remove(course); }}
+                              aria-label="Hapus mata kuliah"
+                            >
+                              <Icon name="trash" size={13} />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="course-actions-overlay">
-                      {canManage && (
-                        <>
-                          <button
-                            type="button"
-                            className="course-icon-btn"
-                            onClick={(e) => { e.stopPropagation(); openEdit(course); }}
-                            aria-label="Edit mata kuliah"
-                          >
-                            <Icon name="edit" size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            className="course-icon-btn btn-danger"
-                            onClick={(e) => { e.stopPropagation(); remove(course); }}
-                            aria-label="Hapus mata kuliah"
-                          >
-                            <Icon name="trash" size={13} />
-                          </button>
-                        </>
+                    <h2 className="course-name-enhanced">{course.nama}</h2>
+                  </div>
+                  <div className="course-card-body-enhanced">
+                    <div className="course-meta-enhanced">
+                      <span>{course.sks} SKS · Semester {course.semester}</span>
+                      <span className="meta-divider"></span>
+                      {course.prodi && (
+                        <span>{course.prodi.kode} · {course.prodi.nama}</span>
                       )}
                     </div>
-                  </div>
-                  <h2 className="course-name-enhanced">{course.nama}</h2>
-                </div>
-                <div className="course-card-body-enhanced">
-                  <div className="course-meta-enhanced">
-                    <span>{course.sks} SKS · Semester {course.semester}</span>
-                    <span className="meta-divider"></span>
-                    {course.prodi && (
-                      <span>{course.prodi.kode} · {course.prodi.nama}</span>
-                    )}
-                  </div>
-                  <div className="course-team-enhanced">
-                    <div className="team-member">
-                      <span className="team-member-label">Dosen</span>
-                      <div className="team-member-avatar dosen">{dosenInitial}</div>
-                      <span className="team-member-value">{dosenNama}</span>
-                    </div>
-                    <div className="team-member">
-                      <span className="team-member-label">Instruktur</span>
-                      <div className="team-member-avatar instruktur">{instrukturInitial}</div>
-                      <span className="team-member-value">{instrukturNama}</span>
-                    </div>
-                    <div className="team-member">
-                      <span className="team-member-label">Asisten</span>
-                      <div className="team-member-avatar asisten">+{asistenCount}</div>
-                      <span className="team-member-value">
-                        {asistenCount > 0 ? `${asistenCount} orang` : "Belum ada"}
-                      </span>
+                    <div className="course-team-enhanced">
+                      <div className="team-member">
+                        <span className="team-member-label">Dosen</span>
+                        <div className="team-member-avatar dosen">{dosenInitial}</div>
+                        <span className="team-member-value">{dosenNama}</span>
+                      </div>
+                      <div className="team-member">
+                        <span className="team-member-label">Instruktur</span>
+                        <div className="team-member-avatar instruktur">{instrukturInitial}</div>
+                        <span className="team-member-value">{instrukturNama}</span>
+                      </div>
+                      <div className="team-member">
+                        <span className="team-member-label">Asisten</span>
+                        <div className="team-member-avatar asisten">+{asistenCount}</div>
+                        <span className="team-member-value">
+                          {asistenCount > 0 ? `${asistenCount} orang` : "Belum ada"}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="course-detail-footer">
-                  <span className="course-kelas-pill">{kelasCount} kelas</span>
-                  <button
-                    type="button"
-                    className="course-detail-btn"
-                    onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}
-                  >
-                    Lihat detail
-                    <Icon name="chevron" size={12} />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                  <div className="course-detail-footer">
+                    <span className="course-kelas-pill">{kelasCount} kelas</span>
+                    <button
+                      type="button"
+                      className="course-detail-btn"
+                      onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}
+                    >
+                      Lihat detail
+                      <Icon name="chevron" size={12} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {filteredVisible.length > pageSize && (
+            <Pagination
+              total={filteredVisible.length}
+              page={page}
+              pageSize={pageSize}
+              onChange={(np) => setPage(np)}
+            />
+          )}
+        </>
       )}
 
       {/* ================= DETAIL MODAL ================= */}
