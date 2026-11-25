@@ -1722,12 +1722,12 @@ input[type="checkbox"] {
 }
 .course-status-aktif {
   background: rgba(34, 197, 94, 0.08);
-  color: var(--success);
+  color: var(--ok);
   border: 1px solid rgba(34, 197, 94, 0.16);
 }
 .course-status-nonaktif-badge {
   background: rgba(107, 114, 128, 0.08);
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   border: 1px solid rgba(107, 114, 128, 0.12);
 }
 .course-actions-overlay {
@@ -1853,7 +1853,7 @@ input[type="checkbox"] {
   background: var(--info);
 }
 .team-member-avatar.unknown {
-  background: var(--ink-muted);
+  background: var(--ink-soft);
 }
 .team-member-value {
   font-size: 12.5px;
@@ -1910,7 +1910,7 @@ input[type="checkbox"] {
 .course-detail-btn:hover {
   background: rgba(15, 76, 76, 0.06);
   border-color: rgba(15, 76, 76, 0.2);
-  color: var(--petrol-700);
+  color: var(--petrol-600);
 }
 .course-detail-btn:focus-visible {
   outline: 2px solid var(--petrol-600);
