@@ -594,8 +594,8 @@ export default function CoursesPage() {
               onUsersChange={(next) => setUsers(next)}
             />
 
-            <div className="mk-section-head" style={{ marginTop: 22 }}>
-              <div className="mk-section-title-row">
+            <div className="staff-section-head" style={{ marginTop: 22 }}>
+              <div className="card-title-row">
                 <h3 className="btn btn-primary" style={{ margin: 0 }}>
                   Kelas &amp; jadwal praktikum
                 </h3>
@@ -610,9 +610,9 @@ export default function CoursesPage() {
 
             <div style={{ display: "grid", gap: 12 }}>
               {formKelas.map((row, index) => (
-                <div className="mk-kelas-box" key={index}>
-                  <div className="mk-kelas-head">
-                    <span className="mk-badge mk-badge-plain">Kelas {index + 1}</span>
+                <div className="card card-flush reveal staff-section-head" key={index}>
+                  <div className="card-head">
+                    <span className="badge badge-plain">Kelas {index + 1}</span>
                     {formKelas.length > 1 && (
                       <button
                         type="button"
@@ -637,7 +637,7 @@ export default function CoursesPage() {
               <button className="btn btn-primary" type="submit" disabled={saving}>
                 {saving ? "Menyimpan..." : "Simpan mata kuliah"}
               </button>
-              <p className="mk-field-hint">
+              <p className="field-hint">
                 Sistem menolak kelas yang bentrok dengan jadwal praktikum atau peminjaman lain pada lab dan jam yang
                 sama.
               </p>
@@ -670,7 +670,7 @@ export default function CoursesPage() {
                   Kelas otomatis memakai dosen dan asisten dari mata kuliah. Perubahan jadwal dicek bentroknya.
                 </p>
               </div>
-              <button className="mk-icon-btn" onClick={() => setKelasEditor(null)} aria-label="Tutup">
+              <button className="icon-btn" onClick={() => setKelasEditor(null)} aria-label="Tutup">
                 <Icon name="close" size={15} />
               </button>
             </div>
@@ -696,7 +696,7 @@ export default function CoursesPage() {
       )}
 
       {/* ================= FILTERS ================= */}
-      <div className="mk-card mk-filter-card" style={{ marginTop: 16, padding: "14px 16px" }}>
+      <div className="card card-flush" style={{ marginTop: 16, padding: "14px 16px" }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div className="field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
             <label className="field-label">Cari</label>
@@ -733,7 +733,7 @@ export default function CoursesPage() {
         </div>
 
         {canManage && prodis.length > 0 && (
-          <div className="mk-bulk-bar">
+          <div className="card-actions">
             <div className="field">
               <label className="field-label">Atur prodi cepat</label>
               <select
@@ -758,32 +758,48 @@ export default function CoursesPage() {
             >
               {bulkSaving ? "Menyimpan…" : `Terapkan ke ${visible.length} mata kuliah`}
             </button>
-            <span className="mk-bulk-note">
+            <span className="card-actions">
               Berlaku untuk mata kuliah yang sedang tampil (sesuai filter).
             </span>
           </div>
         )}
       </div>
 
-      {/* ================= CARDS GRID ================= */}
+      {/* ================= COURSES TABLE ================= */}
       {loading ? (
-        <div className="mk-course-grid" style={{ marginTop: 16 }}>
-          {[0, 1, 2].map((i) => (
-            <div className="mk-skeleton-card" key={i}>
-              <div className="mk-skeleton" style={{ width: "40%", height: 10 }} />
-              <div className="mk-skeleton" style={{ width: "75%", height: 24, marginTop: 14 }} />
-              <div className="mk-skeleton" style={{ height: 96, marginTop: 16 }} />
-            </div>
-          ))}
+        <div className="table-wrap" style={{ marginTop: 16 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama mata kuliah</th>
+                <th>Status</th>
+                <th>Dosen</th>
+                <th>Kelas</th>
+                <th style={{ width: 90 }}>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <tr key={i}>
+                  {Array.from({ length: 6 }).map((_, j) => (
+                    <td key={j}>
+                      <div className="skeleton" style={{ height: 14, width: j === 0 ? "40%" : "70%" }} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : visible.length === 0 ? (
-        <div className="mk-card mk-empty-card" style={{ marginTop: 16 }}>
-          <div className="mk-empty">
-            <div className="mk-empty-icon">
+        <div className="card card-flush" style={{ marginTop: 16 }}>
+          <div className="staff-empty">
+            <div className="staff-empty-icon">
               <Icon name="book" size={30} />
             </div>
-            <p className="mk-empty-title">Belum ada mata kuliah yang cocok</p>
-            <p className="mk-empty-text">
+            <p className="staff-empty-title">Belum ada mata kuliah yang cocok</p>
+            <p className="staff-empty-text">
               {courses.length === 0
                 ? "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
                 : "Ubah kata kunci atau filter status untuk melihat mata kuliah lain."}
@@ -791,61 +807,62 @@ export default function CoursesPage() {
           </div>
         </div>
       ) : (
-        <div className="mk-course-grid" style={{ marginTop: 16 }}>
-          {visible.map((course) => {
-            const asistenCount = (course.asisten || []).length;
-            const dosenNama = course.dosen?.nama || "Belum ditentukan";
-            const isAktif = course.status === "AKTIF";
-            return (
-              <article
-                className={`mk-course-card ${isAktif ? "" : "mk-course-card-nonaktif"}`}
-                key={course.id}
-                onClick={() => setDetailCourse(course)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setDetailCourse(course);
-                  }
-                }}
-              >
-                <div className="mk-course-head">
-                  <div className="mk-course-top">
-                    <span className="mk-course-kode">{course.kode}</span>
-                    <span className={`mk-badge ${isAktif ? "mk-badge-success" : "mk-badge-muted"}`}>
-                      {isAktif ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  <h2 className="mk-course-name">{course.nama}</h2>
-                  <div className="mk-course-chips">
-                    <span className={`mk-course-prodi ${course.prodi ? "" : "mk-course-prodi-empty"}`}>
-                      <Icon name="prodi" size={12} />
-                      {course.prodi ? `${course.prodi.kode} · ${course.prodi.nama}` : "Prodi belum diatur"}
-                    </span>
-                    <span className="mk-course-meta">
-                      {course.sks} SKS · Semester {course.semester}
-                    </span>
-                  </div>
-                  <div className="mk-course-team">
-                    <span className="mk-team-role">Dosen</span>
-                    <span className="mk-team-nama">{dosenNama}</span>
-                    {asistenCount > 0 && (
-                      <span className="mk-team-asisten">+{asistenCount} asisten</span>
-                    )}
-                  </div>
-                  <div className="mk-course-bottom">
-                    <span className="mk-course-kelas-count">
+        <div className="table-wrap" style={{ marginTop: 16 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama mata kuliah</th>
+                <th>Status</th>
+                <th>Dosen</th>
+                <th>Kelas</th>
+                <th style={{ width: 90 }}>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((course) => {
+                const asistenCount = (course.asisten || []).length;
+                const dosenNama = course.dosen?.nama || "Belum ditentukan";
+                const isAktif = course.status === "AKTIF";
+                return (
+                  <tr key={course.id} onClick={() => setDetailCourse(course)} style={{ cursor: "pointer" }}>
+                    <td>
+                      <span className="badge badge-plain" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
+                        {course.kode}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{course.nama}</div>
+                      <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>
+                        {course.prodi ? `${course.prodi.kode} · ${course.prodi.nama}` : "Prodi belum diatur"}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
+                        {isAktif ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td>
+                      <div>{dosenNama}</div>
+                      {asistenCount > 0 && (
+                        <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>
+                          +{asistenCount} asisten
+                        </div>
+                      )}
+                    </td>
+                    <td>
                       {(course.kelas?.length || 0)} kelas
-                    </span>
-                    <span className="mk-course-open">
-                      <Icon name="chevron" size={13} /> Detail
-                    </span>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                    </td>
+                    <td onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}>
+                      <span className="badge badge-plain" style={{ padding: 4, fontSize: 11 }}>
+                        <Icon name="chevron" size={11} />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -887,7 +904,7 @@ export default function CoursesPage() {
                 }}
               >
                 <div
-                  className="mk-modal-head-glow"
+                  className="card-glow"
                   style={{
                     position: "absolute",
                     top: -40,
@@ -926,28 +943,19 @@ export default function CoursesPage() {
                 </button>
                 <div style={{ zIndex: 5, position: "relative" }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 4 }}>
-                    <span className="mk-badge mk-badge-light" style={{ color: "var(--petrol-600)", background: "rgba(255,255,255,0.2)" }}>
+                    <span className="badge badge-plain" style={{ color: "var(--petrol-600)", background: "rgba(255,255,255,0.2)" }}>
                       {detailCourse.kode}
                     </span>
                     <span
-                      className={`mk-badge ${detailCourse.status === "AKTIF" ? "mk-badge-success-light" : "mk-badge-muted-light"}`}
-                      style={{
-                        color:
-                          detailCourse.status === "AKTIF"
-                            ? "#a7f3d0"
-                            : "rgba(255,255,255,0.7)",
-                        background: detailCourse.status === "AKTIF"
-                          ? "rgba(34,197,94,0.2)"
-                          : "rgba(255,255,255,0.15)",
-                      }}
+                      className="badge" style={{ color: detailCourse.status === "AKTIF" ? "#a7f3d0" : "rgba(255,255,255,0.7)", background: detailCourse.status === "AKTIF" ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.15)" }}
                     >
                       {detailCourse.status === "AKTIF" ? "Aktif" : "Nonaktif"}
                     </span>
                   </div>
-                  <h2 className="mk-modal-title" style={{ margin: 0, fontSize: 24, letterSpacing: "-0.02em" }}>
+                  <h2 className="card-title" style={{ margin: 0, fontSize: 24, letterSpacing: "-0.02em" }}>
                     {detailCourse.nama}
                   </h2>
-                  <p className="mk-modal-sub">
+                  <p className="card-note">
                     {detailCourse.sks} SKS · Semester {detailCourse.semester}
                     {detailCourse.prodi && (
                       <>
@@ -962,9 +970,9 @@ export default function CoursesPage() {
               </div>
 
               {/* Modal body */}
-              <div className="mk-modal-body" style={{ padding: "20px 24px", overflowY: "auto", flex: 1 }}>
-                <div className="mk-section" style={{ marginBottom: 18 }}>
-                  <div className="mk-section-title">Program studi</div>
+              <div className="card-body" style={{ padding: "20px 24px", overflowY: "auto", flex: 1 }}>
+                <div className="card" style={{ marginBottom: 18 }}>
+                  <div className="card-title">Program studi</div>
                   {canManage ? (
                     <select
                       className="input"
@@ -980,22 +988,22 @@ export default function CoursesPage() {
                       ))}
                     </select>
                   ) : (
-                    <p className="mk-desc">
+                    <p className="card-text">
                       {detailCourse.prodi
                         ? `${detailCourse.prodi.kode} — ${detailCourse.prodi.nama}`
                         : "Belum diatur"}
                     </p>
                   )}
-                  <p className="mk-field-hint" style={{ marginTop: 6 }}>
+                  <p className="field-hint" style={{ marginTop: 6 }}>
                     Perubahan prodi langsung tersimpan.
                   </p>
                 </div>
 
                 {detailCourse.deskripsi && (
-                  <div className="mk-section" style={{ marginBottom: 18 }}>
-                    <div className="mk-section-title">Deskripsi</div>
+                  <div className="card" style={{ marginBottom: 18 }}>
+                    <div className="card-title">Deskripsi</div>
                     <p
-                      className="mk-desc"
+                      className="card-text"
                       style={{ fontSize: 14, color: "var(--ink-soft)", whiteSpace: "pre-wrap", lineHeight: 1.6 }}
                     >
                       {detailCourse.deskripsi}
@@ -1003,17 +1011,17 @@ export default function CoursesPage() {
                   </div>
                 )}
 
-                <div className="mk-section" style={{ marginBottom: 18 }}>
-                  <div className="mk-section-title">Tim pengajar</div>
-                  <div className="mk-team-grid">
-                    <div className="mk-team-card">
+                <div className="card" style={{ marginBottom: 18 }}>
+                  <div className="card-title">Tim pengajar</div>
+                  <div className="team-grid">
+                    <div className="card card-flush">
                       <div className="mk-team-avatar petrol">D</div>
                       <div className="mk-team-info">
                         <div className="mk-team-label">Dosen pengampu</div>
                         <div className="mk-team-value">{detailCourse.dosen?.nama || "Belum ditentukan"}</div>
                       </div>
                     </div>
-                    <div className="mk-team-card">
+                    <div className="card card-flush">
                       <div className="mk-team-avatar signal">I</div>
                       <div className="mk-team-info">
                         <div className="mk-team-label">Instruktur</div>
@@ -1038,9 +1046,9 @@ export default function CoursesPage() {
                 </div>
 
                 {(canManage || (detailCourse.kelas || []).length > 0) && (
-                  <div className="mk-section" style={{ marginBottom: 18 }}>
-                    <div className="mk-section-head" style={{ marginBottom: 8 }}>
-                      <div className="mk-section-title" style={{ margin: 0 }}>
+                  <div className="card" style={{ marginBottom: 18 }}>
+                    <div className="staff-section-head" style={{ marginBottom: 8 }}>
+                      <div className="card-title" style={{ margin: 0 }}>
                         Kelas &amp; jadwal
                       </div>
                       {canManage && (
@@ -1054,7 +1062,7 @@ export default function CoursesPage() {
                       )}
                     </div>
                     {(detailCourse.kelas || []).length === 0 ? (
-                      <p className="mk-field-hint" style={{ margin: 0 }}>
+                      <p className="field-hint" style={{ margin: 0 }}>
                         Belum ada kelas. Tambahkan kelas beserta lab dan jadwalnya.
                       </p>
                     ) : (
@@ -1373,14 +1381,14 @@ function TeamFields({
               </option>
             ))}
           </select>
-          {instruktur.length === 0 && <span className="mk-field-hint">Belum ada instruktur terdaftar.</span>}
+          {instruktur.length === 0 && <span className="field-hint">Belum ada instruktur terdaftar.</span>}
         </div>
       </div>
 
       <div className="field" style={{ marginTop: 16 }}>
         <label className="field-label">Asisten dosen</label>
         {asisten.length === 0 ? (
-          <span className="mk-field-hint">Belum ada asisten dosen terdaftar.</span>
+          <span className="field-hint">Belum ada asisten dosen terdaftar.</span>
         ) : (
           <div className="mk-chip-row">
             {asisten.map((u) => (
@@ -1438,7 +1446,7 @@ function TeamFields({
             </div>
           </form>
         )}
-        <p className="mk-field-hint">
+        <p className="field-hint">
           Personel baru dibuat sebagai akun pengguna dengan sub-peran sesuai tipe dan kata sandi awal Labops123.
         </p>
         {note && <p className="mk-field-hint mk-field-note">{note}</p>}
