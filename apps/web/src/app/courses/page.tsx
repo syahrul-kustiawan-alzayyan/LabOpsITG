@@ -1015,28 +1015,28 @@ export default function CoursesPage() {
                   <div className="card-title">Tim pengajar</div>
                   <div className="team-grid">
                     <div className="card card-flush">
-                      <div className="mk-team-avatar petrol">D</div>
-                      <div className="mk-team-info">
-                        <div className="mk-team-label">Dosen pengampu</div>
-                        <div className="mk-team-value">{detailCourse.dosen?.nama || "Belum ditentukan"}</div>
+                      <div className="team-avatar petrol">D</div>
+                      <div className="team-info">
+                        <div className="team-label">Dosen pengampu</div>
+                        <div className="team-value">{detailCourse.dosen?.nama || "Belum ditentukan"}</div>
                       </div>
                     </div>
                     <div className="card card-flush">
-                      <div className="mk-team-avatar signal">I</div>
-                      <div className="mk-team-info">
-                        <div className="mk-team-label">Instruktur</div>
-                        <div className="mk-team-value">{detailCourse.instruktur?.nama || "Belum ditentukan"}</div>
+                      <div className="team-avatar signal">I</div>
+                      <div className="team-info">
+                        <div className="team-label">Instruktur</div>
+                        <div className="team-value">{detailCourse.instruktur?.nama || "Belum ditentukan"}</div>
                       </div>
                     </div>
                   </div>
                   {(detailCourse.asisten || []).length > 0 && (
-                    <div className="mk-team-asisten-row" style={{ marginTop: 10 }}>
-                      <div className="mk-team-label" style={{ fontSize: 12, marginBottom: 6 }}>
+                    <div className="kelas-row" style={{ marginTop: 10 }}>
+                      <div className="team-label" style={{ fontSize: 12, marginBottom: 6 }}>
                         Asisten dosen
                       </div>
-                      <div className="mk-chip-row">
+                      <div className="chip-row">
                         {(detailCourse.asisten || []).map((a: any) => (
-                          <span key={a.id} className="mk-chip">
+                          <span key={a.id} className="chip">
                             {a.nama}
                           </span>
                         ))}
@@ -1066,10 +1066,10 @@ export default function CoursesPage() {
                         Belum ada kelas. Tambahkan kelas beserta lab dan jadwalnya.
                       </p>
                     ) : (
-                      <div className="mk-kelas-list">
+                      <div className="kelas-list">
                         {(detailCourse.kelas || []).map((kelas: any) => (
-                          <div key={kelas.id} className="mk-kelas-row">
-                            <div className="mk-kelas-info">
+                          <div key={kelas.id} className="kelas-row">
+                            <div className="kelas-info">
                               <div style={{ fontWeight: 600, color: "var(--ink)" }}>Kelas {kelas.kelas}</div>
                               <div
                                 style={{
@@ -1082,13 +1082,13 @@ export default function CoursesPage() {
                                 }}
                               >
                                 <span>{HARI[kelas.hari]} · {kelas.jamMulai}–{kelas.jamSelesai}</span>
-                                <span className="mk-dot">·</span>
+                                <span style={{ margin: "0 4px", color: "var(--ink-soft)" }}>·</span>
                                 <span>{kelas.lab?.kode || "Lab"}</span>
-                                <span className="mk-dot">·</span>
+                                <span style={{ margin: "0 4px", color: "var(--ink-soft)" }}>·</span>
                                 <span>{kelas.semester}</span>
                               </div>
                             </div>
-                            <div className="mk-kelas-range">
+                            <div className="kelas-range">
                               {new Date(kelas.tanggalMulai).toLocaleDateString("id-ID", {
                                 day: "2-digit",
                                 month: "short",
@@ -1101,7 +1101,7 @@ export default function CoursesPage() {
                               })}
                             </div>
                             {canManage && (
-                              <div className="mk-kelas-actions">
+                              <div className="kelas-actions">
                                 <button
                                   type="button"
                                   className="btn btn-ghost btn-sm"
@@ -1128,7 +1128,7 @@ export default function CoursesPage() {
                 {canManage && (
                   <>
                     <div
-                      className="mk-section"
+                      className="card"
                       style={{
                         marginTop: 16,
                         borderTop: "1px solid var(--line)",
@@ -1354,8 +1354,8 @@ function TeamFields({
   }
 
   return (
-    <div className="mk-team-fields">
-      <div className="mk-form-row" style={{ marginTop: 16 }}>
+    <div className="team-fields">
+      <div className="form-row" style={{ marginTop: 16 }}>
         <div className="field">
           <label className="field-label">Dosen pengampu</label>
           <select className="input" value={team.dosenId} onChange={(e) => onChange({ dosenId: e.target.value })}>
@@ -1390,12 +1390,12 @@ function TeamFields({
         {asisten.length === 0 ? (
           <span className="field-hint">Belum ada asisten dosen terdaftar.</span>
         ) : (
-          <div className="mk-chip-row">
+          <div className="chip-row">
             {asisten.map((u) => (
               <button
                 type="button"
                 key={u.id}
-                className={`mk-chip ${team.asistenIds.includes(u.id) ? "mk-chip-active" : ""}`}
+                className={`chip ${team.asistenIds.includes(u.id) ? "is-active" : ""}`}
                 onClick={() => toggleAsisten(u.id)}
                 aria-pressed={team.asistenIds.includes(u.id)}
               >
@@ -1406,12 +1406,12 @@ function TeamFields({
         )}
       </div>
 
-      <div className="mk-personel-box">
+      <div className="personel-box">
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen((v) => !v)}>
           <Icon name={open ? "close" : "plus"} size={14} /> {open ? "Tutup personel baru" : "Tambah personel baru"}
         </button>
         {open && (
-          <form className="mk-personel-form" onSubmit={addPersonel}>
+          <form className="personel-form" onSubmit={addPersonel}>
             <div className="field">
               <label className="field-label">Tipe</label>
               <select className="input" value={tipe} onChange={(e) => setTipe(e.target.value)}>
@@ -1449,8 +1449,8 @@ function TeamFields({
         <p className="field-hint">
           Personel baru dibuat sebagai akun pengguna dengan sub-peran sesuai tipe dan kata sandi awal Labops123.
         </p>
-        {note && <p className="mk-field-hint mk-field-note">{note}</p>}
-        {error && <p className="mk-field-error">{error}</p>}
+        {note && <p className="field-hint">{note}</p>}
+        {error && <p className="field-error">{error}</p>}
       </div>
     </div>
   );
@@ -1468,8 +1468,8 @@ function KelasFields({
   idPrefix: string;
 }) {
   return (
-    <div className="mk-kelas-fields">
-      <div className="mk-form-row">
+    <div className="kelas-form-box">
+      <div className="form-row">
         <div className="field">
           <label className="field-label" htmlFor={`${idPrefix}-nama`}>
             Kelas
