@@ -102,8 +102,6 @@ export default function CoursesPage() {
   >(null);
   const [kelasForm, setKelasForm] = useState<KelasForm>(emptyKelas());
   const [saving, setSaving] = useState(false);
-  const [bulkProdi, setBulkProdi] = useState("");
-  const [bulkSaving, setBulkSaving] = useState(false);
 
   const canManage = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
 
@@ -293,45 +291,6 @@ export default function CoursesPage() {
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
-    }
-  }
-
-  async function applyBulkProdi() {
-    if (!bulkProdi) {
-      setMsg({ type: "danger", text: "Pilih program studi terlebih dahulu." });
-      return;
-    }
-    const targets = visible.filter((c) => c.prodiId !== bulkProdi);
-    if (!targets.length) {
-      setMsg({ type: "success", text: "Semua mata kuliah yang tampil sudah memakai prodi ini." });
-      return;
-    }
-    const prodi = prodis.find((p) => p.id === bulkProdi);
-    if (
-      !window.confirm(
-        `Terapkan prodi ${prodi ? `${prodi.kode} — ${prodi.nama}` : ""} ke ${targets.length} mata kuliah yang tampil?`,
-      )
-    ) {
-      return;
-    }
-    setBulkSaving(true);
-    setMsg(null);
-    let done = 0;
-    try {
-      for (const course of targets) {
-        await api(`/courses/${course.id}`, { method: "PUT", body: { prodiId: bulkProdi } });
-        done += 1;
-      }
-      setMsg({ type: "success", text: `Program studi diperbarui untuk ${done} mata kuliah.` });
-      await load();
-    } catch (err: any) {
-      setMsg({
-        type: "danger",
-        text: `Berhasil ${done} dari ${targets.length}. ${err.message}`,
-      });
-      await load();
-    } finally {
-      setBulkSaving(false);
     }
   }
 
@@ -731,66 +690,23 @@ export default function CoursesPage() {
             {visible.length} dari {courses.length} mata kuliah
           </span>
         </div>
-
-        {canManage && prodis.length > 0 && (
-          <div className="card-actions">
-            <div className="field">
-              <label className="field-label">Atur prodi cepat</label>
-              <select
-                className="input"
-                value={bulkProdi}
-                onChange={(e) => setBulkProdi(e.target.value)}
-                disabled={bulkSaving}
-              >
-                <option value="">Pilih program studi…</option>
-                {prodis.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.kode} — {p.nama}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={applyBulkProdi}
-              disabled={bulkSaving || !bulkProdi}
-            >
-              {bulkSaving ? "Menyimpan…" : `Terapkan ke ${visible.length} mata kuliah`}
-            </button>
-            <span className="card-actions">
-              Berlaku untuk mata kuliah yang sedang tampil (sesuai filter).
-            </span>
-          </div>
-        )}
       </div>
 
-      {/* ================= COURSES TABLE ================= */}
+      {/* ================= COURSES CARDS ================= */}
       {loading ? (
-        <div className="table-wrap" style={{ marginTop: 16 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Nama mata kuliah</th>
-                <th>Status</th>
-                <th>Dosen</th>
-                <th>Kelas</th>
-                <th style={{ width: 90 }}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <tr key={i}>
-                  {Array.from({ length: 6 }).map((_, j) => (
-                    <td key={j}>
-                      <div className="skeleton" style={{ height: 14, width: j === 0 ? "40%" : "70%" }} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="course-grid" style={{ marginTop: 16 }}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div className="card card-flush" key={i} style={{ animationDelay: `${i * 100}ms` }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <div className="skeleton" style={{ width: 60, height: 18, borderRadius: 6 }} />
+                <div style={{ flex: 1 }}>
+                  <div className="skeleton" style={{ height: 14, width: "40%", marginBottom: 8 }} />
+                  <div className="skeleton" style={{ height: 14, width: "70%", marginBottom: 12 }} />
+                  <div className="skeleton" style={{ height: 10, width: "50%" }} />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : visible.length === 0 ? (
         <div className="card card-flush" style={{ marginTop: 16 }}>
@@ -807,62 +723,82 @@ export default function CoursesPage() {
           </div>
         </div>
       ) : (
-        <div className="table-wrap" style={{ marginTop: 16 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Nama mata kuliah</th>
-                <th>Status</th>
-                <th>Dosen</th>
-                <th>Kelas</th>
-                <th style={{ width: 90 }}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((course) => {
-                const asistenCount = (course.asisten || []).length;
-                const dosenNama = course.dosen?.nama || "Belum ditentukan";
-                const isAktif = course.status === "AKTIF";
-                return (
-                  <tr key={course.id} onClick={() => setDetailCourse(course)} style={{ cursor: "pointer" }}>
-                    <td>
-                      <span className="badge badge-plain" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                        {course.kode}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{course.nama}</div>
-                      <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>
-                        {course.prodi ? `${course.prodi.kode} · ${course.prodi.nama}` : "Prodi belum diatur"}
+        <div className="course-grid" style={{ marginTop: 16 }}>
+          {visible.map((course) => {
+            const asistenCount = (course.asisten || []).length;
+            const dosenNama = course.dosen?.nama || "Belum ditentukan";
+            const isAktif = course.status === "AKTIF";
+            return (
+              <article
+                className={`course-card ${isAktif ? "" : "status-nonaktif"}`}
+                key={course.id}
+                onClick={() => setDetailCourse(course)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setDetailCourse(course);
+                  }
+                }}
+              >
+                <div className="course-card-header">
+                  <div>
+                    <span className="badge badge-plain" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
+                      {course.kode}
+                    </span>
+                    <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
+                      {isAktif ? "Aktif" : "Nonaktif"}
+                    </span>
+                  </div>
+                  {canManage && (
+                    <div className="course-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={(e) => { e.stopPropagation(); openEdit(course); }}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={(e) => { e.stopPropagation(); remove(course); }}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="course-card-body">
+                  <h2 className="course-name">{course.nama}</h2>
+                  <div className="course-meta">
+                    <span>{course.sks} SKS · Semester {course.semester}</span>
+                    {course.prodi && (
+                      <span>{course.prodi.kode} · {course.prodi.nama}</span>
+                    )}
+                  </div>
+                  <div className="course-team">
+                    <div className="team-line">
+                      <span className="team-role">Dosen:</span>
+                      <span className="team-nama">{dosenNama}</span>
+                    </div>
+                    {asistenCount > 0 && (
+                      <div className="team-line">
+                        <span className="team-asisten">+{asistenCount} asisten</span>
                       </div>
-                    </td>
-                    <td>
-                      <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
-                        {isAktif ? "Aktif" : "Nonaktif"}
-                      </span>
-                    </td>
-                    <td>
-                      <div>{dosenNama}</div>
-                      {asistenCount > 0 && (
-                        <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>
-                          +{asistenCount} asisten
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      {(course.kelas?.length || 0)} kelas
-                    </td>
-                    <td onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}>
-                      <span className="badge badge-plain" style={{ padding: 4, fontSize: 11 }}>
-                        <Icon name="chevron" size={11} />
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    )}
+                  </div>
+                  <div className="course-actions-final" style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="course-kelas-count">{(course.kelas?.length || 0)} kelas</span>
+                    <span className="course-card-open" onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}>
+                      <Icon name="chevron" size={13} />
+                    </span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

@@ -28,7 +28,9 @@ export type IconName =
   | "shield"
   | "refresh"
   | "qr"
-  | "external";
+  | "external"
+  | "edit"
+  | "trash";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   dashboard: (
@@ -188,6 +190,15 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M14 4h6v6M20 4l-8 8" />
       <path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
     </>
+  ),
+  edit: (
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 6.5a2.121 2.121 0 1 0-3-3L6 14.5v3h3l7.5-7.5z" />
+    </>
+  ),
+  trash: (
+    <path d="M3 6h18M19 6l-2 14H7L5 6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m4 0h-10" />
   ),
 };
 
