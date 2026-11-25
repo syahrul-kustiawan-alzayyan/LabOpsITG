@@ -107,7 +107,9 @@ a:hover {
 
 .rail {
   width: var(--rail);
-  background: linear-gradient(180deg, #0a1b19 0%, #0c2422 100%);
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(20, 116, 111, 0.18), transparent 60%),
+    linear-gradient(180deg, #0a1b19 0%, #0c2422 100%);
   color: #c9d8d4;
   display: flex;
   flex-direction: column;
@@ -117,13 +119,15 @@ a:hover {
   height: 100dvh;
   flex-shrink: 0;
   z-index: 40;
-  transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1);
-  overflow-y: auto;
-  overflow-x: hidden;
+  transition: width 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* `clip` mencegah scroll horizontal saat rail disempitkan, tetapi tidak
+     membuat rail menjadi scroll container seperti `hidden`. */
+  overflow-x: clip;
+  overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 4px 0 20px -10px rgba(0, 0, 0, 0.45);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 6px 0 24px -12px rgba(0, 0, 0, 0.55);
 }
 .rail.is-open {
   width: var(--rail-open);
@@ -186,14 +190,23 @@ a:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 0;
   opacity: 0;
   transform: translateX(-4px);
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 200ms ease, transform 200ms ease, max-width 260ms ease;
+  overflow: hidden;
   white-space: nowrap;
 }
 .rail.is-open .rail-brand-text {
+  max-width: 170px;
   opacity: 1;
   transform: none;
+}
+.rail:not(.is-open) .rail-brand {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
 }
 .rail-brand-name {
   font-family: var(--font-display);
@@ -279,8 +292,21 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
   overflow-y: auto;
+  overflow-x: clip;
   flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+.rail-nav::-webkit-scrollbar {
+  width: 5px;
+}
+.rail-nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
 }
 .rail-section {
   font-size: 10px;
@@ -291,12 +317,22 @@ a:hover {
   padding: 16px 12px 6px;
   white-space: nowrap;
   opacity: 0;
+  max-height: 0;
+  overflow: hidden;
   transform: translateY(-2px);
-  transition: opacity 200ms ease, transform 200ms ease, padding-left 220ms ease;
+  transition: opacity 200ms ease, transform 200ms ease, max-height 260ms ease, padding 260ms ease;
 }
 .rail.is-open .rail-section {
   opacity: 1;
+  max-height: 40px;
   transform: none;
+}
+.rail:not(.is-open) .rail-section,
+.rail:not(.is-open) .rail-section + .rail-section {
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top: none;
+  margin-top: 0;
 }
 .rail-section + .rail-section {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
@@ -308,18 +344,29 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
   min-height: 42px;
   padding: 9px 10px 9px 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   color: #afc7c1;
   font-size: 14px;
   font-weight: 500;
   position: relative;
   white-space: nowrap;
-  transition: background 170ms ease, color 170ms ease, transform 170ms ease, box-shadow 170ms ease, padding-left 220ms ease;
+  transition: background 170ms ease, color 170ms ease, transform 170ms ease, box-shadow 170ms ease, padding 260ms ease, gap 260ms ease;
   cursor: pointer;
   text-decoration: none;
   border: 1px solid transparent;
+}
+.rail:not(.is-open) .rail-link {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.rail:not(.is-open) .rail-link.active {
+  padding-left: 0;
 }
 .rail-link:focus-visible {
   outline: none;
@@ -369,20 +416,25 @@ a:hover {
 }
 .rail-label {
   min-width: 0;
+  max-width: 0;
   opacity: 0;
   transform: translateX(-6px);
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 200ms ease, transform 200ms ease, max-width 260ms ease;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  flex: 0 1 auto;
 }
 .rail.is-open .rail-label {
+  max-width: 180px;
   opacity: 1;
   transform: none;
+  flex: 1;
 }
 
-/* Active indicator pill (collapsed state) */
+/* Satu indikator aktif saja (garis di sisi kiri) */
 .rail-link.active::before {
-  width: 3px;
+  display: none;
 }
 
 /* Foot */
@@ -418,10 +470,16 @@ a:hover {
   cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
+.rail:not(.is-open) .rail-toggle {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
 .rail-toggle:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(20, 116, 111, 0.16);
+  border-color: rgba(20, 116, 111, 0.4);
   color: #fff;
+  box-shadow: 0 0 0 3px rgba(20, 116, 111, 0.08);
 }
 .rail-toggle svg {
   flex-shrink: 0;
@@ -500,13 +558,25 @@ a:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 0;
   opacity: 0;
   transform: translateX(-4px);
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 200ms ease, transform 200ms ease, max-width 260ms ease;
+  overflow: hidden;
 }
 .rail.is-open .rail-user-meta {
+  max-width: 150px;
   opacity: 1;
   transform: none;
+}
+.rail:not(.is-open) .rail-user-profile {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.rail:not(.is-open) .rail-user-logout {
+  display: none;
 }
 .rail-user-name {
   font-size: 13.5px;
@@ -1657,9 +1727,10 @@ input[type="checkbox"] {
 .course-card-enhanced.status-nonaktif::before {
   background: linear-gradient(90deg, var(--ink-soft), var(--ink));
 }
-.course-card-enhanced.opacity-0 {
-  opacity: 0;
+.course-card-enhanced.is-skeleton {
+  opacity: 0.55;
   animation: none;
+  pointer-events: none;
 }
 
 @keyframes courseCardFadeIn {
@@ -1806,20 +1877,23 @@ input[type="checkbox"] {
 }
 
 .course-team-enhanced {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
   padding-top: 14px;
   border-top: 1px dashed var(--line);
 }
-.team-member {
+/* Nama kelas khusus kartu agar tidak tertimpa aturan .team-member
+   dari modal detail (grid 3 kolom) yang menyebabkan label tumpang tindih. */
+.course-team-member {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
   min-width: 0;
+  width: 100%;
 }
 .team-member-label {
   font-size: 10px;
@@ -6209,376 +6283,6 @@ select.mk-input {
 }
 
 /* ============================================================
-   SIDEBAR COLLAPSIBLE ENHANCEMENT
-   ============================================================ */
-.rail {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: var(--rail);
-  background: linear-gradient(180deg, #0a1b19, #0c2422);
-  z-index: 100;
-  transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  overflow-x: hidden;
-  overflow-y: auto;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-}
-.rail.is-open {
-  width: var(--rail-open);
-}
-.rail-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.rail-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--petrol), var(--petrol-600));
-  color: #fff;
-  font-weight: 700;
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.rail-brand-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  opacity: 1;
-  transition: opacity 150ms ease, transform 150ms ease;
-}
-.rail-brand-name {
-  font-weight: 700;
-  font-size: 16px;
-  color: #fff;
-  letter-spacing: -0.02em;
-}
-.rail-brand-sub {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.7);
-}
-.rail.is-open .rail-brand-text {
-  opacity: 1;
-}
-.rail:not(.is-open) .rail-brand-text {
-  opacity: 0;
-  transform: translateX(-4px);
-  pointer-events: none;
-}
-.rail-period {
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.rail-period-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
-  margin-bottom: 6px;
-  display: block;
-}
-.rail-period-select {
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
-}
-.rail-period-select option {
-  background: #0a1b19;
-  color: #fff;
-}
-.rail-period-loading {
-  font-size: 11px;
-  color: var(--petrol-600);
-  font-style: italic;
-  display: block;
-  margin-top: 4px;
-}
-.rail-nav {
-  padding: 12px 0;
-}
-.rail-section {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
-  padding: 16px 16px 8px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-.rail-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  color: rgba(255, 255, 255, 0.75);
-  text-decoration: none;
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  margin: 4px 8px;
-  transition: all 150ms ease;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-link:hover {
-  background: rgba(15, 76, 76, 0.15);
-  color: #fff;
-}
-.rail-link.active {
-  background: var(--petrol-600);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(15, 76, 76, 0.3);
-}
-.rail-link .Icon {
-  flex-shrink: 0;
-}
-.rail-link .rail-label {
-  font-size: 14px;
-  font-weight: 500;
-  opacity: 1;
-  transition: opacity 150ms ease;
-}
-.rail:not(.is-open) .rail-label {
-  opacity: 0;
-  width: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.rail-foot {
-  padding: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.rail-divider {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.06);
-  margin: 0;
-}
-.rail-user {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.rail-user-profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.04);
-  cursor: pointer;
-  transition: background 150ms ease;
-}
-.rail-user-profile:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.rail-user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--petrol-600);
-  color: #fff;
-  font-weight: 700;
-  font-size: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.rail-user-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.rail-user-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-user-role {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-user-logout {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: 15px;
-  padding: 4px;
-  line-height: 1;
-}
-.rail-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding: 10px;
-  border: none;
-  background: rgba(255, 255, 255, 0.04);
-  color: #fff;
-  cursor: pointer;
-  border-radius: var(--radius-lg);
-  transition: all 150ms ease;
-  font-size: 13px;
-  font-weight: 500;
-}
-.rail-toggle:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.rail-toggle .Icon {
-  flex-shrink: 0;
-}
-.rail:not(.is-open) .rail-toggle span {
-  opacity: 0;
-  width: 0;
-  overflow: hidden;
-}
-
-/* Main content area adjustment */
-.main {
-  margin-left: var(--rail);
-  transition: margin-left 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  min-height: 100vh;
-  background: var(--paper);
-}
-.rail.is-open ~ .main {
-  margin-left: var(--rail-open);
-}
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  padding: 0 24px;
-  height: var(--topbar);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.topbar-context {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.topbar-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.topbar-date {
-  font-size: 12.5px;
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.topbar-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.user-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.user-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.user-role {
-  font-size: 11px;
-  color: var(--ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--petrol-600);
-  color: #fff;
-  font-weight: 700;
-  font-size: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.content {
-  padding: 24px;
-}
-
-/* Mobile navigation */
-.mobile-nav {
-  display: none;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  z-index: 90;
-}
-.mobile-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  flex: 1;
-  padding: 8px 4px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-.mobile-link.active {
-  color: var(--petrol-600);
-}
-.mobile-link .Icon {
-  margin-bottom: 4px;
-}
-
-/* ============================================================
    RECRUITMENT STATUS BADGES
    ============================================================ */
 .rec-status-proses {
@@ -6647,31 +6351,6 @@ select.mk-input {
 }
 
 @media (max-width: 768px) {
-  .rail {
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--rail);
-    transform: translateX(-100%);
-    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
-    z-index: 200;
-  }
-  .rail.is-open {
-    transform: translateX(0);
-  }
-  .main {
-    margin-left: 0 !important;
-  }
-  .topbar {
-    padding: 0 16px;
-  }
-  .content {
-    padding: 16px;
-  }
-  .mobile-nav {
-    display: flex;
-  }
   .pagination {
     flex-direction: column;
     gap: 12px;

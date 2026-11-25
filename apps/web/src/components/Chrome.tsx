@@ -308,7 +308,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-shell">
       <aside className={`rail ${open ? "is-open" : ""}`} aria-label="Navigasi utama">
-        <Link href={homeHref} className="rail-brand" style={{ textDecoration: "none" }}>
+        <Link href={homeHref} className="rail-brand" style={{ textDecoration: "none" }} title="LabOps — Beranda">
           <span className="rail-mark" aria-hidden="true">
             L
           </span>
@@ -379,7 +379,13 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             </div>
           )}
           <div className="rail-divider" aria-hidden="true" />
-          <button className="rail-toggle" onClick={toggleRail} aria-label={open ? "Sempitkan navigasi" : "Lebarkan navigasi"}>
+          <button
+            className="rail-toggle"
+            onClick={toggleRail}
+            aria-label={open ? "Sempitkan navigasi" : "Lebarkan navigasi"}
+            aria-expanded={open}
+            title={open ? "Sempitkan navigasi" : "Lebarkan navigasi"}
+          >
             <Icon name="chevron" size={16} />
             {open && <span>Sempitkan</span>}
           </button>

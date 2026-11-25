@@ -710,7 +710,7 @@ export default function CoursesPage() {
         <div className="course-grid" style={{ marginTop: 16 }}>
           {[0, 1, 2, 3, 4].map((i) => (
             <article
-              className="course-card-enhanced opacity-0"
+              className="course-card-enhanced is-skeleton"
               key={i}
               style={{ animationDelay: `${i * 120}ms` }}
             >
@@ -728,17 +728,17 @@ export default function CoursesPage() {
                   <span>IF · Ilmu Komputer</span>
                 </div>
                 <div className="course-team-enhanced">
-                  <div className="team-member">
+                  <div className="course-team-member">
                     <span className="team-member-label">Dosen</span>
                     <div className="team-member-avatar dosen">D</div>
                     <span className="team-member-value">Belum ditentukan</span>
                   </div>
-                  <div className="team-member">
+                  <div className="course-team-member">
                     <span className="team-member-label">Instruktur</span>
                     <div className="team-member-avatar instruktur">I</div>
                     <span className="team-member-value">Belum ditentukan</span>
                   </div>
-                  <div className="team-member">
+                  <div className="course-team-member">
                     <span className="team-member-label">Asisten</span>
                     <div className="team-member-avatar asisten">+0</div>
                     <span className="team-member-value">Belum ada</span>
@@ -852,17 +852,17 @@ export default function CoursesPage() {
                       )}
                     </div>
                     <div className="course-team-enhanced">
-                      <div className="team-member">
+                      <div className="course-team-member">
                         <span className="team-member-label">Dosen</span>
                         <div className="team-member-avatar dosen">{dosenInitial}</div>
                         <span className="team-member-value">{dosenNama}</span>
                       </div>
-                      <div className="team-member">
+                      <div className="course-team-member">
                         <span className="team-member-label">Instruktur</span>
                         <div className="team-member-avatar instruktur">{instrukturInitial}</div>
                         <span className="team-member-value">{instrukturNama}</span>
                       </div>
-                      <div className="team-member">
+                      <div className="course-team-member">
                         <span className="team-member-label">Asisten</span>
                         <div className="team-member-avatar asisten">+{asistenCount}</div>
                         <span className="team-member-value">
