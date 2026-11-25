@@ -435,121 +435,110 @@ export default function CoursesPage() {
   return (
     <>
       {/* ================= HEADER ================= */}
-      <div className="mk-header">
-        <div className="mk-header-body">
-          <div>
-            <h1 className="mk-page-title">Mata Kuliah</h1>
-            <p className="mk-page-sub">
-              Kelola mata kuliah praktikum, dosen pengampu, instruktur, asisten dosen, dan jadwal kelasnya.
-            </p>
-          </div>
+      <div className="page-header">
+        <div>
+          <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
+            Data mata kuliah praktikum
+          </p>
+          <h1 className="page-title">Kelola Mata Kuliah</h1>
+          <p className="page-subtitle">
+            Kelola mata kuliah praktikum, dosen pengampu, instruktur, asisten dosen, dan jadwal kelasnya.
+          </p>
+        </div>
+        <div className="page-actions">
           {canManage && (
-            <div className="mk-header-actions">
-              <button
-                className="mk-btn-primary"
-                onClick={() => {
-                  setShowForm((v) => !v);
-                  setEditCourse(null);
-                  setKelasEditor(null);
-                }}
-              >
-                <Icon name={showForm ? "close" : "plus"} size={15} />{" "}
-                {showForm ? "Tutup form" : "Tambah mata kuliah"}
-              </button>
-            </div>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setShowForm((v) => !v);
+                setEditCourse(null);
+                setKelasEditor(null);
+              }}
+            >
+              <Icon name={showForm ? "close" : "plus"} size={16} />{" "}
+              {showForm ? "Tutup form" : "Tambah mata kuliah"}
+            </button>
           )}
         </div>
       </div>
 
       {msg && (
-        <div className={`mk-alert mk-alert-${msg.type}`} role="status">
+        <div className={`alert alert-${msg.type}`} role="status">
           {msg.text}
         </div>
       )}
 
       {/* ================= STATS ================= */}
-      <div className="mk-stats">
-        <div className="mk-stat-card">
-          <div className="mk-stat-icon bg-petrol-soft">
-            <Icon name="book" size={16} />
-          </div>
-          <div className="mk-stat-body">
-            <span className="mk-stat-label">Mata kuliah</span>
-            <span className="mk-stat-value">{courses.length}</span>
-            <span className="mk-stat-note">praktikum terdaftar</span>
-          </div>
+      <div className="ops-strip reveal">
+        <div className="ops-stat">
+          <span className="ops-stat-label">
+            <Icon name="book" size={14} /> Mata kuliah
+          </span>
+          <span className="ops-stat-value">{courses.length}</span>
+          <span className="ops-stat-note">praktikum terdaftar</span>
         </div>
-        <div className="mk-stat-card">
-          <div className="mk-stat-icon bg-signal-soft">
-            <Icon name="calendar" size={16} />
-          </div>
-          <div className="mk-stat-body">
-            <span className="mk-stat-label">Kelas terjadwal</span>
-            <span className="mk-stat-value">{stats.totalKelas}</span>
-            <span className="mk-stat-note">sesi praktikum rutin</span>
-          </div>
+        <div className="ops-stat">
+          <span className="ops-stat-label">
+            <Icon name="calendar" size={14} /> Kelas terjadwal
+          </span>
+          <span className="ops-stat-value">{stats.totalKelas}</span>
+          <span className="ops-stat-note">sesi praktikum rutin</span>
         </div>
-        <div className="mk-stat-card">
-          <div className="mk-stat-icon bg-petrol-soft">
-            <Icon name="staff" size={16} />
-          </div>
-          <div className="mk-stat-body">
-            <span className="mk-stat-label">Tim lengkap</span>
-            <span className="mk-stat-value">{stats.lengkap}</span>
-            <span className="mk-stat-note">dosen, instruktur, asisten</span>
-          </div>
+        <div className="ops-stat">
+          <span className="ops-stat-label">
+            <Icon name="staff" size={14} /> Tim lengkap
+          </span>
+          <span className="ops-stat-value">{stats.lengkap}</span>
+          <span className="ops-stat-note">dosen, instruktur, asisten</span>
         </div>
-        <div className="mk-stat-card">
-          <div className="mk-stat-icon bg-info-soft">
-            <Icon name="lab" size={16} />
-          </div>
-          <div className="mk-stat-body">
-            <span className="mk-stat-label">Lab terpakai</span>
-            <span className="mk-stat-value">{stats.labTerpakai}</span>
-            <span className="mk-stat-note">ruang praktikum</span>
-          </div>
+        <div className="ops-stat">
+          <span className="ops-stat-label">
+            <Icon name="lab" size={14} /> Lab terpakai
+          </span>
+          <span className="ops-stat-value">{stats.labTerpakai}</span>
+          <span className="ops-stat-note">ruang praktikum</span>
         </div>
       </div>
 
       {/* ================= CREATE FORM (card) ================= */}
       {showForm && canManage && (
-        <div className="mk-card mk-create-card" style={{ marginTop: 16 }}>
-          <div className="mk-card-head">
-            <div className="mk-card-title-row">
-              <span className="mk-badge mk-badge-petrol">Baru</span>
-              <h2 className="mk-card-title">Mata kuliah praktikum baru</h2>
+        <div className="card card-flush reveal" style={{ marginTop: 16 }}>
+          <div className="card-head">
+            <div className="card-title-row">
+              <span className="badge badge-petrol">Baru</span>
+              <h2 className="card-title">Mata kuliah praktikum baru</h2>
             </div>
-            <p className="mk-card-note">
+            <p className="card-note">
               Isi data mata kuliah, tentukan tim pengajar, lalu tambahkan kelas beserta jadwalnya.
             </p>
           </div>
 
           <form onSubmit={create}>
-            <div className="mk-form-grid">
-              <div className="mk-field">
-                <label className="mk-field-label">Kode</label>
+            <div className="form-grid">
+              <div className="field">
+                <label className="field-label">Kode</label>
                 <input
-                  className="mk-input"
+                  className="input"
                   placeholder="IF2101"
                   value={form.kode}
                   onChange={(e) => setForm({ ...form, kode: e.target.value })}
                   required
                 />
               </div>
-              <div className="mk-field">
-                <label className="mk-field-label">Nama mata kuliah</label>
+              <div className="field">
+                <label className="field-label">Nama mata kuliah</label>
                 <input
-                  className="mk-input"
+                  className="input"
                   placeholder="Praktikum Basis Data"
                   value={form.nama}
                   onChange={(e) => setForm({ ...form, nama: e.target.value })}
                   required
                 />
               </div>
-              <div className="mk-field">
-                <label className="mk-field-label">SKS</label>
+              <div className="field">
+                <label className="field-label">SKS</label>
                 <input
-                  className="mk-input"
+                  className="input"
                   type="number"
                   min={1}
                   max={12}
@@ -558,10 +547,10 @@ export default function CoursesPage() {
                   required
                 />
               </div>
-              <div className="mk-field">
-                <label className="mk-field-label">Semester kurikulum</label>
+              <div className="field">
+                <label className="field-label">Semester kurikulum</label>
                 <input
-                  className="mk-input"
+                  className="input"
                   type="number"
                   min={1}
                   max={14}
@@ -570,10 +559,10 @@ export default function CoursesPage() {
                   required
                 />
               </div>
-              <div className="mk-field">
-                <label className="mk-field-label">Program studi</label>
+              <div className="field">
+                <label className="field-label">Program studi</label>
                 <select
-                  className="mk-input"
+                  className="input"
                   value={form.prodiId}
                   onChange={(e) => setForm({ ...form, prodiId: e.target.value })}
                   required
@@ -588,10 +577,10 @@ export default function CoursesPage() {
               </div>
             </div>
 
-            <div className="mk-field" style={{ marginTop: 14 }}>
-              <label className="mk-field-label">Deskripsi singkat</label>
+            <div className="field" style={{ marginTop: 14 }}>
+              <label className="field-label">Deskripsi singkat</label>
               <input
-                className="mk-input"
+                className="input"
                 placeholder="Topik praktikum dan catatan pelaksanaan"
                 value={form.deskripsi}
                 onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
@@ -607,14 +596,14 @@ export default function CoursesPage() {
 
             <div className="mk-section-head" style={{ marginTop: 22 }}>
               <div className="mk-section-title-row">
-                <h3 className="mk-panel-title" style={{ margin: 0 }}>
+                <h3 className="btn btn-primary" style={{ margin: 0 }}>
                   Kelas &amp; jadwal praktikum
                 </h3>
-                <p className="mk-card-note">
+                <p className="card-note">
                   Satu kelas berisi satu sesi praktikum rutin pada lab dan jam tertentu.
                 </p>
               </div>
-              <button type="button" className="mk-btn-secondary mk-btn-sm" onClick={addKelasRow}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={addKelasRow}>
                 <Icon name="plus" size={14} /> Tambah kelas
               </button>
             </div>
@@ -627,7 +616,7 @@ export default function CoursesPage() {
                     {formKelas.length > 1 && (
                       <button
                         type="button"
-                        className="mk-btn-ghost mk-btn-sm"
+                        className="btn btn-ghost btn-sm"
                         onClick={() => setFormKelas((rows) => rows.filter((_, i) => i !== index))}
                       >
                         Hapus baris
@@ -644,8 +633,8 @@ export default function CoursesPage() {
               ))}
             </div>
 
-            <div className="mk-form-actions" style={{ marginTop: 18 }}>
-              <button className="mk-btn-primary" type="submit" disabled={saving}>
+            <div className="card-actions" style={{ marginTop: 18 }}>
+              <button className="btn btn-primary" type="submit" disabled={saving}>
                 {saving ? "Menyimpan..." : "Simpan mata kuliah"}
               </button>
               <p className="mk-field-hint">
@@ -660,24 +649,24 @@ export default function CoursesPage() {
       {/* ================= KELAS EDITOR MODAL ================= */}
       {kelasEditor && canManage && (
         <div
-          className="mk-backdrop"
+          className="staff-modal-backdrop"
           style={{ zIndex: 80 }}
           onClick={() => setKelasEditor(null)}
         >
           <div
-            className="mk-modal"
+            className="staff-modal"
             role="dialog"
             aria-modal="true"
             aria-label={kelasEditor.mode === "create" ? "Tambah kelas" : "Ubah kelas"}
             style={{ maxWidth: 720, width: "100%", maxHeight: "92vh", overflow: "auto" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mk-card-head" style={{ padding: "18px 22px 0" }}>
+            <div className="card-head" style={{ padding: "18px 22px 0" }}>
               <div>
-                <h3 className="mk-panel-title" style={{ margin: 0 }}>
+                <h3 className="btn btn-primary" style={{ margin: 0 }}>
                   {kelasEditor.mode === "create" ? "Tambah kelas" : "Ubah kelas"} — {kelasEditor.course.nama}
                 </h3>
-                <p className="mk-card-note">
+                <p className="card-note">
                   Kelas otomatis memakai dosen dan asisten dari mata kuliah. Perubahan jadwal dicek bentroknya.
                 </p>
               </div>
@@ -693,11 +682,11 @@ export default function CoursesPage() {
                 idPrefix="kelas-edit"
                 onChange={(patch) => setKelasForm({ ...kelasForm, ...patch })}
               />
-              <div className="mk-form-actions" style={{ marginTop: 18 }}>
-                <button className="mk-btn-primary" type="submit" disabled={saving}>
+              <div className="card-actions" style={{ marginTop: 18 }}>
+                <button className="btn btn-primary" type="submit" disabled={saving}>
                   {saving ? "Menyimpan..." : "Simpan kelas"}
                 </button>
-                <button type="button" className="mk-btn-secondary" onClick={() => setKelasEditor(null)}>
+                <button type="button" className="btn btn-secondary" onClick={() => setKelasEditor(null)}>
                   Batal
                 </button>
               </div>
@@ -709,26 +698,26 @@ export default function CoursesPage() {
       {/* ================= FILTERS ================= */}
       <div className="mk-card mk-filter-card" style={{ marginTop: 16, padding: "14px 16px" }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="mk-field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
-            <label className="mk-field-label">Cari</label>
+          <div className="field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
+            <label className="field-label">Cari</label>
             <input
-              className="mk-input"
+              className="input"
               placeholder="Kode, nama, dosen, atau kelas"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="mk-field" style={{ flex: "0 0 180px" }}>
-            <label className="mk-field-label">Status</label>
-            <select className="mk-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <div className="field" style={{ flex: "0 0 180px" }}>
+            <label className="field-label">Status</label>
+            <select className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Semua status</option>
               <option value="AKTIF">Aktif</option>
               <option value="NONAKTIF">Nonaktif</option>
             </select>
           </div>
-          <div className="mk-field" style={{ flex: "0 0 220px" }}>
-            <label className="mk-field-label">Program studi</label>
-            <select className="mk-input" value={prodiFilter} onChange={(e) => setProdiFilter(e.target.value)}>
+          <div className="field" style={{ flex: "0 0 220px" }}>
+            <label className="field-label">Program studi</label>
+            <select className="input" value={prodiFilter} onChange={(e) => setProdiFilter(e.target.value)}>
               <option value="">Semua prodi</option>
               {prodis.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -738,17 +727,17 @@ export default function CoursesPage() {
               <option value={NO_PRODI}>Tanpa prodi</option>
             </select>
           </div>
-          <span className="mk-badge mk-badge-muted" style={{ marginLeft: "auto", marginBottom: 10 }}>
+          <span className="badge badge-muted" style={{ marginLeft: "auto", marginBottom: 10 }}>
             {visible.length} dari {courses.length} mata kuliah
           </span>
         </div>
 
         {canManage && prodis.length > 0 && (
           <div className="mk-bulk-bar">
-            <div className="mk-field">
-              <label className="mk-field-label">Atur prodi cepat</label>
+            <div className="field">
+              <label className="field-label">Atur prodi cepat</label>
               <select
-                className="mk-input"
+                className="input"
                 value={bulkProdi}
                 onChange={(e) => setBulkProdi(e.target.value)}
                 disabled={bulkSaving}
@@ -763,7 +752,7 @@ export default function CoursesPage() {
             </div>
             <button
               type="button"
-              className="mk-btn-primary mk-btn-sm"
+              className="btn btn-primary btn-sm"
               onClick={applyBulkProdi}
               disabled={bulkSaving || !bulkProdi}
             >
@@ -864,7 +853,7 @@ export default function CoursesPage() {
       {detailCourse && (
         <>
           <div
-            className="mk-backdrop"
+            className="staff-modal-backdrop"
             onClick={() => setDetailCourse(null)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setDetailCourse(null);
@@ -872,7 +861,7 @@ export default function CoursesPage() {
             tabIndex={-1}
           >
             <div
-              className="mk-modal"
+              className="staff-modal"
               style={{
                 maxWidth: 900,
                 width: "100%",
@@ -887,7 +876,7 @@ export default function CoursesPage() {
             >
               {/* Modal header */}
               <div
-                className="mk-modal-head"
+                className="staff-modal-head"
                 style={{
                   background: `linear-gradient(135deg, var(--petrol), var(--petrol-600))`,
                   color: "#fff",
@@ -912,7 +901,7 @@ export default function CoursesPage() {
                   }}
                 />
                 <button
-                  className="mk-modal-close"
+                  className="staff-modal-close"
                   onClick={() => setDetailCourse(null)}
                   aria-label="Tutup"
                   style={{
@@ -978,7 +967,7 @@ export default function CoursesPage() {
                   <div className="mk-section-title">Program studi</div>
                   {canManage ? (
                     <select
-                      className="mk-input"
+                      className="input"
                       style={{ maxWidth: 380 }}
                       value={detailCourse.prodiId || ""}
                       onChange={(e) => quickSetProdi(detailCourse, e.target.value)}
@@ -1057,7 +1046,7 @@ export default function CoursesPage() {
                       {canManage && (
                         <button
                           type="button"
-                          className="mk-btn-secondary mk-btn-sm"
+                          className="btn btn-secondary btn-sm"
                           onClick={() => openCreateKelas(detailCourse)}
                         >
                           <Icon name="plus" size={13} /> Tambah kelas
@@ -1107,14 +1096,14 @@ export default function CoursesPage() {
                               <div className="mk-kelas-actions">
                                 <button
                                   type="button"
-                                  className="mk-btn-ghost mk-btn-sm"
+                                  className="btn btn-ghost btn-sm"
                                   onClick={() => openEditKelas(detailCourse, kelas)}
                                 >
                                   Ubah
                                 </button>
                                 <button
                                   type="button"
-                                  className="mk-btn-danger mk-btn-sm"
+                                  className="btn btn-danger btn-sm"
                                   onClick={() => removeKelas(detailCourse, kelas)}
                                 >
                                   Hapus
@@ -1143,7 +1132,7 @@ export default function CoursesPage() {
                         <h4 style={{ margin: 0, fontSize: 15, color: "var(--ink)" }}>Edit data mata kuliah</h4>
                         <button
                           type="button"
-                          className="mk-btn-ghost mk-btn-sm"
+                          className="btn btn-ghost btn-sm"
                           onClick={() => openEdit(detailCourse)}
                         >
                           <Icon name="chevron" size={13} /> Form edit
@@ -1153,29 +1142,29 @@ export default function CoursesPage() {
                       {editCourse?.id === detailCourse.id && (
                         <div style={{ marginTop: 10 }}>
                           <form onSubmit={saveEdit}>
-                            <div className="mk-form-grid" style={{ gap: 10 }}>
-                              <div className="mk-field">
-                                <label className="mk-field-label">Kode</label>
+                            <div className="form-grid" style={{ gap: 10 }}>
+                              <div className="field">
+                                <label className="field-label">Kode</label>
                                 <input
-                                  className="mk-input"
+                                  className="input"
                                   value={editForm.kode}
                                   onChange={(e) => setEditForm({ ...editForm, kode: e.target.value })}
                                   required
                                 />
                               </div>
-                              <div className="mk-field">
-                                <label className="mk-field-label">Nama mata kuliah</label>
+                              <div className="field">
+                                <label className="field-label">Nama mata kuliah</label>
                                 <input
-                                  className="mk-input"
+                                  className="input"
                                   value={editForm.nama}
                                   onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })}
                                   required
                                 />
                               </div>
-                              <div className="mk-field">
-                                <label className="mk-field-label">Program studi</label>
+                              <div className="field">
+                                <label className="field-label">Program studi</label>
                                 <select
-                                  className="mk-input"
+                                  className="input"
                                   value={editForm.prodiId}
                                   onChange={(e) => setEditForm({ ...editForm, prodiId: e.target.value })}
                                   required
@@ -1189,11 +1178,11 @@ export default function CoursesPage() {
                                 </select>
                               </div>
                             </div>
-                            <div className="mk-form-grid" style={{ gap: 10, marginTop: 10 }}>
-                              <div className="mk-field">
-                                <label className="mk-field-label">SKS</label>
+                            <div className="form-grid" style={{ gap: 10, marginTop: 10 }}>
+                              <div className="field">
+                                <label className="field-label">SKS</label>
                                 <input
-                                  className="mk-input"
+                                  className="input"
                                   type="number"
                                   min={1}
                                   max={12}
@@ -1202,10 +1191,10 @@ export default function CoursesPage() {
                                   required
                                 />
                               </div>
-                              <div className="mk-field">
-                                <label className="mk-field-label">Semester kurikulum</label>
+                              <div className="field">
+                                <label className="field-label">Semester kurikulum</label>
                                 <input
-                                  className="mk-input"
+                                  className="input"
                                   type="number"
                                   min={1}
                                   max={14}
@@ -1215,18 +1204,18 @@ export default function CoursesPage() {
                                 />
                               </div>
                             </div>
-                            <div className="mk-field" style={{ marginTop: 10 }}>
-                              <label className="mk-field-label">Deskripsi singkat</label>
+                            <div className="field" style={{ marginTop: 10 }}>
+                              <label className="field-label">Deskripsi singkat</label>
                               <input
-                                className="mk-input"
+                                className="input"
                                 value={editForm.deskripsi}
                                 onChange={(e) => setEditForm({ ...editForm, deskripsi: e.target.value })}
                               />
                             </div>
-                            <div className="mk-field" style={{ marginTop: 10 }}>
-                              <label className="mk-field-label">Status</label>
+                            <div className="field" style={{ marginTop: 10 }}>
+                              <label className="field-label">Status</label>
                               <select
-                                className="mk-input"
+                                className="input"
                                 value={editStatus}
                                 onChange={(e) => setEditStatus(e.target.value)}
                               >
@@ -1234,7 +1223,7 @@ export default function CoursesPage() {
                                 <option value="NONAKTIF">Nonaktif</option>
                               </select>
                             </div>
-                            <div className="mk-field" style={{ marginTop: 10 }}>
+                            <div className="field" style={{ marginTop: 10 }}>
                               <TeamFields
                                 team={teamFrom(editForm)}
                                 users={users}
@@ -1242,16 +1231,16 @@ export default function CoursesPage() {
                                 onUsersChange={(next) => setUsers(next)}
                               />
                             </div>
-                            <div className="mk-form-actions" style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                              <button type="button" className="mk-btn-ghost mk-btn-sm" onClick={() => setEditCourse(null)}>
+                            <div className="card-actions" style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditCourse(null)}>
                                 Batal
                               </button>
-                              <button className="mk-btn-primary" type="submit" disabled={saving}>
+                              <button className="btn btn-primary" type="submit" disabled={saving}>
                                 {saving ? "Menyimpan…" : "Simpan perubahan"}
                               </button>
                               <button
                                 type="button"
-                                className="mk-btn-danger mk-btn-sm"
+                                className="btn btn-danger btn-sm"
                                 onClick={() => { remove(detailCourse); setDetailCourse(null); }}
                               >
                                 Hapus
@@ -1267,7 +1256,7 @@ export default function CoursesPage() {
                 <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
                   <button
                     type="button"
-                    className="mk-btn-secondary"
+                    className="btn btn-secondary"
                     onClick={() => setDetailCourse(null)}
                   >
                     Tutup
@@ -1359,9 +1348,9 @@ function TeamFields({
   return (
     <div className="mk-team-fields">
       <div className="mk-form-row" style={{ marginTop: 16 }}>
-        <div className="mk-field">
-          <label className="mk-field-label">Dosen pengampu</label>
-          <select className="mk-input" value={team.dosenId} onChange={(e) => onChange({ dosenId: e.target.value })}>
+        <div className="field">
+          <label className="field-label">Dosen pengampu</label>
+          <select className="input" value={team.dosenId} onChange={(e) => onChange({ dosenId: e.target.value })}>
             <option value="">Belum ditentukan</option>
             {dosen.map((u) => (
               <option key={u.id} value={u.id}>
@@ -1370,10 +1359,10 @@ function TeamFields({
             ))}
           </select>
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label">Instruktur</label>
+        <div className="field">
+          <label className="field-label">Instruktur</label>
           <select
-            className="mk-input"
+            className="input"
             value={team.instrukturId}
             onChange={(e) => onChange({ instrukturId: e.target.value })}
           >
@@ -1388,8 +1377,8 @@ function TeamFields({
         </div>
       </div>
 
-      <div className="mk-field" style={{ marginTop: 16 }}>
-        <label className="mk-field-label">Asisten dosen</label>
+      <div className="field" style={{ marginTop: 16 }}>
+        <label className="field-label">Asisten dosen</label>
         {asisten.length === 0 ? (
           <span className="mk-field-hint">Belum ada asisten dosen terdaftar.</span>
         ) : (
@@ -1410,40 +1399,40 @@ function TeamFields({
       </div>
 
       <div className="mk-personel-box">
-        <button type="button" className="mk-btn-secondary mk-btn-sm" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen((v) => !v)}>
           <Icon name={open ? "close" : "plus"} size={14} /> {open ? "Tutup personel baru" : "Tambah personel baru"}
         </button>
         {open && (
           <form className="mk-personel-form" onSubmit={addPersonel}>
-            <div className="mk-field">
-              <label className="mk-field-label">Tipe</label>
-              <select className="mk-input" value={tipe} onChange={(e) => setTipe(e.target.value)}>
+            <div className="field">
+              <label className="field-label">Tipe</label>
+              <select className="input" value={tipe} onChange={(e) => setTipe(e.target.value)}>
                 <option value="DOSEN">Dosen</option>
                 <option value="INSTRUKTUR">Instruktur</option>
                 <option value="ASISTEN_DOSEN">Asisten dosen</option>
               </select>
             </div>
-            <div className="mk-field">
-              <label className="mk-field-label">Nama</label>
+            <div className="field">
+              <label className="field-label">Nama</label>
               <input
-                className="mk-input"
+                className="input"
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
                 required
               />
             </div>
-            <div className="mk-field">
-              <label className="mk-field-label">Email</label>
+            <div className="field">
+              <label className="field-label">Email</label>
               <input
-                className="mk-input"
+                className="input"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
-            <div className="mk-field" style={{ marginTop: 8 }}>
-              <button className="mk-btn-primary" type="submit" disabled={busy}>
+            <div className="field" style={{ marginTop: 8 }}>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
                 {busy ? "Menyimpan..." : "Simpan personel"}
               </button>
             </div>
@@ -1473,26 +1462,26 @@ function KelasFields({
   return (
     <div className="mk-kelas-fields">
       <div className="mk-form-row">
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-nama`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-nama`}>
             Kelas
           </label>
           <input
             id={`${idPrefix}-nama`}
-            className="mk-input"
+            className="input"
             placeholder="A"
             value={value.nama}
             onChange={(e) => onChange({ nama: e.target.value })}
             required
           />
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-lab`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-lab`}>
             Lab
           </label>
           <select
             id={`${idPrefix}-lab`}
-            className="mk-input"
+            className="input"
             value={value.labId}
             onChange={(e) => onChange({ labId: e.target.value })}
           >
@@ -1504,13 +1493,13 @@ function KelasFields({
             ))}
           </select>
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-hari`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-hari`}>
             Hari
           </label>
           <select
             id={`${idPrefix}-hari`}
-            className="mk-input"
+            className="input"
             value={value.hari}
             onChange={(e) => onChange({ hari: Number(e.target.value) })}
           >
@@ -1521,65 +1510,65 @@ function KelasFields({
             ))}
           </select>
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-mulai`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-mulai`}>
             Jam mulai
           </label>
           <input
             id={`${idPrefix}-mulai`}
-            className="mk-input"
+            className="input"
             type="time"
             value={value.jamMulai}
             onChange={(e) => onChange({ jamMulai: e.target.value })}
             required
           />
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-selesai`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-selesai`}>
             Jam selesai
           </label>
           <input
             id={`${idPrefix}-selesai`}
-            className="mk-input"
+            className="input"
             type="time"
             value={value.jamSelesai}
             onChange={(e) => onChange({ jamSelesai: e.target.value })}
             required
           />
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-tanggal-mulai`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-tanggal-mulai`}>
             Tanggal mulai
           </label>
           <input
             id={`${idPrefix}-tanggal-mulai`}
-            className="mk-input"
+            className="input"
             type="date"
             value={value.tanggalMulai}
             onChange={(e) => onChange({ tanggalMulai: e.target.value })}
             required
           />
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-tanggal-selesai`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-tanggal-selesai`}>
             Tanggal selesai
           </label>
           <input
             id={`${idPrefix}-tanggal-selesai`}
-            className="mk-input"
+            className="input"
             type="date"
             value={value.tanggalSelesai}
             onChange={(e) => onChange({ tanggalSelesai: e.target.value })}
             required
           />
         </div>
-        <div className="mk-field">
-          <label className="mk-field-label" htmlFor={`${idPrefix}-semester`}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-semester`}>
             Semester akademik
           </label>
           <input
             id={`${idPrefix}-semester`}
-            className="mk-input"
+            className="input"
             placeholder="2026/2027 Ganjil"
             value={value.semester}
             onChange={(e) => onChange({ semester: e.target.value })}
