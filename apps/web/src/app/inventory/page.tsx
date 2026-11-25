@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Pagination } from "@/components/Pagination";
 import { downloadCsv } from "@/lib/export";
 
 const KONDISI = ["BAIK", "PERLU_PERAWATAN", "RUSAK", "DIHAPUSKAN"];
@@ -33,6 +34,8 @@ export default function InventoryPage() {
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [detailItem, setDetailItem] = useState<any>(null);
   const [editItem, setEditItem] = useState<any>(null);
   const [editJumlahBaik, setEditJumlahBaik] = useState(0);
@@ -96,7 +99,7 @@ export default function InventoryPage() {
     return base;
   }, [items]);
 
-  const visible = useMemo(() => {
+  const filteredVisible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((it) => {
       if (filterLab && it.labId !== filterLab) return false;
@@ -111,6 +114,16 @@ export default function InventoryPage() {
       );
     });
   }, [items, search, filterLab, filterKondisi, filterKategori]);
+
+  const visible = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredVisible.slice(start, start + pageSize);
+  }, [filteredVisible, page, pageSize]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, filterLab, filterKondisi, filterKategori]);
 
   // Urutkan lab berdasarkan kode, kelompokkan item per lab
   const itemsByLab = useMemo(() => {
@@ -532,6 +545,17 @@ export default function InventoryPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {filteredVisible.length > pageSize && (
+        <div style={{ marginTop: 20 }}>
+          <Pagination
+            total={filteredVisible.length}
+            page={page}
+            pageSize={pageSize}
+            onChange={(np) => setPage(np)}
+          />
         </div>
       )}
 
