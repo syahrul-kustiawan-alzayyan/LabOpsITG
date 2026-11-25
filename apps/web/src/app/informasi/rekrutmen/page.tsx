@@ -23,24 +23,28 @@ const APPLICANT_TYPE: Record<string, string> = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  DIAJUKAN: "Diajukan",
-  DIPROSES: "Diproses",
-  WAWANCARA: "Wawancara",
+  PROSES: "Proses",
   DITERIMA: "Diterima",
   DITOLAK: "Ditolak",
-  CADANGAN: "Cadangan",
-  DIBUKA: "Dibuka",
-  DITUTUP: "Ditutup",
+  // Legacy status mapping
+  DIAJUKAN: "Proses",
+  DIPROSES: "Proses",
+  WAWANCARA: "Proses",
+  CADANGAN: "Proses",
+  DIBUKA: "Proses",
+  DITUTUP: "Ditolak",
 };
 const STATUS_BADGE: Record<string, string> = {
-  DIAJUKAN: "badge-warning",
-  DIPROSES: "badge-info",
-  WAWANCARA: "badge-info",
-  DITERIMA: "badge-success",
-  DITOLAK: "badge-danger",
-  CADANGAN: "badge-muted",
-  DIBUKA: "badge-success",
-  DITUTUP: "badge-muted",
+  PROSES: "rec-status-proses",
+  DITERIMA: "rec-status-diterima",
+  DITOLAK: "rec-status-ditolak",
+  // Legacy status mapping
+  DIAJUKAN: "rec-status-proses",
+  DIPROSES: "rec-status-proses",
+  WAWANCARA: "rec-status-proses",
+  CADANGAN: "rec-status-proses",
+  DIBUKA: "rec-status-proses",
+  DITUTUP: "rec-status-ditolak",
 };
 
 const EMPTY_FORM = {
