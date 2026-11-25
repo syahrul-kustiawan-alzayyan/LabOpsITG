@@ -783,7 +783,7 @@ export default function CoursesPage() {
             const instrukturInitial = instrukturNama.charAt(0).toUpperCase();
             return (
               <article
-                className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"} ${idx === 0 ? "" : "opacity-0"}`}
+                className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"}`}
                 key={course.id}
                 style={{ animationDelay: `${idx * 80}ms` }}
                 onClick={() => setDetailCourse(course)}
