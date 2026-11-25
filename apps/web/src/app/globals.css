@@ -1621,6 +1621,346 @@ input[type="checkbox"] {
   color: var(--petrol-600);
 }
 
+/* ------------------------------------------------------------ mata kuliah card enhanced */
+.course-card-enhanced {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(16, 32, 31, 0.08), 0 1px 2px rgba(16, 32, 31, 0.04);
+  animation: courseCardFadeIn 400ms ease-out forwards;
+}
+.course-card-enhanced:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 48px -12px rgba(16, 32, 31, 0.25), 0 8px 16px -4px rgba(16, 32, 31, 0.1);
+  border-color: var(--petrol-600);
+  z-index: 10;
+}
+.course-card-enhanced::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--petrol), var(--petrol-600));
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.course-card-enhanced:hover::before {
+  opacity: 1;
+}
+.course-card-enhanced.status-nonaktif::before {
+  background: linear-gradient(90deg, var(--ink-soft), var(--ink));
+}
+.course-card-enhanced.opacity-0 {
+  opacity: 0;
+  animation: none;
+}
+
+@keyframes courseCardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.course-card-header-enhanced {
+  padding: 18px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.course-card-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.course-card-header-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.course-kode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--petrol-600);
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(15, 76, 76, 0.06);
+  border: 1px solid rgba(15, 76, 76, 0.12);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.course-status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 5px 10px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.course-status-aktif {
+  background: rgba(34, 197, 94, 0.08);
+  color: var(--success);
+  border: 1px solid rgba(34, 197, 94, 0.16);
+}
+.course-status-nonaktif-badge {
+  background: rgba(107, 114, 128, 0.08);
+  color: var(--ink-muted);
+  border: 1px solid rgba(107, 114, 128, 0.12);
+}
+.course-actions-overlay {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  flex-shrink: 0;
+}
+.course-card-enhanced:hover .course-actions-overlay {
+  opacity: 1;
+}
+.course-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.course-icon-btn:hover {
+  background: var(--petrol-600);
+  border-color: var(--petrol-600);
+  color: #fff;
+  transform: scale(1.05);
+}
+.course-icon-btn.btn-danger:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.course-name-enhanced {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+  margin: 0;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.course-card-body-enhanced {
+  padding: 18px 20px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.course-meta-enhanced {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  flex-wrap: wrap;
+}
+.course-meta-enhanced span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.course-meta-enhanced .meta-divider {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+.course-team-enhanced {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+.team-member {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.team-member-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.team-member-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+.team-member-avatar.dosen {
+  background: var(--petrol-600);
+}
+.team-member-avatar.instruktur {
+  background: var(--signal);
+}
+.team-member-avatar.asisten {
+  background: var(--info);
+}
+.team-member-avatar.unknown {
+  background: var(--ink-muted);
+}
+.team-member-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-member-count {
+  font-size: 11.5px;
+  color: var(--petrol-600);
+  font-weight: 600;
+}
+
+.course-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  gap: 12px;
+}
+.course-kelas-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--petrol-600);
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(15, 76, 76, 0.06);
+  border: 1px solid rgba(15, 76, 76, 0.12);
+  white-space: nowrap;
+}
+.course-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--petrol-600);
+  cursor: pointer;
+  transition: all 150ms ease;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.course-detail-btn:hover {
+  background: rgba(15, 76, 76, 0.06);
+  border-color: rgba(15, 76, 76, 0.2);
+  color: var(--petrol-700);
+}
+.course-detail-btn:focus-visible {
+  outline: 2px solid var(--petrol-600);
+  outline-offset: 2px;
+}
+
+/* Enhanced empty state */
+.course-empty-enhanced {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+}
+.course-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: rgba(15, 76, 76, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  color: var(--petrol-600);
+}
+.course-empty-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+.course-empty-text {
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  margin: 0 0 24px;
+  max-width: 420px;
+}
+
+/* Enhanced skeleton */
+@keyframes skeletonPulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+.skeleton-enhanced {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
 /* ------------------------------------------------------------ mata kuliah form */
 .kelas-form-box {
   border: 1px solid var(--line);

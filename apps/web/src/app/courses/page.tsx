@@ -696,42 +696,96 @@ export default function CoursesPage() {
       {loading ? (
         <div className="course-grid" style={{ marginTop: 16 }}>
           {[0, 1, 2, 3, 4].map((i) => (
-            <div className="card card-flush" key={i} style={{ animationDelay: `${i * 100}ms` }}>
-              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <div className="skeleton" style={{ width: 60, height: 18, borderRadius: 6 }} />
-                <div style={{ flex: 1 }}>
-                  <div className="skeleton" style={{ height: 14, width: "40%", marginBottom: 8 }} />
-                  <div className="skeleton" style={{ height: 14, width: "70%", marginBottom: 12 }} />
-                  <div className="skeleton" style={{ height: 10, width: "50%" }} />
+            <article
+              className="course-card-enhanced opacity-0"
+              key={i}
+              style={{ animationDelay: `${i * 120}ms` }}
+            >
+              <div className="course-card-header-enhanced">
+                <div>
+                  <span className="course-kode-badge">IF2101</span>
+                  <span className="course-status-badge course-status-aktif">Aktif</span>
+                </div>
+                <h2 className="course-name-enhanced">Praktikum Basis Data</h2>
+              </div>
+              <div className="course-card-body-enhanced">
+                <div className="course-meta-enhanced">
+                  <span>3 SKS · Semester 4</span>
+                  <span className="meta-divider"></span>
+                  <span>IF · Ilmu Komputer</span>
+                </div>
+                <div className="course-team-enhanced">
+                  <div className="team-member">
+                    <span className="team-member-label">Dosen</span>
+                    <div className="team-member-avatar dosen">D</div>
+                    <span className="team-member-value">Belum ditentukan</span>
+                  </div>
+                  <div className="team-member">
+                    <span className="team-member-label">Instruktur</span>
+                    <div className="team-member-avatar instruktur">I</div>
+                    <span className="team-member-value">Belum ditentukan</span>
+                  </div>
+                  <div className="team-member">
+                    <span className="team-member-label">Asisten</span>
+                    <div className="team-member-avatar asisten">+0</div>
+                    <span className="team-member-value">Belum ada</span>
+                  </div>
                 </div>
               </div>
-            </div>
+              <div className="course-detail-footer">
+                <span className="course-kelas-pill">0 kelas</span>
+                <button
+                  type="button"
+                  className="course-detail-btn"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Lihat detail
+                  <Icon name="chevron" size={12} />
+                </button>
+              </div>
+            </article>
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <div className="card card-flush" style={{ marginTop: 16, textAlign: "center" }}>
-          <div className="staff-empty" style={{ padding: 32 }}>
-            <div className="staff-empty-icon" style={{ marginBottom: 16 }}>
-              <Icon name="book" size={40} />
-            </div>
-            <h3 className="staff-empty-title" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Belum ada mata kuliah yang cocok</h3>
-            <p className="staff-empty-text" style={{ marginTop: 8, color: "var(--ink-soft)", lineHeight: 1.6 }}>
-              {courses.length === 0
-                ? "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
-                : "Ubah kata kunci atau filter status untuk melihat mata kuliah lain."}
-            </p>
+        <div className="course-empty-enhanced" style={{ marginTop: 16 }}>
+          <div className="course-empty-icon">
+            <Icon name="book" size={32} />
           </div>
+          <h2 className="course-empty-title">Belum ada mata kuliah yang cocok</h2>
+          <p className="course-empty-text">
+            {courses.length === 0
+              ? "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
+              : "Ubah kata kunci atau filter status untuk melihat mata kuliah lain."}
+          </p>
+          {canManage && courses.length === 0 && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setShowForm((v) => !v);
+                setEditCourse(null);
+                setKelasEditor(null);
+              }}
+            >
+              <Icon name="plus" size={14} /> Tambah Mata Kuliah
+            </button>
+          )}
         </div>
       ) : (
         <div className="course-grid" style={{ marginTop: 16 }}>
-          {visible.map((course) => {
+          {visible.map((course, idx) => {
             const asistenCount = (course.asisten || []).length;
             const dosenNama = course.dosen?.nama || "Belum ditentukan";
+            const instrukturNama = course.instruktur?.nama || "Belum ditentukan";
             const isAktif = course.status === "AKTIF";
+            const kelasCount = (course.kelas?.length || 0);
+            const dosenInitial = dosenNama.charAt(0).toUpperCase();
+            const instrukturInitial = instrukturNama.charAt(0).toUpperCase();
             return (
               <article
-                className={`course-card ${isAktif ? "" : "status-nonaktif"}`}
+                className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"} ${idx === 0 ? "" : "opacity-0"}`}
                 key={course.id}
+                style={{ animationDelay: `${idx * 80}ms` }}
                 onClick={() => setDetailCourse(course)}
                 role="button"
                 tabIndex={0}
@@ -742,59 +796,77 @@ export default function CoursesPage() {
                   }
                 }}
               >
-                <div className="course-card-header">
-                  <div>
-                    <span className="course-kode-chip">{course.kode}</span>
-                    <span className={`badge ${isAktif ? "badge-success" : "badge-muted"}`}>
-                      {isAktif ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  {canManage && (
-                    <div className="course-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={(e) => { e.stopPropagation(); openEdit(course); }}
-                        aria-label="Edit mata kuliah"
-                        title="Edit"
-                      >
-                        <Icon name="edit" size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={(e) => { e.stopPropagation(); remove(course); }}
-                        aria-label="Hapus mata kuliah"
-                        title="Hapus"
-                      >
-                        <Icon name="trash" size={14} />
-                      </button>
+                <div className="course-card-header-enhanced">
+                  <div className="course-card-header-top">
+                    <div className="course-card-header-left">
+                      <span className="course-kode-badge">{course.kode}</span>
+                      <span className={`course-status-badge ${isAktif ? "course-status-aktif" : "course-status-nonaktif-badge"}`}>
+                        {isAktif ? "Aktif" : "Nonaktif"}
+                      </span>
                     </div>
-                  )}
-                  <h2 className="course-name">{course.nama}</h2>
+                    <div className="course-actions-overlay">
+                      {canManage && (
+                        <>
+                          <button
+                            type="button"
+                            className="course-icon-btn"
+                            onClick={(e) => { e.stopPropagation(); openEdit(course); }}
+                            aria-label="Edit mata kuliah"
+                          >
+                            <Icon name="edit" size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="course-icon-btn btn-danger"
+                            onClick={(e) => { e.stopPropagation(); remove(course); }}
+                            aria-label="Hapus mata kuliah"
+                          >
+                            <Icon name="trash" size={13} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <h2 className="course-name-enhanced">{course.nama}</h2>
                 </div>
-                <div className="course-card-body">
-                  <div className="course-meta">
+                <div className="course-card-body-enhanced">
+                  <div className="course-meta-enhanced">
                     <span>{course.sks} SKS · Semester {course.semester}</span>
+                    <span className="meta-divider"></span>
                     {course.prodi && (
                       <span>{course.prodi.kode} · {course.prodi.nama}</span>
                     )}
                   </div>
-                  <div className="course-team">
-                    <div className="team-line">
-                      <span className="team-role">Dosen:</span>
-                      <span className="team-nama">{dosenNama}</span>
+                  <div className="course-team-enhanced">
+                    <div className="team-member">
+                      <span className="team-member-label">Dosen</span>
+                      <div className="team-member-avatar dosen">{dosenInitial}</div>
+                      <span className="team-member-value">{dosenNama}</span>
                     </div>
-                    {asistenCount > 0 && (
-                      <div className="team-line">
-                        <span className="team-asisten">+{asistenCount} asisten</span>
-                      </div>
-                    )}
+                    <div className="team-member">
+                      <span className="team-member-label">Instruktur</span>
+                      <div className="team-member-avatar instruktur">{instrukturInitial}</div>
+                      <span className="team-member-value">{instrukturNama}</span>
+                    </div>
+                    <div className="team-member">
+                      <span className="team-member-label">Asisten</span>
+                      <div className="team-member-avatar asisten">+{asistenCount}</div>
+                      <span className="team-member-value">
+                        {asistenCount > 0 ? `${asistenCount} orang` : "Belum ada"}
+                      </span>
+                    </div>
                   </div>
-                  <div className="course-card-open" onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }} style={{ cursor: "pointer" }}>
-                  Lihat detail
-                  <Icon name="chevron" size={12} />
                 </div>
+                <div className="course-detail-footer">
+                  <span className="course-kelas-pill">{kelasCount} kelas</span>
+                  <button
+                    type="button"
+                    className="course-detail-btn"
+                    onClick={(e) => { e.stopPropagation(); setDetailCourse(course); }}
+                  >
+                    Lihat detail
+                    <Icon name="chevron" size={12} />
+                  </button>
                 </div>
               </article>
             );
