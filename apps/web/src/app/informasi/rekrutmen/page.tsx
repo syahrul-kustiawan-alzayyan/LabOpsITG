@@ -22,28 +22,29 @@ const APPLICANT_TYPE: Record<string, string> = {
   ASISTEN_DOSEN: "Asisten Dosen",
 };
 
+const SURAT_TEMPLATE = {
+  INSTRUKTUR: {
+    label: "Instruktur Praktikum",
+    href: "/templates/format-surat-lamaran-instruktur-praktikum.docx",
+  },
+  ASISTEN_DOSEN: {
+    label: "Asisten Praktikum",
+    href: "/templates/format-surat-lamaran-asisten-praktikum.docx",
+  },
+};
+
 const STATUS_LABEL: Record<string, string> = {
   PROSES: "Proses",
   DITERIMA: "Diterima",
   DITOLAK: "Ditolak",
-  // Legacy status mapping
-  DIAJUKAN: "Proses",
-  DIPROSES: "Proses",
-  WAWANCARA: "Proses",
-  CADANGAN: "Proses",
-  DIBUKA: "Proses",
-  DITUTUP: "Ditolak",
+  DIBUKA: "Dibuka",
+  DITUTUP: "Ditutup",
 };
 const STATUS_BADGE: Record<string, string> = {
   PROSES: "rec-status-proses",
   DITERIMA: "rec-status-diterima",
   DITOLAK: "rec-status-ditolak",
-  // Legacy status mapping
-  DIAJUKAN: "rec-status-proses",
-  DIPROSES: "rec-status-proses",
-  WAWANCARA: "rec-status-proses",
-  CADANGAN: "rec-status-proses",
-  DIBUKA: "rec-status-proses",
+  DIBUKA: "rec-status-diterima",
   DITUTUP: "rec-status-ditolak",
 };
 
@@ -337,11 +338,14 @@ export default function RekrutmenInfoPage() {
                   <label htmlFor="lamar-tipe">Jenis rekrutmen</label>
                   <input
                     id="lamar-tipe"
-                    className="input"
+                    className="input input-locked"
                     value={APPLICANT_TYPE[form.tipe] || form.tipe}
-                    readOnly
+                    disabled
+                    aria-describedby="lamar-tipe-hint"
                   />
-                  <span className="field-hint">Mengikuti lowongan yang dipilih.</span>
+                  <span className="field-hint" id="lamar-tipe-hint">
+                    Terkunci mengikuti lowongan. Pilih “Ganti lowongan” untuk mendaftar posisi lain.
+                  </span>
                 </div>
                 <div className="field">
                   <label htmlFor="lamar-nama">Nama lengkap</label>
@@ -408,13 +412,40 @@ export default function RekrutmenInfoPage() {
                   <label htmlFor="lamar-mk">Mata kuliah praktikum</label>
                   <input
                     id="lamar-mk"
-                    className="input"
+                    className="input input-locked"
                     value={form.mataKuliahDilamar}
-                    readOnly
+                    disabled
                     placeholder="Mengikuti lowongan yang dipilih"
-                    required
+                    aria-describedby="lamar-mk-hint"
                   />
-                  <span className="field-hint">Mengikuti lowongan yang dipilih.</span>
+                  <span className="field-hint" id="lamar-mk-hint">
+                    Terkunci mengikuti lowongan yang dipilih.
+                  </span>
+                </div>
+              </div>
+
+              <div className="rec-template">
+                <div className="rec-template-head">
+                  <span className="badge badge-plain">Template surat lamaran</span>
+                  <span>Unduh sesuai jenis rekrutmen, lengkapi, lalu unggah kembali di bawah.</span>
+                </div>
+                <div className="rec-template-links">
+                  {(Object.keys(SURAT_TEMPLATE) as (keyof typeof SURAT_TEMPLATE)[]).map((tipe) => {
+                    const template = SURAT_TEMPLATE[tipe];
+                    const aktif = form.tipe === tipe;
+                    return (
+                      <a
+                        key={tipe}
+                        href={template.href}
+                        download
+                        className={`rec-template-link${aktif ? " is-active" : ""}`}
+                      >
+                        <Icon name="book" size={15} />
+                        <span>{template.label}</span>
+                        {aktif && <span className="rec-template-tag">Sesuai lowongan</span>}
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
 

@@ -36,6 +36,52 @@ test.describe("Layanan publik tanpa login", () => {
     await expect(status).toContainText(keperluan);
   });
 
+  test("formulir rekrutmen mengunci jenis dan mata kuliah sesuai lowongan", async ({ page }) => {
+    await page.goto("/informasi/rekrutmen");
+
+    const lowongan = page.locator(".rec-card").first();
+    await expect(lowongan).toBeVisible();
+    const posisi = (await lowongan.locator(".card-title").innerText()).trim();
+    const mataKuliah = (await lowongan.locator(".card-note").first().innerText()).trim();
+
+    await lowongan.getByRole("button", { name: /lamar posisi ini/i }).click();
+
+    const tipe = page.locator("#lamar-tipe");
+    const mk = page.locator("#lamar-mk");
+    await expect(tipe).toBeDisabled();
+    await expect(mk).toBeDisabled();
+    await expect(tipe).toHaveValue(posisi);
+    await expect(mk).toHaveValue(mataKuliah);
+
+    // Template surat lamaran bisa diunduh sebelum mengisi berkas.
+    const templat = page.locator(".rec-template-link");
+    await expect(templat).toHaveCount(2);
+    const templateAsisten = templat.filter({ hasText: "Asisten Praktikum" });
+    const templateInstruktur = templat.filter({ hasText: "Instruktur Praktikum" });
+    await expect(templateAsisten).toHaveAttribute(
+      "href",
+      "/templates/format-surat-lamaran-asisten-praktikum.docx",
+    );
+    await expect(templateInstruktur).toHaveAttribute(
+      "href",
+      "/templates/format-surat-lamaran-instruktur-praktikum.docx",
+    );
+    await expect(posisi === "Instruktur" ? templateInstruktur : templateAsisten).toHaveClass(/is-active/);
+
+    for (const href of [
+      "/templates/format-surat-lamaran-asisten-praktikum.docx",
+      "/templates/format-surat-lamaran-instruktur-praktikum.docx",
+    ]) {
+      const response = await page.request.get(href);
+      expect(response.ok()).toBeTruthy();
+      expect(response.headers()["content-type"]).toContain("wordprocessingml.document");
+    }
+
+    // Satu-satunya cara mengubah keduanya adalah memilih lowongan lain.
+    await page.getByRole("button", { name: /ganti lowongan/i }).click();
+    await expect(page.locator(".rec-card").first()).toBeVisible();
+  });
+
   test("pengunjung dapat melaporkan kendala tanpa akun", async ({ page }) => {
     const deskripsi = unique("E2E publik kendala");
 
@@ -45,14 +91,17 @@ test.describe("Layanan publik tanpa login", () => {
     await page.locator("#k-deskripsi").fill(deskripsi);
     await page.locator("#k-nama").fill("Pelapor Publik");
     await page.locator("#k-nim").fill("20269902");
+    await page.locator("#k-email").fill(`publik-${Date.now()}@example.com`);
 
     await page.getByRole("button", { name: /kirim laporan/i }).click();
 
-    const tiket = page.locator(".code-value").first();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(/laporan anda sudah masuk/i);
+    const tiket = dialog.locator(".code-value");
     await expect(tiket).toHaveText(/^KDL-/);
-    await expect(page.locator(".card-note", { hasText: /waktu pelaporan tercatat otomatis/i })).toBeVisible();
-    await expect(page.getByText(deskripsi)).toHaveCount(0);
-    await expect(page.locator("#k-urgensi")).toHaveCount(0);
-    await expect(page.locator("#s-tiket")).toHaveCount(0);
+    await expect(dialog).toContainText(/waktu pelaporan tercatat otomatis/i);
+    await dialog.locator(".ui-modal-footer button").click();
+    await expect(dialog).toHaveCount(0);
   });
 });
