@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { useConfirm } from "@/components/Modal";
 
 const SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 const SEVERITY_LABEL: Record<string, string> = {
@@ -54,6 +55,7 @@ export default function BugsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isAdmin = me?.role === "ADMIN_SYSTEM";
 
@@ -148,7 +150,12 @@ export default function BugsPage() {
   }
 
   async function deleteBug(id: string) {
-    if (!window.confirm("Hapus laporan bug ini? Tindakan tidak dapat dibatalkan.")) return;
+    const ok = await confirm({
+      title: "Hapus laporan bug",
+      message: "Hapus laporan bug ini? Tindakan tidak dapat dibatalkan.",
+      confirmLabel: "Hapus laporan",
+    });
+    if (!ok) return;
     try {
       await api(`/system-bugs/${id}`, { method: "DELETE" });
       setMsg({ type: "success", text: "Laporan bug dihapus." });
@@ -430,6 +437,7 @@ export default function BugsPage() {
           </tbody>
         </table>
       </div>
+      {confirmDialog}
     </>
   );
 }

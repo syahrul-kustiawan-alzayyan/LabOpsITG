@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, uploadFile, fileUrl, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal, useConfirm } from "@/components/Modal";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
 
 const EMPTY = { kode: "", nama: "", kapasitas: 30, lokasi: "", foto: "" };
@@ -19,6 +20,7 @@ export default function LabsPage() {
   const [editForm, setEditForm] = useState<any>({});
   const [editMsg, setEditMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isAdmin = me?.role === "ADMIN_SYSTEM";
   const canManageLab = ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role);
@@ -121,7 +123,12 @@ export default function LabsPage() {
   }
 
   async function remove(lab: any) {
-    if (!window.confirm(`Nonaktifkan ${lab.kode}? Riwayat jadwal dan aset tetap tersimpan.`)) return;
+    const ok = await confirm({
+      title: "Nonaktifkan lab",
+      message: `Nonaktifkan ${lab.kode}? Riwayat jadwal dan aset tetap tersimpan.`,
+      confirmLabel: "Nonaktifkan",
+    });
+    if (!ok) return;
     try {
       await api(`/labs/${lab.id}`, { method: "DELETE" });
       setMsg({ type: "success", text: `${lab.kode} dinonaktifkan.` });
@@ -243,176 +250,151 @@ export default function LabsPage() {
         </div>
       ) : (
         <div className="lab-grid">
-          {labs.map((lab) => {
-            const st = stats[lab.id] || { sessions: 0, assets: 0, broken: 0 };
-            return (
-              <article className={`lab-card ${lab.status === "NONAKTIF" ? "status-nonaktif" : ""}`} key={lab.id}>
-                <div className="lab-card-header">
-                  <div>
-                    <h2 className="lab-card-name">{lab.kode}</h2>
-                    <p className="lab-card-meta">{labDisplayName(lab.nama, lab.kode)}</p>
-                  </div>
-                  <span className={`badge ${lab.status === "AKTIF" ? "badge-success" : "badge-muted"}`}>{lab.status.toLowerCase()}</span>
-                </div>
-
-                {lab.foto && (
-                  <img
-                    src={fileUrl(lab.foto)}
-                    alt={lab.kode}
-                    className="lab-card-image"
-                  />
-                )}
-
-                <div className="lab-card-body">
-                  <div className="lab-card-meta">
-                    <span>
-                      <Icon name="lab" size={12} className="icon-inline" />
-                      {labRoom(lab.nama, lab.lokasi)}
-                    </span>
-                    <span className="meta-divider"></span>
-                    <span>{lab.kapasitas} kursi</span>
-                    <span className="meta-divider"></span>
-                    <span>{st.sessions} sesi</span>
-                  </div>
-
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <span style={{ fontSize: 12.5, color: "var(--ink-soft)", fontFamily: "var(--font-mono)" }}>
-                      <strong>Aset:</strong> {st.assets}
-                    </span>
-                    <span
-                      style={{ fontSize: 12.5, color: st.broken ? "var(--signal)" : "var(--ink-soft)", fontFamily: "var(--font-mono)" }}
-                    >
-                      <strong>Bermasalah:</strong> {st.broken}
+          {labs.length === 0 ? (
+            <div className="lab-card-empty">
+              <Icon name="lab" size={26} />
+              <p className="lab-card-empty-title">Belum ada lab terdaftar</p>
+              <p className="lab-card-empty-text">
+                {canManageLab
+                  ? "Tambahkan ruang praktikum pertama agar jadwal dan inventaris dapat dikelola."
+                  : "Hubungi koordinator untuk menambahkan ruang praktikum."}
+              </p>
+            </div>
+          ) : (
+            labs.map((lab) => {
+              const st = stats[lab.id] || { sessions: 0, assets: 0, broken: 0 };
+              const namaLab = labDisplayName(lab.nama, lab.kode);
+              const ruangLab = labRoom(lab.nama, lab.lokasi);
+              return (
+                <article className={`lab-card-enhanced ${lab.status === "NONAKTIF" ? "status-nonaktif" : ""}`} key={lab.id}>
+                  <div className="lab-card-header">
+                    <div className="lab-card-identity">
+                      <span className="lab-card-kode">{lab.kode}</span>
+                      <h2 className="lab-card-name">{namaLab}</h2>
+                      <p className="lab-card-subtitle">{ruangLab}</p>
+                    </div>
+                    <span className={`badge ${lab.status === "AKTIF" ? "badge-success" : "badge-muted"}`}>
+                      {lab.status === "AKTIF" ? "Aktif" : "Nonaktif"}
                     </span>
                   </div>
 
-                  {canManageLab && (
-                    <div className="lab-card-actions">
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setEditMsg(null);
-                          setEditLab(lab);
-                          setEditForm({ kode: lab.kode, nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status, foto: lab.foto || "" });
-                        }}
-                      >
-                        Ubah
-                      </button>
-                      <button className="btn btn-danger btn-sm" onClick={() => remove(lab)}>
-                        Nonaktifkan
-                      </button>
+                  {lab.foto ? (
+                    <img
+                      src={fileUrl(lab.foto)}
+                      alt={`Foto ${namaLab} — ${ruangLab}`}
+                      className="lab-card-image"
+                    />
+                  ) : (
+                    <div className="lab-card-image lab-card-image-fallback" role="img" aria-label={`Placeholder ${lab.kode}`}>
+                      <Icon name="lab" size={28} />
+                      <span>{lab.kode}</span>
                     </div>
                   )}
-                </div>
-              </article>
-            );
-          })}
+
+                  <div className="lab-card-body">
+                    <div className="lab-card-meta">
+                      <span>
+                        <Icon name="lab" size={12} className="icon-inline" />
+                        {ruangLab}
+                      </span>
+                      <span className="meta-divider"></span>
+                      <span>{lab.kapasitas} kursi</span>
+                      <span className="meta-divider"></span>
+                      <span>{st.sessions} sesi</span>
+                    </div>
+
+                    <div className="lab-card-stats">
+                      <div>
+                        <span className="lab-card-stat-label">Aset tercatat</span>
+                        <strong className="num">{st.assets}</strong>
+                      </div>
+                      <div>
+                        <span className="lab-card-stat-label">Bermasalah</span>
+                        <strong className={`num ${st.broken ? "is-alert" : ""}`}>{st.broken}</strong>
+                      </div>
+                    </div>
+
+                    {canManageLab && (
+                      <div className="lab-card-actions">
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            setEditMsg(null);
+                            setEditLab(lab);
+                            setEditForm({ kode: lab.kode, nama: lab.nama, kapasitas: lab.kapasitas, lokasi: lab.lokasi, status: lab.status, foto: lab.foto || "" });
+                          }}
+                        >
+                          Ubah
+                        </button>
+                        <button className="btn btn-danger btn-sm" onClick={() => remove(lab)}>
+                          Nonaktifkan
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
         </div>
       )}
 
       {editLab && (
-        <>
-          <div
-            className="fixed inset-0 z-50"
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 50,
-              background: "rgba(16, 32, 31, 0.45)",
-              backdropFilter: "blur(4px)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-            }}
-            onClick={() => setEditLab(null)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setEditLab(null);
-            }}
-            tabIndex={-1}
-          >
-            <div
-              className="bg-surface rounded-xl border border-line shadow-2xl w-full max-w-md"
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--line)",
-                borderRadius: 10,
-                boxShadow:
-                  "0 24px 48px -12px rgba(16, 32, 31, 0.4), 0 8px 16px -8px rgba(16, 32, 31, 0.2)",
-                maxWidth: 480,
-                width: "100%",
-                padding: 20,
-                position: "relative",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                className="icon-btn"
-                onClick={() => setEditLab(null)}
-                aria-label="Tutup"
-                style={{
-                  position: "absolute",
-                  top: 10,
-                  right: 12,
-                }}
-              >
-                <Icon name="close" size={16} />
-              </button>
-              <div>
-                <h3 className="panel-title" style={{ margin: 0 }}>
-                  Ubah {editLab.kode}
-                </h3>
-                <p className="card-note">Kode lab dapat diubah, namun pastikan kode baru belum digunakan oleh lab lain.</p>
-              </div>
-              {editMsg && (
-                <div className={`alert alert-${editMsg.type}`} role="status" style={{ marginBottom: 10 }}>
-                  {editMsg.text}
-                </div>
-              )}
-              <form onSubmit={saveEdit} className="form-row" style={{ marginTop: 14 }}>
-                <div className="field">
-                  <label htmlFor="edit-kode">Kode lab</label>
-                  <input id="edit-kode" className="input" value={editForm.kode} onChange={(e) => setEditForm({ ...editForm, kode: e.target.value })} required />
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-nama">Nama</label>
-                  <input id="edit-nama" className="input" value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} required />
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-kapasitas">Kapasitas</label>
-                  <input id="edit-kapasitas" className="input" type="number" min={1} value={editForm.kapasitas} onChange={(e) => setEditForm({ ...editForm, kapasitas: e.target.value })} required />
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-lokasi">Lokasi</label>
-                  <input id="edit-lokasi" className="input" value={editForm.lokasi} onChange={(e) => setEditForm({ ...editForm, lokasi: e.target.value })} required />
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-foto">Foto lab</label>
-                  <input id="edit-foto" type="file" accept="image/*" onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) setEditForm({ ...editForm, _fotoFile: file });
-                  }} />
-                  {editForm._fotoFile && (
-                    <p className="field-hint" style={{ marginTop: 4 }}>{editForm._fotoFile.name} · {(editForm._fotoFile.size / 1024).toFixed(1)} KB</p>
-                  )}
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-status">Status</label>
-                  <select id="edit-status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
-                    <option value="AKTIF">Aktif</option>
-                    <option value="NONAKTIF">Nonaktif</option>
-                  </select>
-                </div>
-                <div className="field" style={{ justifyContent: "flex-end" }}>
-                  <button className="btn" type="submit">
-                    Simpan perubahan
-                  </button>
-                </div>
-              </form>
+        <Modal
+          open
+          onClose={() => setEditLab(null)}
+          title={`Ubah ${editLab.kode}`}
+          eyebrow="Data lab"
+          subtitle="Kode lab dapat diubah, namun pastikan kode baru belum digunakan oleh lab lain."
+          footer={
+            <button type="submit" form="lab-edit-form" className="btn">
+              Simpan perubahan
+            </button>
+          }
+        >
+          {editMsg && (
+            <div className={`alert alert-${editMsg.type}`} role="status" style={{ marginBottom: 12 }}>
+              {editMsg.text}
             </div>
-          </div>
-        </>
+          )}
+          <form id="lab-edit-form" onSubmit={saveEdit} className="form-row">
+            <div className="field">
+              <label htmlFor="edit-kode">Kode lab</label>
+              <input id="edit-kode" data-autofocus className="input" value={editForm.kode} onChange={(e) => setEditForm({ ...editForm, kode: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-nama">Nama</label>
+              <input id="edit-nama" className="input" value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-kapasitas">Kapasitas</label>
+              <input id="edit-kapasitas" className="input" type="number" min={1} value={editForm.kapasitas} onChange={(e) => setEditForm({ ...editForm, kapasitas: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-lokasi">Lokasi</label>
+              <input id="edit-lokasi" className="input" value={editForm.lokasi} onChange={(e) => setEditForm({ ...editForm, lokasi: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-foto">Foto lab</label>
+              <input id="edit-foto" type="file" accept="image/*" onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setEditForm({ ...editForm, _fotoFile: file });
+              }} />
+              {editForm._fotoFile && (
+                <p className="field-hint" style={{ marginTop: 4 }}>{editForm._fotoFile.name} · {(editForm._fotoFile.size / 1024).toFixed(1)} KB</p>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="edit-status">Status</label>
+              <select id="edit-status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+                <option value="AKTIF">Aktif</option>
+                <option value="NONAKTIF">Nonaktif</option>
+              </select>
+            </div>
+          </form>
+        </Modal>
       )}
+      {confirmDialog}
     </>
   );
 }

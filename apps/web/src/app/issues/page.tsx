@@ -1,8 +1,10 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, fileUrl, uploadFile, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal } from "@/components/Modal";
+import { Pagination } from "@/components/Pagination";
 
 const KATEGORI = [
   { value: "PERANGKAT", label: "Perangkat" },
@@ -56,6 +58,8 @@ export default function IssuesPage() {
   const [filterLab, setFilterLab] = useState("");
   const [filterUrgensi, setFilterUrgensi] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [form, setForm] = useState<any>(EMPTY);
   const [showForm, setShowForm] = useState(false);
@@ -64,6 +68,7 @@ export default function IssuesPage() {
   const [pjId, setPjId] = useState("");
   const [detail, setDetail] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailReqRef = useRef(0);
   const [loading, setLoading] = useState(true);
 
   const isCoord = me && ["COORDINATOR", "ADMIN_SYSTEM"].includes(me.role);
@@ -109,7 +114,7 @@ export default function IssuesPage() {
     return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
-  const visible = useMemo(() => {
+  const filteredVisible = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return issues;
     return issues.filter(
@@ -121,6 +126,17 @@ export default function IssuesPage() {
         i.namaPelapor?.toLowerCase().includes(q),
     );
   }, [issues, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredVisible.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const visible = useMemo(
+    () => filteredVisible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filteredVisible, currentPage, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterStatus, filterLab, filterUrgensi, search]);
 
   const counts = useMemo(() => {
     const open = issues.filter((i) => !["SELESAI", "DITOLAK"].includes(i.status));
@@ -163,14 +179,23 @@ export default function IssuesPage() {
   }
 
   async function openDetail(id: string) {
+    const req = ++detailReqRef.current;
     setDetailLoading(true);
+    setDetail(null);
     try {
-      setDetail(await api<any>(`/issues/${id}`));
+      const data = await api<any>(`/issues/${id}`);
+      if (req === detailReqRef.current) setDetail(data);
     } catch (err: any) {
-      setMsg({ type: "danger", text: err.message });
+      if (req === detailReqRef.current) setMsg({ type: "danger", text: err.message });
     } finally {
-      setDetailLoading(false);
+      if (req === detailReqRef.current) setDetailLoading(false);
     }
+  }
+
+  function closeDetail() {
+    detailReqRef.current += 1;
+    setDetail(null);
+    setDetailLoading(false);
   }
 
   async function verify(id: string) {
@@ -183,6 +208,7 @@ export default function IssuesPage() {
       setVerifyId(null);
       setPjId("");
       setMsg({ type: "success", text: "Tiket diverifikasi dan penanggung jawab diberi tahu." });
+      if (detail?.id === id) openDetail(id);
       load();
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
@@ -213,7 +239,7 @@ export default function IssuesPage() {
 
   function nextAction(iss: any) {
     if (!isCoord) return null;
-    if (iss.status === "BARU") return { label: "Verifikasi", run: () => setVerifyId(iss.id) };
+    if (iss.status === "BARU") return { label: "Verifikasi", run: () => { setPjId(""); setVerifyId(iss.id); } };
     if (iss.status === "DIVERIFIKASI") return { label: "Mulai tangani", run: () => updateStatus(iss.id, "DALAM_PENANGANAN") };
     if (iss.status === "DALAM_PENANGANAN") return { label: "Tandai selesai", run: () => updateStatus(iss.id, "SELESAI") };
     return null;
@@ -229,8 +255,8 @@ export default function IssuesPage() {
           </p>
         </div>
         <div className="page-actions">
-          <button className="btn" onClick={() => setShowForm((v) => !v)}>
-            <Icon name={showForm ? "close" : "plus"} size={16} /> {showForm ? "Tutup form" : "Lapor kendala"}
+          <button className="btn" onClick={() => setShowForm(true)}>
+            <Icon name="plus" size={16} /> Lapor kendala
           </button>
         </div>
       </div>
@@ -273,19 +299,32 @@ export default function IssuesPage() {
       </div>
 
       {showForm && (
-        <div className="card reveal" style={{ marginBottom: 16 }}>
-          <div className="card-head">
-            <div>
-              <h2 className="card-title">Laporan baru</h2>
-              <p className="card-note">Sertakan lokasi dan gejala yang terlihat agar penanganan lebih cepat.</p>
-            </div>
-            <span className="badge badge-plain">tiket otomatis</span>
-          </div>
-          <form onSubmit={create} className="form-grid">
-            <div className="form-row">
-              <div className="field">
-                <label htmlFor="i-lab">Lab</label>
-                <select id="i-lab" value={form.labId} onChange={(e) => setForm({ ...form, labId: e.target.value, itemId: "" })} required>
+        <Modal
+          open
+          onClose={() => setShowForm(false)}
+          title="Laporan baru"
+          eyebrow="Tiket otomatis"
+          subtitle="Sertakan lokasi dan gejala yang terlihat agar penanganan lebih cepat."
+          size="lg"
+          footer={
+            <button type="submit" form="issue-form" className="btn" disabled={uploading}>
+              <Icon name="issue" size={15} /> Kirim laporan
+            </button>
+          }
+        >
+          <form id="issue-form" onSubmit={create}>
+            <div className="ui-modal-section">
+              <span className="ui-modal-section-title">Data laporan</span>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="i-lab">Lab</label>
+                <select
+                  id="i-lab"
+                  data-autofocus
+                  className="ui-modal-input"
+                  value={form.labId}
+                  onChange={(e) => setForm({ ...form, labId: e.target.value, itemId: "" })}
+                  required
+                >
                   <option value="">Pilih lab</option>
                   {labs.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -294,9 +333,14 @@ export default function IssuesPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="i-kategori">Kategori</label>
-                <select id="i-kategori" value={form.kategori} onChange={(e) => setForm({ ...form, kategori: e.target.value })}>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="i-kategori">Kategori</label>
+                <select
+                  id="i-kategori"
+                  className="ui-modal-input"
+                  value={form.kategori}
+                  onChange={(e) => setForm({ ...form, kategori: e.target.value })}
+                >
                   {KATEGORI.map((k) => (
                     <option key={k.value} value={k.value}>
                       {k.label}
@@ -304,9 +348,14 @@ export default function IssuesPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="i-urgensi">Urgensi</label>
-                <select id="i-urgensi" value={form.urgensi} onChange={(e) => setForm({ ...form, urgensi: e.target.value })}>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="i-urgensi">Urgensi</label>
+                <select
+                  id="i-urgensi"
+                  className="ui-modal-input"
+                  value={form.urgensi}
+                  onChange={(e) => setForm({ ...form, urgensi: e.target.value })}
+                >
                   {URGENSI.map((u) => (
                     <option key={u.value} value={u.value}>
                       {u.label} — {u.note}
@@ -314,68 +363,72 @@ export default function IssuesPage() {
                   ))}
                 </select>
               </div>
-            </div>
-
-            {isCoord && (
-              <div className="field">
-                <label htmlFor="i-item">Item inventaris terkait (opsional)</label>
-                <select id="i-item" value={form.itemId} onChange={(e) => setForm({ ...form, itemId: e.target.value })}>
-                  <option value="">Tidak terkait item tertentu</option>
-                  {items
-                    .filter((it) => !form.labId || it.labId === form.labId)
-                    .map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.kodeAset} — {it.nama}
-                      </option>
-                    ))}
-                </select>
-                <p className="field-hint">Item yang dipilih akan ditandai rusak dan tertaut ke tiket ini.</p>
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="i-deskripsi">Deskripsi kendala</label>
-              <textarea
-                id="i-deskripsi"
-                rows={3}
-                placeholder="Contoh: PC nomor 12 tidak menyala setelah listrik padam. Lampu indikator depan mati."
-                value={form.deskripsi}
-                onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="i-foto">Foto pendukung (opsional)</label>
-              <input id="i-foto" className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} disabled={uploading} />
-              <p className="field-hint">{uploading ? "Mengunggah…" : "PNG, JPG, atau WEBP. Maksimal 10 MB."}</p>
-              {form.fotoUrls.length > 0 && (
-                <div className="chip-row">
-                  {form.fotoUrls.map((url: string) => (
-                    <span key={url} className="chip">
-                      <Icon name="check" size={12} /> {url.split("/").pop()}
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ minHeight: 20, padding: "0 2px" }}
-                        onClick={() => setForm((prev: any) => ({ ...prev, fotoUrls: prev.fotoUrls.filter((u: string) => u !== url) }))}
-                        aria-label="Hapus foto"
-                      >
-                        <Icon name="close" size={12} />
-                      </button>
-                    </span>
-                  ))}
+              {isCoord && (
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="i-item">Item inventaris terkait (opsional)</label>
+                  <select
+                    id="i-item"
+                    className="ui-modal-input"
+                    value={form.itemId}
+                    onChange={(e) => setForm({ ...form, itemId: e.target.value })}
+                  >
+                    <option value="">Tidak terkait item tertentu</option>
+                    {items
+                      .filter((it) => !form.labId || it.labId === form.labId)
+                      .map((it) => (
+                        <option key={it.id} value={it.id}>
+                          {it.kodeAset} — {it.nama}
+                        </option>
+                      ))}
+                  </select>
+                  <p className="ui-modal-hint">Item yang dipilih akan ditandai rusak dan tertaut ke tiket ini.</p>
                 </div>
               )}
-            </div>
-
-            <div>
-              <button className="btn" type="submit" disabled={uploading}>
-                <Icon name="issue" size={15} /> Kirim laporan
-              </button>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="i-deskripsi">Deskripsi kendala</label>
+                <textarea
+                  id="i-deskripsi"
+                  className="ui-modal-input"
+                  rows={3}
+                  placeholder="Contoh: PC nomor 12 tidak menyala setelah listrik padam. Lampu indikator depan mati."
+                  value={form.deskripsi}
+                  onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="i-foto">Foto pendukung (opsional)</label>
+                <input
+                  id="i-foto"
+                  className="ui-modal-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={onPhoto}
+                  disabled={uploading}
+                />
+                <p className="ui-modal-hint">{uploading ? "Mengunggah…" : "PNG, JPG, atau WEBP. Maksimal 10 MB."}</p>
+                {form.fotoUrls.length > 0 && (
+                  <div className="chip-row">
+                    {form.fotoUrls.map((url: string) => (
+                      <span key={url} className="chip">
+                        <Icon name="check" size={12} /> {url.split("/").pop()}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ minHeight: 20, padding: "0 2px" }}
+                          onClick={() => setForm((prev: any) => ({ ...prev, fotoUrls: prev.fotoUrls.filter((u: string) => u !== url) }))}
+                          aria-label="Hapus foto"
+                        >
+                          <Icon name="close" size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       <div className="card" style={{ padding: "14px 16px", marginBottom: 16 }}>
@@ -519,21 +572,46 @@ export default function IssuesPage() {
         </table>
       </div>
 
+      {!loading && filteredVisible.length > pageSize && (
+        <Pagination
+          total={filteredVisible.length}
+          page={currentPage}
+          pageSize={pageSize}
+          onChange={(nextPage, nextSize) => {
+            setPage(nextPage);
+            setPageSize(nextSize);
+          }}
+        />
+      )}
+
       {verifyId && (
-        <div className="panel" style={{ borderColor: "#e5bdb8", background: "var(--danger-050)" }}>
-          <div className="card-head">
-            <div>
-              <h3 className="panel-title" style={{ margin: 0 }}>
-                Verifikasi tiket
-              </h3>
-              <p className="card-note">Tentukan penanggung jawab agar tiket masuk ke daftar kerja.</p>
-            </div>
-            <button className="icon-btn" onClick={() => { setVerifyId(null); setPjId(""); }} aria-label="Tutup">
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <select className="input" style={{ maxWidth: 320 }} value={pjId} onChange={(e) => setPjId(e.target.value)}>
+        <Modal
+          open
+          onClose={() => { setVerifyId(null); setPjId(""); }}
+          title="Verifikasi tiket"
+          eyebrow="Penanganan kendala"
+          subtitle="Tentukan penanggung jawab agar tiket masuk ke daftar kerja."
+          size="sm"
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => { setVerifyId(null); setPjId(""); }}>
+                Batal
+              </button>
+              <button type="button" className="btn" onClick={() => verify(verifyId)} disabled={!pjId}>
+                Verifikasi
+              </button>
+            </>
+          }
+        >
+          <div className="ui-modal-field">
+            <label className="ui-modal-label" htmlFor="i-pj">Penanggung jawab</label>
+            <select
+              id="i-pj"
+              data-autofocus
+              className="ui-modal-input"
+              value={pjId}
+              onChange={(e) => setPjId(e.target.value)}
+            >
               <option value="">Pilih penanggung jawab</option>
               {users
                 .filter((u) => ["COORDINATOR", "ADMIN_SYSTEM"].includes(u.role))
@@ -543,44 +621,66 @@ export default function IssuesPage() {
                   </option>
                 ))}
             </select>
-            <button className="btn" onClick={() => verify(verifyId)} disabled={!pjId}>
-              Verifikasi
-            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {(detail || detailLoading) && (
-        <div className="panel reveal">
+        <Modal
+          open
+          onClose={closeDetail}
+          title={detail ? `${detail.nomorTiket} · ${detail.deskripsi}` : "Memuat tiket"}
+          eyebrow="Detail kendala"
+          subtitle={
+            detail
+              ? `${detail.lab?.kode || "Lab"} · ${detail.pelapor?.nama || detail.namaPelapor || "Pelapor publik"} · dibuat ${fmtDate(detail.createdAt)} · tenggat ${fmtDate(detail.dueAt)}`
+              : "Mengambil data tiket…"
+          }
+          size="lg"
+          footer={
+            <>
+              {detail && isCoord && detail.status === "BARU" && (
+                <button type="button" className="btn" onClick={() => { setPjId(""); setVerifyId(detail.id); }}>
+                  Verifikasi
+                </button>
+              )}
+              {detail && isCoord && detail.status === "DIVERIFIKASI" && (
+                <button type="button" className="btn" onClick={() => updateStatus(detail.id, "DALAM_PENANGANAN")}>
+                  Mulai tangani
+                </button>
+              )}
+              {detail && isCoord && detail.status === "DALAM_PENANGANAN" && (
+                <button type="button" className="btn" onClick={() => updateStatus(detail.id, "SELESAI")}>
+                  Tandai selesai
+                </button>
+              )}
+              {detail && detail.status === "SELESAI" && detail.pelapor?.email === me?.email && (
+                <button type="button" className="btn btn-secondary" onClick={() => reopen(detail.id)}>
+                  Buka kembali
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary" onClick={closeDetail}>
+                Tutup
+              </button>
+            </>
+          }
+        >
           {detailLoading && !detail ? (
             <div className="skeleton" style={{ height: 60 }} />
           ) : (
             <>
-              <div className="card-head">
-                <div>
-                  <h3 className="panel-title" style={{ margin: 0 }}>
-                    {detail.nomorTiket} · {detail.deskripsi}
-                  </h3>
-                  <p className="card-note">
-                    {detail.lab?.kode} · {detail.pelapor?.nama || detail.namaPelapor || "Pelapor publik"} · dibuat {fmtDate(detail.createdAt)} · tenggat {fmtDate(detail.dueAt)}
-                  </p>
-                  {!detail.pelapor && detail.namaPelapor && (
-                    <p className="card-note">
-                      Pelapor publik: NIM {detail.nim || "-"} · dilaporkan{" "}
-                      {new Date(detail.createdAt).toLocaleString("id-ID", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  )}
-                </div>
-                <button className="icon-btn" onClick={() => setDetail(null)} aria-label="Tutup detail">
-                  <Icon name="close" size={16} />
-                </button>
-              </div>
+              {!detail.pelapor && detail.namaPelapor && (
+                <p className="ui-modal-hint">
+                  Pelapor publik: NIM {detail.nim || "-"} · dilaporkan{" "}
+                  {new Date(detail.createdAt).toLocaleString("id-ID", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              )}
 
               <div className="form-row" style={{ marginBottom: 14 }}>
                 <div>
@@ -624,32 +724,9 @@ export default function IssuesPage() {
                 ))}
                 {(detail.history || []).length === 0 && <li style={{ fontSize: 15, color: "var(--ink-soft)" }}>Belum ada riwayat.</li>}
               </ol>
-
-              <div className="table-actions" style={{ marginTop: 14 }}>
-                {isCoord && detail.status === "BARU" && (
-                  <button className="btn btn-sm" onClick={() => { setVerifyId(detail.id); setDetail(null); }}>
-                    Verifikasi
-                  </button>
-                )}
-                {isCoord && detail.status === "DIVERIFIKASI" && (
-                  <button className="btn btn-sm" onClick={() => updateStatus(detail.id, "DALAM_PENANGANAN")}>
-                    Mulai tangani
-                  </button>
-                )}
-                {isCoord && detail.status === "DALAM_PENANGANAN" && (
-                  <button className="btn btn-sm" onClick={() => updateStatus(detail.id, "SELESAI")}>
-                    Tandai selesai
-                  </button>
-                )}
-                {detail.status === "SELESAI" && detail.pelapor?.email === me?.email && (
-                  <button className="btn btn-secondary btn-sm" onClick={() => reopen(detail.id)}>
-                    Buka kembali
-                  </button>
-                )}
-              </div>
             </>
           )}
-        </div>
+        </Modal>
       )}
     </>
   );

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
+import { Pagination } from "@/components/Pagination";
+import { Modal } from "@/components/Modal";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -52,6 +54,9 @@ export default function StaffPage() {
   const [editSesi, setEditSesi] = useState<SesiRow | null>(null);
   const [pengampuId, setPengampuId] = useState("");
   const [asistenIds, setAsistenIds] = useState<string[]>([]);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
 
   /* Edit user (instruktur / asisten) popup */
@@ -190,6 +195,30 @@ export default function StaffPage() {
   const totalSesi = flatRows.length;
   const totalAsisten = new Set(flatRows.flatMap((r) => r.asisten.map((a) => a.id))).size;
   const unassigned = flatRows.filter((r) => r.instrukturId === UNASSIGNED).length;
+  const columnCount = isCoord ? 6 : 5;
+  const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const visibleGroups = useMemo(
+    () => groups.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [groups, currentPage, pageSize]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, filterStaff]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  function toggleGroup(id: string) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function openEditSesi(s: SesiRow) {
     setEditSesi(s);
@@ -422,20 +451,19 @@ export default function StaffPage() {
                 <th>Hari &amp; jam</th>
                 <th>Lab</th>
                 <th>Asisten dosen</th>
-                <th>NIM asisten</th>
                 {isCoord && <th style={{ width: 90 }}>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: 40 }}>
+                  <td colSpan={columnCount} style={{ padding: 40 }}>
                     <div className="skeleton" style={{ height: 40 }} />
                   </td>
                 </tr>
               ) : groups.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={columnCount}>
                     <div className="staff-empty">
                       <div className="staff-empty-icon">
                         <Icon name="users" size={28} />
@@ -448,20 +476,30 @@ export default function StaffPage() {
                   </td>
                 </tr>
               ) : (
-                groups.map((inst) => (
+                visibleGroups.map((inst) => (
                   <Fragment key={inst.id}>
                     {/* Instructor group header */}
-                    <tr className="staff-inst-head">
-                      <td colSpan={7}>
+                    <tr className={`staff-inst-head ${inst.id === UNASSIGNED ? "is-unassigned" : ""}`}>
+                      <td colSpan={columnCount}>
                         <div className="staff-inst-meta">
+                          <button
+                            type="button"
+                            className="staff-group-toggle"
+                            onClick={() => toggleGroup(inst.id)}
+                            aria-expanded={!collapsedGroups.has(inst.id)}
+                            aria-label={`${collapsedGroups.has(inst.id) ? "Buka" : "Ciutkan"} grup ${inst.nama}`}
+                          >
+                            <Icon name="chevron" size={14} />
+                          </button>
                           <div className="staff-inst-avatar">{initials(inst.nama)}</div>
                           <div className="staff-inst-info">
                             <span className="staff-inst-name">{inst.nama}</span>
                             {inst.email && <span className="staff-inst-email">{inst.email}</span>}
                             {inst.nim && <span className="staff-inst-nim">NIM: {inst.nim}</span>}
                           </div>
+                          {inst.id === UNASSIGNED && <span className="badge badge-warning">Perlu penugasan</span>}
                           <span className="staff-inst-count">{inst.rows.length} sesi</span>
-                          {isCoord && (
+                          {isCoord && inst.id !== UNASSIGNED && (
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
@@ -482,7 +520,7 @@ export default function StaffPage() {
                       </td>
                     </tr>
                     {/* Session rows */}
-                    {inst.rows.map((r) => (
+                    {!collapsedGroups.has(inst.id) && inst.rows.map((r) => (
                       <tr key={r.id} className="staff-sesi-row">
                         <td>
                           <div style={{ fontWeight: 600 }}>{r.nama}</div>
@@ -538,7 +576,7 @@ export default function StaffPage() {
                                       }}
                                       aria-label={`Edit ${a.nama}`}
                                     >
-                                      ✎
+                                      <Icon name="edit" size={13} />
                                     </button>
                                   )}
                                 </Fragment>
@@ -546,17 +584,6 @@ export default function StaffPage() {
                             </div>
                           ) : (
                             <span style={{ color: "var(--ink-soft)", fontSize: 12.5 }}>Belum ada</span>
-                          )}
-                        </td>
-                        <td>
-                          {r.asisten.length > 0 ? (
-                            r.asisten.map((a) => (
-                              <span key={a.id} style={{ display: "block", fontSize: 11, color: "var(--ink-soft)", marginTop: 2 }}>
-                                {a.nim || "—"}
-                              </span>
-                            ))
-                          ) : (
-                            <span style={{ color: "var(--ink-soft)", fontSize: 12.5 }}>{"—"}</span>
                           )}
                         </td>
                         {isCoord && (
@@ -574,169 +601,145 @@ export default function StaffPage() {
             </tbody>
           </table>
         </div>
+        {groups.length > pageSize && (
+          <div className="staff-pagination">
+            <Pagination
+              total={groups.length}
+              page={currentPage}
+              pageSize={pageSize}
+              onChange={(nextPage, nextSize) => {
+                setPage(nextPage);
+                setPageSize(nextSize);
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {editSesi && isCoord && (
-        <div className="staff-modal-backdrop" onClick={() => setEditSesi(null)}>
-          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="staff-modal-head">
-              <div>
-                <h3 className="staff-modal-title">Atur Penugasan</h3>
-                <p className="staff-modal-sub">
-                  {editSesi.nama} ({editSesi.kelas}) &middot; {editSesi.labKode} &middot; {HARI[editSesi.hari]} &middot; {editSesi.jamMulai}-{editSesi.jamSelesai}
-                </p>
-              </div>
-              <button
-                className="staff-modal-close"
-                onClick={() => setEditSesi(null)}
-                aria-label="Tutup"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-            <div className="staff-modal-body">
-              <div className="staff-modal-section">
-                <span className="staff-modal-section-title">Instruktur (Pengampu)</span>
-                <div className="staff-modal-field">
-                  <select
-                    id="edit-pengampu"
-                    className="staff-modal-input"
-                    value={pengampuId}
-                    onChange={(e) => setPengampuId(e.target.value)}
-                  >
-                    <option value="">Belum ditentukan</option>
-                    {instructors.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.nama}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="staff-modal-section">
-                <span className="staff-modal-section-title">Asisten Dosen</span>
-                <div className="staff-modal-field">
-                  <label className="staff-modal-label">Pilih satu atau lebih asisten</label>
-                  <div className="chip-row" style={{ marginTop: 8 }}>
-                    {assistants.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        className={`chip ${asistenIds.includes(u.id) ? "is-active" : ""}`}
-                        onClick={() => toggleAsisten(u.id)}
-                        aria-pressed={asistenIds.includes(u.id)}
-                      >
-                        {asistenIds.includes(u.id) && <Icon name="check" size={12} />} {u.nama}
-                      </button>
-                    ))}
-                    {assistants.length === 0 && (
-                      <span className="field-hint">Belum ada akun dengan sub-peran asisten dosen.</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="staff-modal-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setEditSesi(null)}
-              >
+        <Modal
+          open
+          onClose={() => setEditSesi(null)}
+          title="Atur Penugasan"
+          eyebrow="Penugasan sesi"
+          subtitle={`${editSesi.nama} (${editSesi.kelas}) · ${editSesi.labKode} · ${HARI[editSesi.hari]} · ${editSesi.jamMulai}-${editSesi.jamSelesai}`}
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditSesi(null)}>
                 Batal
               </button>
               <button type="button" className="btn" onClick={saveSesi}>
                 Simpan penugasan
               </button>
+            </>
+          }
+        >
+          <div className="ui-modal-section">
+            <span className="ui-modal-section-title">Instruktur (Pengampu)</span>
+            <div className="ui-modal-field">
+              <label className="ui-modal-label" htmlFor="edit-pengampu">Pilih instruktur pengampu</label>
+              <select
+                id="edit-pengampu"
+                data-autofocus
+                className="ui-modal-input"
+                value={pengampuId}
+                onChange={(e) => setPengampuId(e.target.value)}
+              >
+                <option value="">Belum ditentukan</option>
+                {instructors.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nama}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
+          <div className="ui-modal-section">
+            <span className="ui-modal-section-title">Asisten Dosen</span>
+            <div className="ui-modal-field">
+              <span className="ui-modal-label">Pilih satu atau lebih asisten</span>
+              <div className="chip-row" style={{ marginTop: 8 }}>
+                {assistants.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    className={`chip ${asistenIds.includes(u.id) ? "is-active" : ""}`}
+                    onClick={() => toggleAsisten(u.id)}
+                    aria-pressed={asistenIds.includes(u.id)}
+                  >
+                    {asistenIds.includes(u.id) && <Icon name="check" size={12} />} {u.nama}
+                  </button>
+                ))}
+                {assistants.length === 0 && (
+                  <span className="ui-modal-hint">Belum ada akun dengan sub-peran asisten dosen.</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Popup: edit data instruktur / asisten dosen */}
       {editUserOpen && editUser && (
-        <div className="staff-modal-backdrop" onClick={() => setEditUserOpen(false)}>
-          <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="staff-modal-head">
-              <div>
-                <h3 className="staff-modal-title">
-                  Edit Data {editUser.subRoles?.includes("ASISTEN_DOSEN") ? "Asisten Dosen" : "Instruktur"}
-                </h3>
-                <p className="staff-modal-sub">{editUser.email}</p>
-              </div>
-              <button
-                className="staff-modal-close"
-                onClick={() => setEditUserOpen(false)}
-                aria-label="Tutup"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-            <div className="staff-modal-body">
-              <div className="staff-modal-section">
-                <span className="staff-modal-section-title">
-                  Data Diri
-                </span>
-                <div className="staff-modal-field">
-                  <label className="staff-modal-label" htmlFor="edit-nama">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    id="edit-nama"
-                    className="staff-modal-input"
-                    value={editUserForm.nama}
-                    onChange={(e) => setEditUserForm({ ...editUserForm, nama: e.target.value })}
-                  />
-                </div>
-                <div className="staff-modal-field">
-                  <label className="staff-modal-label" htmlFor="edit-email">
-                    Email
-                  </label>
-                  <input
-                    id="edit-email"
-                    className="staff-modal-input"
-                    type="email"
-                    value={editUserForm.email}
-                    onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
-                  />
-                </div>
-              </div>
-              {editUser.subRoles?.includes("ASISTEN_DOSEN") && (
-                <div className="staff-modal-section">
-                  <span className="staff-modal-section-title">
-                    NIM Asisten
-                  </span>
-                  <div className="staff-modal-field">
-                    <label className="staff-modal-label" htmlFor="edit-nim">
-                      NIM (Nomor Induk Mahasiswa)
-                    </label>
-                    <input
-                      id="edit-nim"
-                      className="staff-modal-input"
-                      placeholder="Contoh: 2306114"
-                      value={editUserForm.nim}
-                      onChange={(e) => setEditUserForm({ ...editUserForm, nim: e.target.value })}
-                    />
-                    <p className="staff-modal-hint">
-                      NIM digunakan untuk identifikasi asisten dosen pada jadwal praktikum.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="staff-modal-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setEditUserOpen(false)}
-              >
+        <Modal
+          open
+          onClose={() => setEditUserOpen(false)}
+          title={`Edit Data ${editUser.subRoles?.includes("ASISTEN_DOSEN") ? "Asisten Dosen" : "Instruktur"}`}
+          eyebrow="Data staf"
+          subtitle={editUser.email}
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditUserOpen(false)}>
                 Batal
               </button>
-              <button type="submit" className="btn" onClick={(e) => { e.preventDefault(); saveEditUser(); }}>
+              <button type="button" className="btn" onClick={saveEditUser}>
                 Simpan
               </button>
+            </>
+          }
+        >
+          <div className="ui-modal-section">
+            <span className="ui-modal-section-title">Data Diri</span>
+            <div className="ui-modal-field">
+              <label className="ui-modal-label" htmlFor="edit-nama">Nama Lengkap</label>
+              <input
+                id="edit-nama"
+                data-autofocus
+                className="ui-modal-input"
+                value={editUserForm.nama}
+                onChange={(e) => setEditUserForm({ ...editUserForm, nama: e.target.value })}
+              />
+            </div>
+            <div className="ui-modal-field">
+              <label className="ui-modal-label" htmlFor="edit-email">Email</label>
+              <input
+                id="edit-email"
+                className="ui-modal-input"
+                type="email"
+                value={editUserForm.email}
+                onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
+              />
             </div>
           </div>
-        </div>
+          {editUser.subRoles?.includes("ASISTEN_DOSEN") && (
+            <div className="ui-modal-section">
+              <span className="ui-modal-section-title">NIM Asisten</span>
+              <div className="ui-modal-field">
+                <label className="ui-modal-label" htmlFor="edit-nim">NIM (Nomor Induk Mahasiswa)</label>
+                <input
+                  id="edit-nim"
+                  className="ui-modal-input"
+                  placeholder="Contoh: 2306114"
+                  value={editUserForm.nim}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, nim: e.target.value })}
+                />
+                <p className="ui-modal-hint">
+                  NIM digunakan untuk identifikasi asisten dosen pada jadwal praktikum.
+                </p>
+              </div>
+            </div>
+          )}
+        </Modal>
       )}
     </>
   );

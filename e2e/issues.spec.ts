@@ -44,11 +44,11 @@ test.describe("Alur tiket kendala", () => {
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Detail" }).click();
 
-    const detail = page.locator(".panel").first();
+    const detail = page.getByRole("dialog").first();
     await expect(detail).toContainText(deskripsi);
     await detail.getByRole("button", { name: "Verifikasi", exact: true }).click();
 
-    const verify = page.locator(".panel").filter({ hasText: "Verifikasi tiket" });
+    const verify = page.getByRole("dialog", { name: "Verifikasi tiket", exact: true });
     await expect(verify).toBeVisible();
     await verify.locator("select").selectOption({ index: 1 });
     await verify.getByRole("button", { name: "Verifikasi", exact: true }).click();

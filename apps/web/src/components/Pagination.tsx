@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
 import { Icon } from "./Icon";
 
 type PaginationProps = {
@@ -20,6 +20,7 @@ export function Pagination({
 }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.max(1, Math.min(page, totalPages));
+  const pageSizeId = useId();
   const start = (currentPage - 1) * pageSize + 1;
   const end = Math.min(currentPage * pageSize, total);
   const hasPrev = currentPage > 1;
@@ -81,11 +82,11 @@ export function Pagination({
       </div>
 
       <div className="pagination-per-page">
-        <label htmlFor="page-size" className="visually-hidden">
+        <label htmlFor={pageSizeId} className="visually-hidden">
           Data per halaman
         </label>
         <select
-          id="page-size"
+          id={pageSizeId}
           value={pageSize}
           onChange={changePageSize}
           aria-label="Data per halaman"

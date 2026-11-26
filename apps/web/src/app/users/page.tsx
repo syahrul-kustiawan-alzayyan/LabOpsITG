@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal, useConfirm } from "@/components/Modal";
 import { downloadCsv } from "@/lib/export";
 
 const ROLES = [
@@ -39,6 +40,7 @@ export default function UsersPage() {
   const [resetUser, setResetUser] = useState<any>(null);
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,7 +123,12 @@ export default function UsersPage() {
   }
 
   async function deactivate(user: any) {
-    if (!window.confirm(`Nonaktifkan akun ${user.nama}? Pengguna langsung kehilangan akses.`)) return;
+    const ok = await confirm({
+      title: "Nonaktifkan akun",
+      message: `Nonaktifkan akun ${user.nama}? Pengguna langsung kehilangan akses.`,
+      confirmLabel: "Nonaktifkan",
+    });
+    if (!ok) return;
     try {
       await api(`/users/${user.id}/deactivate`, { method: "PATCH" });
       setMsg({ type: "success", text: `Akun ${user.nama} dinonaktifkan.` });
@@ -362,26 +369,33 @@ export default function UsersPage() {
       </div>
 
       {resetUser && (
-        <div className="panel reveal">
-          <div className="card-head">
-            <div>
-              <h3 className="panel-title" style={{ margin: 0 }}>
-                Reset kata sandi · {resetUser.nama}
-              </h3>
-              <p className="card-note">Sampaikan kata sandi baru secara langsung; sistem tidak mengirim email.</p>
-            </div>
-            <button className="icon-btn" onClick={() => { setResetUser(null); setNewPassword(""); }} aria-label="Tutup">
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input className="input" style={{ maxWidth: 280 }} type="password" placeholder="Kata sandi baru (min. 6 karakter)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-            <button className="btn" onClick={resetPassword} disabled={newPassword.length < 6}>
+        <Modal
+          open
+          onClose={() => { setResetUser(null); setNewPassword(""); }}
+          title={`Reset kata sandi · ${resetUser.nama}`}
+          eyebrow="Akun pengguna"
+          subtitle="Sampaikan kata sandi baru secara langsung; sistem tidak mengirim email."
+          footer={
+            <button type="button" className="btn" onClick={resetPassword} disabled={newPassword.length < 6}>
               Simpan sandi
             </button>
+          }
+        >
+          <div className="ui-modal-field">
+            <label className="ui-modal-label" htmlFor="reset-password">Kata sandi baru</label>
+            <input
+              id="reset-password"
+              data-autofocus
+              className="ui-modal-input"
+              type="password"
+              placeholder="Minimal 6 karakter"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
           </div>
-        </div>
+        </Modal>
       )}
+      {confirmDialog}
     </>
   );
 }

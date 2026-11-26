@@ -27,10 +27,13 @@ test.describe("Alur peminjaman lab", () => {
     await login(page, "koordinator");
     await page.goto("/bookings");
 
-    page.once("dialog", (dialog) => dialog.accept());
     const row = page.locator("table tbody tr", { hasText: keperluan }).first();
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Setujui" }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Setujui peminjaman");
+    await dialog.getByRole("button", { name: "Setujui" }).click();
 
     await expect(page.locator('.alert-success[role="status"]')).toContainText(/disetujui/i);
     await expect(page.locator("table tbody tr", { hasText: keperluan }).first()).toContainText("Disetujui");

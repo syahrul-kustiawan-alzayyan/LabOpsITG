@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal, useConfirm } from "@/components/Modal";
+import { Pagination } from "@/components/Pagination";
 import { downloadCsv } from "@/lib/export";
 
 const STATUS = ["DIAJUKAN", "DISETUJUI", "DITOLAK", "DIBATALKAN", "SELESAI"];
@@ -35,6 +37,8 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<any[]>([]);
   const [labs, setLabs] = useState<any[]>([]);
   const [filterStatus, setFilterStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [me, setMe] = useState<any>(null);
   const [form, setForm] = useState<any>(EMPTY);
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
@@ -44,6 +48,7 @@ export default function BookingsPage() {
   const [availability, setAvailability] = useState<{ ok: boolean; reason?: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   async function load() {
     setLoading(true);
@@ -130,7 +135,13 @@ export default function BookingsPage() {
   }
 
   async function approve(id: string) {
-    if (!window.confirm("Setujui pengajuan ini? Slot akan langsung dikunci.")) return;
+    const ok = await confirm({
+      title: "Setujui peminjaman",
+      message: "Setujui pengajuan ini? Slot akan langsung dikunci.",
+      confirmLabel: "Setujui",
+      tone: "default",
+    });
+    if (!ok) return;
     try {
       await api(`/bookings/${id}/approve`, { method: "PATCH" });
       setMsg({ type: "success", text: "Peminjaman disetujui." });
@@ -157,7 +168,12 @@ export default function BookingsPage() {
   }
 
   async function cancel(id: string) {
-    if (!window.confirm("Batalkan peminjaman ini?")) return;
+    const ok = await confirm({
+      title: "Batalkan peminjaman",
+      message: "Batalkan peminjaman ini?",
+      confirmLabel: "Batalkan",
+    });
+    if (!ok) return;
     try {
       await api(`/bookings/${id}/cancel`, { method: "PATCH" });
       setMsg({ type: "success", text: "Peminjaman dibatalkan." });
@@ -183,6 +199,17 @@ export default function BookingsPage() {
     for (const b of bookings) map[b.status] = (map[b.status] || 0) + 1;
     return map;
   }, [bookings]);
+
+  const totalPages = Math.max(1, Math.ceil(bookings.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const visibleBookings = useMemo(
+    () => bookings.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [bookings, currentPage, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterStatus]);
 
   return (
     <>
@@ -348,7 +375,7 @@ export default function BookingsPage() {
                 </td>
               </tr>
             ) : (
-              bookings.map((b) => (
+              visibleBookings.map((b) => (
                 <tr key={b.id}>
                   <td>
                     {b.peminjam?.nama || b.namaPeminjam || "-"}
@@ -400,22 +427,32 @@ export default function BookingsPage() {
         </table>
       </div>
 
+      {!loading && bookings.length > pageSize && (
+        <Pagination
+          total={bookings.length}
+          page={currentPage}
+          pageSize={pageSize}
+          onChange={(nextPage, nextSize) => {
+            setPage(nextPage);
+            setPageSize(nextSize);
+          }}
+        />
+      )}
+
       {detail && (
-        <div className="panel">
-          <div className="card-head">
-            <div>
-              <h3 className="panel-title" style={{ margin: 0 }}>
-                {detail.keperluan}
-              </h3>
-              <p className="card-note">
-                {detail.lab?.kode} · {new Date(detail.tanggal).toLocaleDateString("id-ID")} · {detail.jamMulai}–{detail.jamSelesai}
-              </p>
-            </div>
-            <button className="icon-btn" onClick={() => setDetail(null)} aria-label="Tutup detail">
-              <Icon name="close" size={16} />
+        <Modal
+          open
+          onClose={() => setDetail(null)}
+          title={detail.keperluan}
+          eyebrow="Detail peminjaman"
+          subtitle={`${detail.lab?.kode || "Lab"} · ${new Date(detail.tanggal).toLocaleDateString("id-ID")} · ${detail.jamMulai}–${detail.jamSelesai}`}
+          footer={
+            <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>
+              Tutup
             </button>
-          </div>
-          <div style={{ display: "grid", gap: 6, fontSize: 15.5 }}>
+          }
+        >
+          <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
             <div>
               <strong>Peminjam:</strong>{" "}
               {detail.peminjam
@@ -450,29 +487,48 @@ export default function BookingsPage() {
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
 
       {rejectId && (
-        <div className="panel" style={{ borderColor: "#e5bdb8", background: "var(--danger-050)" }}>
-          <h3 className="panel-title">Alasan penolakan</h3>
-          <textarea className="input" value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={3} placeholder="Jelaskan alasan agar peminjam dapat menyesuaikan." />
-          <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-            <button className="btn btn-danger btn-sm" onClick={() => reject(rejectId)}>
-              Kirim penolakan
-            </button>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setRejectId(null);
-                setAlasan("");
-              }}
-            >
-              Batal
-            </button>
+        <Modal
+          open
+          onClose={() => { setRejectId(null); setAlasan(""); }}
+          title="Alasan penolakan"
+          eyebrow="Keputusan peminjaman"
+          subtitle="Jelaskan alasan agar peminjam dapat menyesuaikan."
+          size="sm"
+          tone="danger"
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => { setRejectId(null); setAlasan(""); }}
+              >
+                Batal
+              </button>
+              <button type="button" className="btn btn-danger" onClick={() => reject(rejectId)}>
+                Kirim penolakan
+              </button>
+            </>
+          }
+        >
+          <div className="ui-modal-field">
+            <label className="ui-modal-label" htmlFor="reject-alasan">Alasan penolakan</label>
+            <textarea
+              id="reject-alasan"
+              data-autofocus
+              className="ui-modal-input"
+              value={alasan}
+              onChange={(e) => setAlasan(e.target.value)}
+              rows={3}
+              placeholder="Jelaskan alasan agar peminjam dapat menyesuaikan."
+            />
           </div>
-        </div>
+        </Modal>
       )}
+      {confirmDialog}
     </>
   );
 }

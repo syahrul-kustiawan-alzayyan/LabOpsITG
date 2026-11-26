@@ -6,6 +6,7 @@ import { api, uploadPublicFile } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { PublicShell } from "@/components/PublicShell";
 import { CopyCode } from "@/components/CopyCode";
+import { Modal } from "@/components/Modal";
 import { labDisplayName } from "@/lib/lab-label";
 
 const KATEGORI = [
@@ -66,6 +67,7 @@ export default function KendalaInfoPage() {
   const [statusResult, setStatusResult] = useState<any>(null);
   const [statusResultAll, setStatusResultAll] = useState<any[]>([]);
   const [statusError, setStatusError] = useState("");
+  const [statusOpen, setStatusOpen] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
 
   useEffect(() => {
@@ -108,7 +110,6 @@ export default function KendalaInfoPage() {
       setCreated(res);
       setForm({ ...EMPTY, labId: form.labId });
       setFotoUrls([]);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
     } finally {
@@ -120,6 +121,7 @@ export default function KendalaInfoPage() {
     e.preventDefault();
     setStatusError("");
     setStatusResult(null);
+    setStatusOpen(false);
     setStatusLoading(true);
     try {
       const q = new URLSearchParams();
@@ -141,8 +143,10 @@ export default function KendalaInfoPage() {
       const results = Array.isArray(res) ? res : [res];
       setStatusResult(results[0]);
       setStatusResultAll(results);
+      setStatusOpen(true);
     } catch (err: any) {
       setStatusError(err.message);
+      setStatusOpen(true);
     } finally {
       setStatusLoading(false);
     }
@@ -172,23 +176,26 @@ export default function KendalaInfoPage() {
         </div>
 
         {created && (
-          <div className="card" style={{ marginBottom: 18, borderColor: "var(--ok-050)" }}>
-            <div className="card-head" style={{ marginBottom: 10 }}>
-              <div>
-                <span className="badge badge-success">
-                  <Icon name="check" size={13} /> Laporan diterima
-                </span>
-                <h2 className="card-title" style={{ marginTop: 8 }}>
-                  Laporan Anda sudah masuk
-                </h2>
-                <p className="card-note">
-                  Waktu pelaporan tercatat otomatis: <strong>{fmtDateTime(created.createdAt)}</strong>.
-                  Koordinator laboratorium akan menindaklanjuti laporan ini.
-                </p>
-              </div>
-            </div>
+          <Modal
+            open
+            onClose={() => setCreated(null)}
+            title="Laporan Anda sudah masuk"
+            eyebrow="Laporan diterima"
+            subtitle={
+              <>
+                Waktu pelaporan tercatat otomatis: <strong>{fmtDateTime(created.createdAt)}</strong>.
+                Koordinator laboratorium akan menindaklanjuti laporan ini.
+              </>
+            }
+            size="sm"
+            footer={
+              <button type="button" className="btn" onClick={() => setCreated(null)}>
+                Tutup
+              </button>
+            }
+          >
             <CopyCode code={created.nomorTiket} label="Nomor tiket (referensi)" />
-          </div>
+          </Modal>
         )}
 
         <div className="split">
@@ -413,51 +420,68 @@ export default function KendalaInfoPage() {
                 </div>
               </form>
 
-              {statusError && (
-                <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
-                  {statusError}
-                </div>
-              )}
-
-              {statusResultAll && statusResultAll.length > 0 && (
-                <div className="status-result">
-                  {statusResultAll.length > 1 && (
-                    <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
-                      Ditemukan {statusResultAll.length} tiket untuk identitas Anda:
-                    </p>
-                  )}
-                  {statusResultAll.map((r) => (
-                    <div key={r.nomorTiket} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, marginBottom: 10, background: "var(--surface)" }}>
-                      <div className="status-result-head" style={{ marginBottom: 10 }}>
-                        <code className="code-value">{r.nomorTiket}</code>
-                        <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
-                          {STATUS_LABEL[r.status] || r.status}
-                        </span>
-                      </div>
-                      <dl className="status-list">
-                        <div>
-                          <dt>Kategori</dt>
-                          <dd>{r.kategori}</dd>
-                        </div>
-                        <div>
-                          <dt>Laboratorium</dt>
-                          <dd>{r.lab ? `${r.lab.kode} — ${r.lab.nama}` : "-"}</dd>
-                        </div>
-                        <div>
-                          <dt>Pelapor</dt>
-                          <dd>{r.namaPelapor || "-"} {r.nim ? `(NIM ${r.nim})` : ""} {r.email ? `· ${r.email}` : ""}</dd>
-                        </div>
-                        <div>
-                          <dt>Deskripsi</dt>
-                          <dd>{r.deskripsi}</dd>
-                        </div>
-                      </dl>
-                      <p className="field-hint" style={{ marginTop: 10 }}>
-                        Terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
-                      </p>
+              {statusOpen && (
+                <Modal
+                  open
+                  onClose={() => setStatusOpen(false)}
+                  title="Hasil pengecekan status"
+                  eyebrow="Status tiket kendala"
+                  subtitle={
+                    statusError
+                      ? "Periksa kembali data yang Anda masukkan."
+                      : statusResultAll.length > 1
+                        ? `Ditemukan ${statusResultAll.length} tiket untuk identitas Anda.`
+                        : "Berikut status tiket yang ditemukan."
+                  }
+                  size="lg"
+                  footer={
+                    <button type="button" className="btn" onClick={() => setStatusOpen(false)}>
+                      Tutup
+                    </button>
+                  }
+                >
+                  {statusError ? (
+                    <div className="alert alert-danger" role="status">
+                      {statusError}
                     </div>
-                  ))}
-                </div>
+                  ) : statusResultAll.length === 0 ? (
+                    <p className="ui-modal-hint">Tidak ada tiket yang cocok dengan data tersebut.</p>
+                  ) : (
+                    <div className="status-result">
+                      {statusResultAll.map((r) => (
+                        <div key={r.nomorTiket} className="ui-modal-result-card">
+                          <div className="status-result-head" style={{ marginBottom: 10 }}>
+                            <code className="code-value">{r.nomorTiket}</code>
+                            <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
+                              {STATUS_LABEL[r.status] || r.status}
+                            </span>
+                          </div>
+                          <dl className="status-list">
+                            <div>
+                              <dt>Kategori</dt>
+                              <dd>{r.kategori}</dd>
+                            </div>
+                            <div>
+                              <dt>Laboratorium</dt>
+                              <dd>{r.lab ? `${r.lab.kode} — ${r.lab.nama}` : "-"}</dd>
+                            </div>
+                            <div>
+                              <dt>Pelapor</dt>
+                              <dd>{r.namaPelapor || "-"} {r.nim ? `(NIM ${r.nim})` : ""} {r.email ? `· ${r.email}` : ""}</dd>
+                            </div>
+                            <div>
+                              <dt>Deskripsi</dt>
+                              <dd>{r.deskripsi}</dd>
+                            </div>
+                          </dl>
+                          <p className="field-hint" style={{ marginTop: 10 }}>
+                            Terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Modal>
               )}
             </div>
           </div>

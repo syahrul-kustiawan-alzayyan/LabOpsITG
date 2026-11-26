@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { Pagination } from "@/components/Pagination";
+import { Modal, useConfirm } from "@/components/Modal";
 import { labDisplayName } from "@/lib/lab-label";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -105,27 +106,19 @@ export default function CoursesPage() {
   >(null);
   const [kelasForm, setKelasForm] = useState<KelasForm>(emptyKelas());
   const [saving, setSaving] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const canManage = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
 
+  // Modal menangani Escape/stack/focus; hanya form edit inline yang perlu ditutup di sini.
   useEffect(() => {
-    if (!detailCourse && !kelasEditor && !editCourse) return;
+    if (!editCourse || detailCourse || kelasEditor) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Tutup lapisan paling atas lebih dulu
-      if (kelasEditor) {
-        setKelasEditor(null);
-        return;
-      }
-      if (editCourse) {
-        setEditCourse(null);
-        return;
-      }
-      if (detailCourse) setDetailCourse(null);
+      if (e.key === "Escape") setEditCourse(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [detailCourse, kelasEditor, editCourse]);
+  }, [editCourse, detailCourse, kelasEditor]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -309,7 +302,13 @@ export default function CoursesPage() {
 
   async function toggleStatus(course: any) {
     const next = course.status === "AKTIF" ? "NONAKTIF" : "AKTIF";
-    if (!window.confirm(`${next === "AKTIF" ? "Aktifkan" : "Nonaktifkan"} ${course.nama}?`)) return;
+    const ok = await confirm({
+      title: next === "AKTIF" ? "Aktifkan mata kuliah" : "Nonaktifkan mata kuliah",
+      message: `${next === "AKTIF" ? "Aktifkan" : "Nonaktifkan"} ${course.nama}?`,
+      confirmLabel: next === "AKTIF" ? "Aktifkan" : "Nonaktifkan",
+      tone: next === "AKTIF" ? "default" : "danger",
+    });
+    if (!ok) return;
     try {
       await api(`/courses/${course.id}`, { method: "PUT", body: { status: next } });
       setMsg({
@@ -323,7 +322,12 @@ export default function CoursesPage() {
   }
 
   async function remove(course: any) {
-    if (!window.confirm(`Hapus ${course.nama}? Seluruh kelas dan jadwalnya ikut dibatalkan.`)) return;
+    const ok = await confirm({
+      title: "Hapus mata kuliah",
+      message: `Hapus ${course.nama}? Seluruh kelas dan jadwalnya ikut dibatalkan.`,
+      confirmLabel: "Hapus mata kuliah",
+    });
+    if (!ok) return;
     try {
       await api(`/courses/${course.id}`, { method: "DELETE" });
       setMsg({ type: "success", text: `${course.nama} dihapus.` });
@@ -385,7 +389,12 @@ export default function CoursesPage() {
   }
 
   async function removeKelas(course: any, kelas: any) {
-    if (!window.confirm(`Hapus kelas ${kelas.kelas} dari ${course.nama}?`)) return;
+    const ok = await confirm({
+      title: "Hapus kelas",
+      message: `Hapus kelas ${kelas.kelas} dari ${course.nama}?`,
+      confirmLabel: "Hapus kelas",
+    });
+    if (!ok) return;
     try {
       await api(`/courses/${course.id}/kelas/${kelas.id}`, { method: "DELETE" });
       setMsg({ type: "success", text: `Kelas ${kelas.kelas} dihapus.` });
@@ -620,51 +629,33 @@ export default function CoursesPage() {
 
       {/* ================= KELAS EDITOR MODAL ================= */}
       {kelasEditor && canManage && (
-        <div
-          className="staff-modal-backdrop"
-          style={{ zIndex: 80 }}
-          onClick={() => setKelasEditor(null)}
-        >
-          <div
-            className="staff-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={kelasEditor.mode === "create" ? "Tambah kelas" : "Ubah kelas"}
-            style={{ maxWidth: 720, width: "100%", maxHeight: "92vh", overflow: "auto" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="card-head" style={{ padding: "18px 22px 0" }}>
-              <div>
-                <h3 className="btn btn-primary" style={{ margin: 0 }}>
-                  {kelasEditor.mode === "create" ? "Tambah kelas" : "Ubah kelas"} — {kelasEditor.course.nama}
-                </h3>
-                <p className="card-note">
-                  Kelas otomatis memakai dosen dan asisten dari mata kuliah. Perubahan jadwal dicek bentroknya.
-                </p>
-              </div>
-              <button className="icon-btn" onClick={() => setKelasEditor(null)} aria-label="Tutup">
-                <Icon name="close" size={15} />
+        <Modal
+          open
+          onClose={() => setKelasEditor(null)}
+          title={`${kelasEditor.mode === "create" ? "Tambah kelas" : "Ubah kelas"} — ${kelasEditor.course.nama}`}
+          eyebrow="Kelas & jadwal"
+          subtitle="Kelas otomatis memakai dosen dan asisten dari mata kuliah. Perubahan jadwal dicek bentroknya."
+          size="lg"
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setKelasEditor(null)}>
+                Batal
               </button>
-            </div>
-
-            <form onSubmit={saveKelas} style={{ padding: "4px 22px 22px" }}>
-              <KelasFields
-                value={kelasForm}
-                labs={labs}
-                idPrefix="kelas-edit"
-                onChange={(patch) => setKelasForm({ ...kelasForm, ...patch })}
-              />
-              <div className="card-actions" style={{ marginTop: 18 }}>
-                <button className="btn btn-primary" type="submit" disabled={saving}>
-                  {saving ? "Menyimpan..." : "Simpan kelas"}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setKelasEditor(null)}>
-                  Batal
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <button type="submit" form="kelas-edit-form" className="btn" disabled={saving}>
+                {saving ? "Menyimpan..." : "Simpan kelas"}
+              </button>
+            </>
+          }
+        >
+          <form id="kelas-edit-form" onSubmit={saveKelas}>
+            <KelasFields
+              value={kelasForm}
+              labs={labs}
+              idPrefix="kelas-edit"
+              onChange={(patch) => setKelasForm({ ...kelasForm, ...patch })}
+            />
+          </form>
+        </Modal>
       )}
 
       {/* ================= FILTERS ================= */}
@@ -793,22 +784,11 @@ export default function CoursesPage() {
               const instrukturNama = course.instruktur?.nama || "Belum ditentukan";
               const isAktif = course.status === "AKTIF";
               const kelasCount = (course.kelas?.length || 0);
-              const dosenInitial = dosenNama.charAt(0).toUpperCase();
-              const instrukturInitial = instrukturNama.charAt(0).toUpperCase();
               return (
                 <article
                   className={`course-card-enhanced ${isAktif ? "" : "status-nonaktif"}`}
                   key={course.id}
                   style={{ animationDelay: `${idx * 80}ms` }}
-                  onClick={() => setDetailCourse(course)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setDetailCourse(course);
-                    }
-                  }}
                 >
                   <div className="course-card-header-enhanced">
                     <div className="course-card-header-top">
@@ -842,6 +822,10 @@ export default function CoursesPage() {
                       </div>
                     </div>
                     <h2 className="course-name-enhanced">{course.nama}</h2>
+                    <p className="course-card-summary">
+                      {kelasCount} kelas · {asistenCount} asisten
+                      {course.prodi ? ` · ${course.prodi.kode} — ${course.prodi.nama}` : ""}
+                    </p>
                   </div>
                   <div className="course-card-body-enhanced">
                     <div className="course-meta-enhanced">
@@ -854,17 +838,23 @@ export default function CoursesPage() {
                     <div className="course-team-enhanced">
                       <div className="course-team-member">
                         <span className="team-member-label">Dosen</span>
-                        <div className="team-member-avatar dosen">{dosenInitial}</div>
+                        <div className="team-member-avatar dosen" title={dosenNama} aria-label={`Dosen: ${dosenNama}`}>
+                          {initials(dosenNama)}
+                        </div>
                         <span className="team-member-value">{dosenNama}</span>
                       </div>
                       <div className="course-team-member">
                         <span className="team-member-label">Instruktur</span>
-                        <div className="team-member-avatar instruktur">{instrukturInitial}</div>
+                        <div className="team-member-avatar instruktur" title={instrukturNama} aria-label={`Instruktur: ${instrukturNama}`}>
+                          {initials(instrukturNama)}
+                        </div>
                         <span className="team-member-value">{instrukturNama}</span>
                       </div>
                       <div className="course-team-member">
                         <span className="team-member-label">Asisten</span>
-                        <div className="team-member-avatar asisten">+{asistenCount}</div>
+                        <div className="team-member-avatar asisten" title={`${asistenCount} asisten dosen`} aria-label={`${asistenCount} asisten dosen`}>
+                          +{asistenCount}
+                        </div>
                         <span className="team-member-value">
                           {asistenCount > 0 ? `${asistenCount} orang` : "Belum ada"}
                         </span>
@@ -891,7 +881,10 @@ export default function CoursesPage() {
               total={filteredVisible.length}
               page={page}
               pageSize={pageSize}
-              onChange={(np) => setPage(np)}
+              onChange={(nextPage, nextSize) => {
+                setPage(nextPage);
+                setPageSize(nextSize);
+              }}
             />
           )}
         </>
@@ -899,109 +892,19 @@ export default function CoursesPage() {
 
       {/* ================= DETAIL MODAL ================= */}
       {detailCourse && (
-        <>
-          <div
-            className="staff-modal-backdrop"
-            onClick={() => setDetailCourse(null)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setDetailCourse(null);
-            }}
-            tabIndex={-1}
-          >
-            <div
-              className="staff-modal"
-              style={{
-                maxWidth: 900,
-                width: "100%",
-                padding: 0,
-                position: "relative",
-                maxHeight: "92vh",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal header */}
-              <div
-                className="staff-modal-head"
-                style={{
-                  background: `linear-gradient(135deg, var(--petrol), var(--petrol-600))`,
-                  color: "#fff",
-                  padding: "20px 24px 16px",
-                  borderRadius: "20px 20px 0 0",
-                  position: "relative",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  className="card-glow"
-                  style={{
-                    position: "absolute",
-                    top: -40,
-                    right: -40,
-                    width: 120,
-                    height: 120,
-                    background: "rgba(255,255,255,0.12)",
-                    borderRadius: "50%",
-                    filter: "blur(24px)",
-                    pointerEvents: "none",
-                  }}
-                />
-                <button
-                  className="staff-modal-close"
-                  onClick={() => setDetailCourse(null)}
-                  aria-label="Tutup"
-                  style={{
-                    position: "absolute",
-                    top: 12,
-                    right: 16,
-                    zIndex: 5,
-                    width: 32,
-                    height: 32,
-                    borderRadius: "8px",
-                    background: "rgba(255,255,255,0.15)",
-                    border: "1px solid rgba(255,255,255,0.25)",
-                    color: "#fff",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    backdropFilter: "blur(4px)",
-                  }}
-                >
-                  <Icon name="close" size={16} />
-                </button>
-                <div style={{ zIndex: 5, position: "relative" }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 4 }}>
-                    <span className="badge badge-plain" style={{ color: "var(--petrol-600)", background: "rgba(255,255,255,0.2)" }}>
-                      {detailCourse.kode}
-                    </span>
-                    <span
-                      className="badge" style={{ color: detailCourse.status === "AKTIF" ? "#a7f3d0" : "rgba(255,255,255,0.7)", background: detailCourse.status === "AKTIF" ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.15)" }}
-                    >
-                      {detailCourse.status === "AKTIF" ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  <h2 className="card-title" style={{ margin: 0, fontSize: 24, letterSpacing: "-0.02em" }}>
-                    {detailCourse.nama}
-                  </h2>
-                  <p className="card-note">
-                    {detailCourse.sks} SKS · Semester {detailCourse.semester}
-                    {detailCourse.prodi && (
-                      <>
-                        ·{" "}
-                        <span style={{ color: "var(--petrol-600)", fontWeight: 600 }}>
-                          {detailCourse.prodi.kode} — {detailCourse.prodi.nama}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* Modal body */}
-              <div className="card-body" style={{ padding: "20px 24px", overflowY: "auto", flex: 1 }}>
+        <Modal
+          open
+          onClose={() => setDetailCourse(null)}
+          title={detailCourse.nama}
+          eyebrow={`${detailCourse.kode} · ${detailCourse.status === "AKTIF" ? "Aktif" : "Nonaktif"}`}
+          subtitle={`${detailCourse.sks} SKS · Semester ${detailCourse.semester}${detailCourse.prodi ? ` · ${detailCourse.prodi.kode} — ${detailCourse.prodi.nama}` : ""}`}
+          size="xl"
+          footer={
+            <button type="button" className="btn btn-secondary" onClick={() => setDetailCourse(null)}>
+              Tutup
+            </button>
+          }
+        >
                 <div className="card" style={{ marginBottom: 18 }}>
                   <div className="card-title">Program studi</div>
                   {canManage ? (
@@ -1292,20 +1195,9 @@ export default function CoursesPage() {
                   </>
                 )}
 
-                <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setDetailCourse(null)}
-                  >
-                    Tutup
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
+        </Modal>
       )}
+      {confirmDialog}
     </>
   );
 }
@@ -1313,9 +1205,9 @@ export default function CoursesPage() {
 /* --------------------------------------------------------------- subkomponen */
 
 function initials(name?: string) {
-  if (!name) return "?";
+  if (!name || /^belum /i.test(name)) return "—";
   return name
-    .split(" ")
+    .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((p) => p[0])
