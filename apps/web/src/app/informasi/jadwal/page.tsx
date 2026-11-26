@@ -6,12 +6,14 @@ import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { PublicShell } from "@/components/PublicShell";
 import { ScheduleGrid, hourRangeFor } from "@/components/ScheduleGrid";
+import { ScheduleDetailModal } from "@/components/ScheduleDetailModal";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 export default function JadwalPage() {
   const [labs, setLabs] = useState<any[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
+  const [detail, setDetail] = useState<any>(null);
   const [filterLab, setFilterLab] = useState("");
   const [day, setDay] = useState<number>(new Date().getDay());
 
@@ -73,6 +75,7 @@ export default function JadwalPage() {
           labs={labs}
           hourRange={hourRange}
           emptyLabel={`Tidak ada sesi pada hari ${HARI[day]}`}
+          onScheduleClick={setDetail}
         />
 
         <div className="info-card" style={{ marginTop: 18 }}>
@@ -89,6 +92,8 @@ export default function JadwalPage() {
             </Link>
           </div>
         </div>
+
+        <ScheduleDetailModal schedule={detail} onClose={() => setDetail(null)} />
       </section>
     </PublicShell>
   );

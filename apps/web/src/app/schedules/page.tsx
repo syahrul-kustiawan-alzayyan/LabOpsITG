@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { useConfirm } from "@/components/Modal";
 import { ScheduleGrid, hourRangeFor } from "@/components/ScheduleGrid";
+import { ScheduleDetailModal } from "@/components/ScheduleDetailModal";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const HARI_KERJA = [1, 2, 3, 4, 5];
@@ -37,9 +39,11 @@ export default function SchedulesPage() {
     return now === 0 || now === 6 ? 1 : now;
   });
   const [showForm, setShowForm] = useState(false);
+  const [detail, setDetail] = useState<any>(null);
   const [form, setForm] = useState<any>(EMPTY_FORM);
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const canManage = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
 
@@ -105,7 +109,12 @@ export default function SchedulesPage() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Batalkan dan hapus jadwal ini?")) return;
+    const ok = await confirm({
+      title: "Hapus jadwal",
+      message: "Batalkan dan hapus jadwal ini?",
+      confirmLabel: "Hapus jadwal",
+    });
+    if (!ok) return;
     try {
       await api(`/schedules/${id}`, { method: "DELETE" });
       setMsg({ type: "success", text: "Jadwal dihapus." });
@@ -310,6 +319,7 @@ export default function SchedulesPage() {
               labs={labs}
               hourRange={hourRange}
               emptyLabel={`Tidak ada sesi pada hari ${HARI[day]}`}
+              onScheduleClick={setDetail}
             />
           </div>
         </>
@@ -344,7 +354,13 @@ export default function SchedulesPage() {
                             <span className="schedule-lab-chip">{s.lab?.kode}</span>
                           </td>
                           <td>
-                            <div className="schedule-course">{s.mataKuliah}</div>
+                            <button
+                              type="button"
+                              className="schedule-course schedule-course-btn"
+                              onClick={() => setDetail(s)}
+                            >
+                              {s.mataKuliah}
+                            </button>
                             <div className="schedule-meta">
                               {s.kelas ? <span className="schedule-meta-item">Kelas {s.kelas}</span> : null}
                               {s.semester ? <span className="schedule-meta-item">{s.semester}</span> : null}
@@ -382,6 +398,18 @@ export default function SchedulesPage() {
           })}
         </>
       )}
+
+      <ScheduleDetailModal
+        schedule={detail}
+        onClose={() => setDetail(null)}
+        canManage={canManage}
+        onDelete={() => {
+          const id = detail.id;
+          setDetail(null);
+          remove(id);
+        }}
+      />
+      {confirmDialog}
     </>
   );
 }

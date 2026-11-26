@@ -112,6 +112,7 @@ export function ScheduleGrid({
   showBookings = false,
   emptyLabel = "Tidak ada sesi pada hari ini.",
   hourRange,
+  onScheduleClick,
 }: {
   schedules: GridSchedule[];
   labs: { id: string; kode: string; nama: string }[];
@@ -119,6 +120,7 @@ export function ScheduleGrid({
   showBookings?: boolean;
   emptyLabel?: string;
   hourRange?: { start: number; end: number };
+  onScheduleClick?: (schedule: GridSchedule) => void;
 }) {
   const range = hourRange ?? hourRangeFor([...schedules, ...bookings]);
   const span = range.end - range.start;
@@ -207,19 +209,40 @@ export function ScheduleGrid({
                       const meta = [s.kelas ? `Kelas ${s.kelas}` : "", s.pengampu?.nama || ""]
                         .filter(Boolean)
                         .join(" · ");
+                      const content = (
+                        <>
+                          <span className="tt-time">
+                            {s.jamMulai}–{s.jamSelesai}
+                          </span>
+                          <span className="tt-course">{s.mataKuliah}</span>
+                          {meta && <span className="tt-meta">{meta}</span>}
+                        </>
+                      );
+                      const title = `${s.mataKuliah} · ${s.kelas} · ${s.jamMulai}–${s.jamSelesai}${s.pengampu?.nama ? ` · ${s.pengampu.nama}` : ""}`;
+                      if (onScheduleClick) {
+                        return (
+                          <button
+                            key={block.key}
+                            type="button"
+                            className="tt-block"
+                            style={style}
+                            title={title}
+                            aria-label={`Lihat detail ${title}`}
+                            onClick={() => onScheduleClick(s)}
+                          >
+                            {content}
+                          </button>
+                        );
+                      }
                       return (
                         <Link
                           key={block.key}
                           href={`/schedules?lab=${s.labId}`}
                           className="tt-block"
                           style={style}
-                          title={`${s.mataKuliah} · ${s.kelas} · ${s.jamMulai}–${s.jamSelesai}${s.pengampu?.nama ? ` · ${s.pengampu.nama}` : ""}`}
+                          title={title}
                         >
-                          <span className="tt-time">
-                            {s.jamMulai}–{s.jamSelesai}
-                          </span>
-                          <span className="tt-course">{s.mataKuliah}</span>
-                          {meta && <span className="tt-meta">{meta}</span>}
+                          {content}
                         </Link>
                       );
                     }
