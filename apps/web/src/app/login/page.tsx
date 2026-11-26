@@ -5,14 +5,22 @@ import { useRouter } from "next/navigation";
 import { api, API_BASE } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 
+/**
+ * Akun instruktur mengikuti data personel terbaru di prisma/seed_personel.js.
+ * Jangan pakai username instruktur01–instruktur07 lama; akun tersebut tidak
+ * lagi dibuat oleh seed_personel.js dan tidak boleh dipakai sebagai demo.
+ */
 const INSTRUKTUR_ACCOUNTS = [
-  { username: "instruktur01", password: "aditya123", nama: "Aditya Pratama" },
-  { username: "instruktur02", password: "rani123", nama: "Rani Puspitasari" },
-  { username: "instruktur03", password: "bayu123", nama: "Bayu Nugroho" },
-  { username: "instruktur04", password: "siti123", nama: "Siti Fadhilah" },
-  { username: "instruktur05", password: "dimas123", nama: "Dimas Ramadhan" },
-  { username: "instruktur06", password: "nadia123", nama: "Nadia Rahmawati" },
-  { username: "instruktur07", password: "fajar123", nama: "Fajar Setiawan" },
+  { email: "gilang.ramadhan@labops.local", password: "instruktur123", nama: "Gilang Ramadhan, S.Kom" },
+  { email: "muhamad.rizki@labops.local", password: "instruktur123", nama: "Muhamad Rizki, S.Kom" },
+  { email: "syahrul.kustiawan@labops.local", password: "instruktur123", nama: "Syahrul Kustiawan, S.Kom" },
+  { email: "ica.asri@labops.local", password: "instruktur123", nama: "Ica Asri Lestari, S.Kom." },
+  { email: "siti.saadah@labops.local", password: "instruktur123", nama: "Siti Saadah Rahmawati, S.Kom" },
+  { email: "gelar.panca@labops.local", password: "instruktur123", nama: "Gelar Panca Ginanjar, S.Kom" },
+  { email: "romi.yusnandar@labops.local", password: "instruktur123", nama: "Romi Yusnandar" },
+  { email: "susan.melinda@labops.local", password: "instruktur123", nama: "Susan Melinda, S.Kom" },
+  { email: "shifa.nuraeni@labops.local", password: "instruktur123", nama: "Shifa Nur'aeni, S.Kom" },
+  { email: "daffa.aldyananta@labops.local", password: "instruktur123", nama: "Muhammad Daffa Aldyananta, S.Kom" },
 ] as const;
 
 export default function LoginPage() {
@@ -122,13 +130,13 @@ export default function LoginPage() {
                 type="text"
                 autoComplete="username"
                 inputMode="email"
-                placeholder="instruktur01 atau nama@labops.local"
+                placeholder="nama@labops.local"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
               <span className="field-hint">
-                Bisa memakai email lengkap atau username, mis. <code>instruktur01</code>.
+                Gunakan email institusi, mis. <code>gilang.ramadhan@labops.local</code>.
               </span>
             </div>
             <div className="field">
@@ -185,18 +193,21 @@ export default function LoginPage() {
             </div>
 
             <details className="instruktur-accounts">
-              <summary>Akun instruktur (7) — klik untuk isi otomatis</summary>
+              <summary>
+                Akun instruktur ({INSTRUKTUR_ACCOUNTS.length}) — klik untuk isi otomatis
+              </summary>
               <div className="credential-list">
                 {INSTRUKTUR_ACCOUNTS.map((a) => (
                   <button
-                    key={a.username}
+                    key={a.email}
                     type="button"
                     className="credential-item"
-                    onClick={() => fillCredential(a.username, a.password)}
-                    title={`Isi formulir dengan ${a.username}`}
+                    onClick={() => fillCredential(a.email, a.password)}
+                    title={`Isi formulir dengan ${a.email}`}
                   >
-                    <span>
-                      <strong>{a.username}</strong> · {a.nama}
+                    <span className="credential-identity">
+                      <strong>{a.email}</strong>
+                      <small>{a.nama}</small>
                     </span>
                     <code>{a.password}</code>
                   </button>

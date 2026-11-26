@@ -6,8 +6,6 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 
-const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-
 type Course = {
   id: string;
   kode: string;
@@ -49,10 +47,6 @@ type SessionGroup = {
   members: Array<{ id: string; nama: string; status: string; validated: boolean }>;
 };
 
-function fmtTimeRange(mulai: string, selesai: string) {
-  return `${mulai}–${selesai}`;
-}
-
 function fmtDateIndo(dateStr?: string | null) {
   if (!dateStr) return "-";
   return new Date(dateStr).toLocaleDateString("id-ID", {
@@ -60,6 +54,13 @@ function fmtDateIndo(dateStr?: string | null) {
     month: "short",
     year: "numeric",
   });
+}
+
+function attendanceBadge(total: number, pct: number) {
+  if (!total) return "badge-muted";
+  if (pct >= 80) return "badge-success";
+  if (pct >= 50) return "badge-warning";
+  return "badge-danger";
 }
 
 export default function MatakuliahSayaPage() {
@@ -105,7 +106,6 @@ export default function MatakuliahSayaPage() {
     }
   }, [me, isInstruktur, router]);
 
-  // Build session stats per course
   const sessionStats = useMemo(() => {
     const map = new Map<string, { total: number; hadir: number; validated: number; lastTanggal: string | null }>();
     for (const s of sessions) {
@@ -134,24 +134,29 @@ export default function MatakuliahSayaPage() {
     );
   }, [courses, search]);
 
-  const greeting = me?.nama ? me.nama.split(" ")[0] : "Rekan";
+  const asInstruktur = courses.filter((c) => c.instrukturId === myId).length;
+  const asAsisten = Math.max(0, courses.length - asInstruktur);
+  const totalSesi = sessions.length;
+  const totalHadir = sessions.reduce((sum, s) => sum + s.hadir, 0);
+  const totalCatatan = sessions.reduce((sum, s) => sum + s.total, 0);
+  const rataHadir = totalCatatan ? Math.round((totalHadir / totalCatatan) * 100) : 0;
 
   return (
-    <>
-      <div className="page-header">
+    <div className="instr-page">
+      <div className="page-header instr-header">
         <div>
           <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-            Data mata kuliah per pengajar
+            Panel {isAsdos ? "asisten dosen" : "instruktur"} · Data pengajaran
           </p>
-          <h1 className="page-title">Selamat datang, {greeting}</h1>
+          <h1 className="page-title">Mata kuliah saya</h1>
           <p className="page-subtitle">
-            Berikut mata kuliah yang Anda ampuni atau asisteni, dengan jadwal, tim pengajar,
+            Daftar mata kuliah yang Anda ampu atau asisteni, lengkap dengan jadwal, tim pengajar,
             dan ringkasan absensi per mata kuliah.
           </p>
         </div>
         <div className="page-actions">
           {isInstruktur && (
-            <Link href="/attendance" className="btn btn-secondary">
+            <Link href="/attendance" className="btn">
               <Icon name="qr" size={16} /> Buat sesi absensi
             </Link>
           )}
@@ -164,19 +169,8 @@ export default function MatakuliahSayaPage() {
         </div>
       )}
 
-      {/* Search */}
-      <div style={{ marginBottom: 16 }}>
-        <input
-          id="mk-search"
-          className="input"
-          placeholder="Cari mata kuliah atau kelas…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
       {loading ? (
-        <div className="ops-strip">
+        <div className="ops-strip instr-strip">
           {[0, 1, 2, 3].map((i) => (
             <div className="ops-stat" key={i}>
               <div className="skeleton" style={{ width: "55%" }} />
@@ -184,114 +178,185 @@ export default function MatakuliahSayaPage() {
             </div>
           ))}
         </div>
-      ) : visible.length === 0 ? (
-        <div className="empty" style={{ padding: "40px 24px", textAlign: "center" }}>
-          <Icon name="book" size={32} />
-          <p className="empty-title">Belum ada mata kuliah</p>
-          <p className="empty-text">
-            Anda belum tercatat sebagai instruktur atau asisten dosen pada mata kuliah aktif.
-          </p>
-        </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
-          {visible.map((course) => {
-            const stats = sessionStats.get(course.id);
-            const hadirPct = stats?.total ? Math.round((stats.hadir / stats.total) * 100) : 0;
-            const myTeam = course.team.find((t) => t.id === myId);
-            const myRole = myTeam?.peran ?? (isInstruktur ? "INSTRUKTUR" : "ASISTEN_DOSEN");
+        <>
+          <div className="ops-strip instr-strip">
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="book" size={14} /> Total mata kuliah
+              </span>
+              <span className="ops-stat-value">{courses.length}</span>
+              <span className="ops-stat-note">mata kuliah aktif</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="staff" size={14} /> Sebagai instruktur
+              </span>
+              <span className="ops-stat-value">{asInstruktur}</span>
+              <span className="ops-stat-note">pengampu langsung</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="users" size={14} /> Sebagai asisten
+              </span>
+              <span className="ops-stat-value">{asAsisten}</span>
+              <span className="ops-stat-note">mendampingi pengampu</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="attendance" size={14} /> Kehadiran
+              </span>
+              <span className="ops-stat-value">{rataHadir}%</span>
+              <span className="ops-stat-note">
+                {totalHadir}/{totalCatatan} dari {totalSesi} sesi
+              </span>
+            </div>
+          </div>
 
-            return (
-              <div key={course.id} className="card mk-card">
-                <div className="card-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 10 }}>
-                  <div>
-                    <h3 className="card-title" style={{ margin: 0, fontSize: 17 }}>
-                      {course.kode} · {course.nama}
-                    </h3>
-                    <p className="card-note" style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--ink-soft)" }}>
-                      {myRole === "INSTRUKTUR" ? "Instruktur pengampu" : "Asisten dosen"} · {course.kelas.length} kelas
-                    </p>
-                  </div>
-                  <span className={`badge ${myRole === "INSTRUKTUR" ? "badge-info" : "badge-muted"}`}>
-                    {myRole === "INSTRUKTUR" ? "Instruktur" : "Asdos"}
-                  </span>
-                </div>
-
-                <div style={{ padding: "14px 22px 10px", borderTop: "1px solid var(--line)", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <div>
-                    <p className="card-note" style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Jadwal hari ini
-                    </p>
-                    {course.jadwalHariIni.length === 0 ? (
-                      <p className="card-note" style={{ margin: 0, fontSize: 13.5, color: "var(--ink-soft)" }}>
-                        Tidak ada jadwal hari ini
-                      </p>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {course.jadwalHariIni.map((j, idx) => (
-                          <div key={idx} style={{ fontSize: 13.5, color: "var(--ink)" }}>
-                            {j.kelas} · {fmtTimeRange(j.jamMulai, j.jamSelesai)}
-                            {j.labKode && ` · ${j.labKode}`}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <p className="card-note" style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Kelas
-                    </p>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                      {course.kelas.map((k) => (
-                        <span key={k} className="badge badge-plain" style={{ fontSize: 12.5 }}>
-                          {k}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ padding: "10px 22px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <div style={{ fontSize: 13.5, color: "var(--ink-soft)" }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 2 }}>
-                      {stats?.total ?? 0} sesi
-                    </div>
-                    <div>
-                      {hadirPct}% hadir ({stats?.hadir ?? 0} / {stats?.total ?? 0})
-                    </div>
-                    {stats?.lastTanggal && (
-                      <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                        Terakhir: {fmtDateIndo(stats.lastTanggal)}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {isInstruktur && (
-                      <Link href={`/attendance`} className="btn btn-sm btn-secondary">
-                        <Icon name="qr" size={13} /> Buat sesi
-                      </Link>
-                    )}
-                    <Link href={`/schedules`} className="btn btn-sm btn-secondary">
-                      <Icon name="calendar" size={13} /> Jadwal
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Team info collapsible-ish, shown as small text */}
-                <div style={{ padding: "10px 22px 16px", borderTop: "1px solid var(--line)", fontSize: 12.5, color: "var(--ink-soft)" }}>
-                  <strong style={{ color: "var(--ink)" }}>Tim:</strong>{" "}
-                  {course.team
-                    .map((t) => {
-                      const mark = t.id === myId ? " (Anda)" : "";
-                      return `${t.nama} (${t.peran})${mark}`;
-                    })
-                    .join(" · ")}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+          <div className="instr-toolbar">
+            <div className="rec-search">
+              <Icon name="search" size={15} />
+              <input
+                id="mk-search"
+                placeholder="Cari kode, nama mata kuliah, atau kelas…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Cari mata kuliah"
+              />
+            </div>
+            <div className="instr-toolbar-meta">
+              <span className="rec-toolbar-count instr-toolbar-count">
+                Menampilkan {visible.length} dari {courses.length} mata kuliah
+              </span>
+              {search && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSearch("")}>
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        </>
       )}
-    </>
+
+      <section className="card card-flush instr-card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Daftar mata kuliah</h2>
+            <p className="card-note">Baris dapat diperiksa untuk persiapan kelas dan absensi.</p>
+          </div>
+        </div>
+        <div className="instr-card-body">
+          {loading ? (
+            <div className="instr-empty">
+              <div className="skeleton" style={{ width: "100%", height: 42 }} />
+              <div className="skeleton" style={{ width: "80%", height: 42, marginTop: 8 }} />
+            </div>
+          ) : courses.length === 0 ? (
+            <div className="empty instr-empty">
+              <Icon name="book" size={28} />
+              <p className="empty-title">Belum ada mata kuliah</p>
+              <p className="empty-text">
+                Anda belum tercatat sebagai instruktur atau asisten dosen pada mata kuliah aktif.
+              </p>
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="empty instr-empty">
+              <Icon name="search" size={26} />
+              <p className="empty-title">Tidak ada hasil</p>
+              <p className="empty-text">Tidak ada mata kuliah yang cocok dengan pencarian Anda.</p>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearch("")}>
+                Hapus pencarian
+              </button>
+            </div>
+          ) : (
+            <div className="instr-table-wrap">
+              <table className="instr-table instr-table-teach">
+                <thead>
+                  <tr>
+                    <th>Mata kuliah</th>
+                    <th>Peran</th>
+                    <th>Jadwal hari ini</th>
+                    <th>Kelas</th>
+                    <th>Kehadiran</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((course) => {
+                    const stats = sessionStats.get(course.id);
+                    const hadirPct = stats?.total ? Math.round((stats.hadir / stats.total) * 100) : 0;
+                    const myTeam = course.team.find((t) => t.id === myId);
+                    const myRole = myTeam?.peran ?? (isInstruktur ? "INSTRUKTUR" : "ASISTEN_DOSEN");
+                    const peranLabel = myRole === "INSTRUKTUR" ? "Instruktur" : "Asisten dosen";
+                    return (
+                      <tr key={course.id}>
+                        <td>
+                          <div className="instr-row-title">
+                            {course.kode} · {course.nama}
+                          </div>
+                          <div className="instr-sub">
+                            Tim: {course.team.map((t) => `${t.nama} (${t.peran})${t.id === myId ? " · Anda" : ""}`).join(" · ") || "-"}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${myRole === "INSTRUKTUR" ? "badge-info" : "badge-muted"}`}>
+                            {peranLabel}
+                          </span>
+                        </td>
+                        <td>
+                          {course.jadwalHariIni.length === 0 ? (
+                            <span className="instr-sub">Tidak ada jadwal hari ini</span>
+                          ) : (
+                            <div className="instr-slot-list">
+                              {course.jadwalHariIni.map((j, idx) => (
+                                <span key={idx} className="instr-slot">
+                                  {j.kelas} · {j.jamMulai}–{j.jamSelesai}
+                                  {j.labKode ? ` · ${j.labKode}` : ""}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="instr-chip-list">
+                            {course.kelas.map((k) => (
+                              <span key={k} className="badge badge-plain">
+                                {k}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${attendanceBadge(stats?.total || 0, hadirPct)}`}>
+                            {stats?.total ? `${hadirPct}%` : "Belum ada sesi"}
+                          </span>
+                          <div className="instr-sub">
+                            {stats?.total
+                              ? `${stats.hadir}/${stats.total} · ${fmtDateIndo(stats.lastTanggal)}`
+                              : "—"}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="instr-row-actions">
+                            {isInstruktur && (
+                              <Link href="/attendance" className="btn btn-secondary btn-sm">
+                                <Icon name="qr" size={13} /> Sesi
+                              </Link>
+                            )}
+                            <Link href="/schedules" className="btn btn-ghost btn-sm">
+                              <Icon name="calendar" size={13} /> Jadwal
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

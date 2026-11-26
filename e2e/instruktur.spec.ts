@@ -13,14 +13,35 @@ test.describe("Dasbor instruktur", () => {
     await expect(page.getByRole("heading", { name: "Riwayat sesi absensi" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Peta lab hari ini" })).toBeVisible();
     await expect(page.locator(".ops-strip .ops-stat")).toHaveCount(4);
+    await expect(page.locator(".instr-focus")).toBeVisible();
+    await expect(page.locator(".rail-section")).toContainText("Menu Instruktur");
 
     await expect(page.locator('.rail-link[href="/instruktur"]')).toContainText("Dasbor Instruktur");
     await expect(page.locator('.rail-link[href="/instruktur/matakuliah"]')).toContainText("Mata Kuliah Saya");
+    await expect(page.locator('.rail-link[href="/labs"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/inventory"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/staff"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/recruitment"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/bookings"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/issues"]')).toHaveCount(0);
+
+    await assertNoHorizontalOverflow(page);
+    await logout(page);
+  });
+
+  test("halaman mata kuliah instruktur memakai panel data yang dapat dicari", async ({ page }) => {
+    await login(page, "instruktur");
+    await page.goto("/instruktur/matakuliah");
+
+    await expect(page.getByRole("heading", { name: "Mata kuliah saya" })).toBeVisible();
+    await expect(page.locator(".ops-strip .ops-stat")).toHaveCount(4);
+    await expect(page.locator(".instr-toolbar-count")).toContainText("Menampilkan");
+    await expect(page.locator(".instr-table-teach")).toBeVisible();
+
+    await page.locator("#mk-search").fill("tidak-ada-mata-kuliah-ini");
+    await expect(page.locator(".empty-title")).toHaveText("Tidak ada hasil");
+    await page.getByRole("button", { name: "Hapus pencarian" }).click();
+    await expect(page.locator(".instr-table-teach")).toBeVisible();
 
     await assertNoHorizontalOverflow(page);
     await logout(page);
