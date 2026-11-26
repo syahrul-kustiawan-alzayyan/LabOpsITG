@@ -8,6 +8,14 @@ function positionLabel(tipe: string) {
   return tipe === "INSTRUKTUR" ? "Instruktur" : "Asisten Dosen";
 }
 
+const APPLICATION_STATUSES = ["PROSES", "DITERIMA", "DITOLAK"] as const;
+type AppStatusValue = (typeof APPLICATION_STATUSES)[number];
+const APPLICATION_STATUS_LABEL: Record<AppStatusValue, string> = {
+  PROSES: "Proses",
+  DITERIMA: "Diterima",
+  DITOLAK: "Ditolak",
+};
+
 @Injectable()
 export class RecruitmentService {
   constructor(private prisma: PrismaService, private audit: AuditService, private notif: NotificationsService) {}
@@ -111,7 +119,7 @@ export class RecruitmentService {
         ketersediaan: data.ketersediaan,
         cvUrl: data.cvUrl,
         transkripUrl: data.transkripUrl,
-        status: "DIAJUKAN",
+        status: "PROSES",
       },
     });
     await this.audit.log({ actorId: pelamarId, action: "APPLY_RECRUITMENT", objectType: "Application", objectId: app.id, newValue: app });
@@ -188,7 +196,7 @@ export class RecruitmentService {
         cvUrl,
         transkripUrl,
         pernyataan: true,
-        status: "DIAJUKAN",
+        status: "PROSES",
       },
     });
 
@@ -232,13 +240,18 @@ export class RecruitmentService {
     }));
   }
 
-  async updateStatus(id: string, status: string, catatan: string | undefined, actorId: string) {
+  async updateStatus(id: string, rawStatus: string, catatan: string | undefined, actorId: string) {
     const app = await this.prisma.application.findUnique({ where: { id }, include: { period: true } });
     if (!app) throw new NotFoundException("Lamaran tidak ditemukan");
-    await this.prisma.application.update({ where: { id }, data: { status: status as any, catatanPenilaian: catatan } });
+    const normalized = String(rawStatus || "").trim().toUpperCase();
+    if (!(APPLICATION_STATUSES as readonly string[]).includes(normalized)) {
+      throw new BadRequestException(`Status tidak valid. Gunakan: ${APPLICATION_STATUSES.join(", ")}`);
+    }
+    const status = normalized as AppStatusValue;
+    await this.prisma.application.update({ where: { id }, data: { status, catatanPenilaian: catatan } });
     await this.audit.log({ actorId, action: "UPDATE_APPLICATION_STATUS", objectType: "Application", objectId: id, oldValue: { status: app.status }, newValue: { status } });
     if (app.pelamarId) {
-      await this.notif.create(app.pelamarId, "LAMARAN_STATUS", `Lamaran Anda berstatus ${status}`);
+      await this.notif.create(app.pelamarId, "LAMARAN_STATUS", `Lamaran Anda berstatus ${APPLICATION_STATUS_LABEL[status].toLowerCase()}`);
     }
     // auto-role if accepted
     if (status === "DITERIMA") {
@@ -336,13 +349,24 @@ export class RecruitmentService {
     return this.prisma.application.findUnique({ where: { id } });
   }
 
-  async setInterview(id: string, tanggal: string, actorId: string) {
+  async markProcess(id: string, catatan: string | undefined, actorId: string) {
     const app = await this.prisma.application.findUnique({ where: { id } });
     if (!app) throw new NotFoundException("Lamaran tidak ditemukan");
-    // store interview date in catatanPenilaian (simple) or a field; Application has no interview date field. We'll append to catatan.
-    const note = `Wawancara: ${tanggal}`;
-    const updated = await this.prisma.application.update({ where: { id }, data: { status: "WAWANCARA", catatanPenilaian: note } });
-    await this.notif.create(app.pelamarId, "WAWANCARA_DIJADWALKAN", `Wawancara dijadwalkan: ${tanggal}`);
+    const updated = await this.prisma.application.update({
+      where: { id },
+      data: { status: "PROSES", catatanPenilaian: catatan },
+    });
+    await this.audit.log({
+      actorId,
+      action: "UPDATE_APPLICATION_STATUS",
+      objectType: "Application",
+      objectId: id,
+      oldValue: { status: app.status },
+      newValue: { status: "PROSES" },
+    });
+    if (app.pelamarId) {
+      await this.notif.create(app.pelamarId, "LAMARAN_STATUS", "Lamaran Anda berstatus proses");
+    }
     return updated;
   }
 

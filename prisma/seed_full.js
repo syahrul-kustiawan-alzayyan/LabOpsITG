@@ -251,7 +251,7 @@ async function main() {
         mataKuliahDilamar: period.mataKuliah,
         motivasi: "Ingin membantu jalannya praktikum dan memperdalam materi.",
         nilai: 3.2 + i * 0.1,
-        status: i === 0 ? "WAWANCARA" : "DIAJUKAN",
+        status: "PROSES",
       },
     });
   }

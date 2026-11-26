@@ -118,12 +118,9 @@ enum RecruitmentStatus {
 }
 
 enum ApplicationStatus {
-  DIAJUKAN
-  DIPROSES
-  WAWANCARA
+  PROSES
   DITERIMA
   DITOLAK
-  CADANGAN
 }
 
 enum ApplicantType {
@@ -523,7 +520,7 @@ model Application {
   cvUrl             String?
   transkripUrl      String?
   pernyataan        Boolean           @default(false)
-  status            ApplicationStatus @default(DIAJUKAN)
+  status            ApplicationStatus @default(PROSES)
   catatanPenilaian  String?
   deletedAt         DateTime?
   createdAt         DateTime          @default(now())

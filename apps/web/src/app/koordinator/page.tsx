@@ -117,7 +117,7 @@ export default function KoordinatorPage() {
   }, [periods]);
 
   const pendingApplications = useMemo(
-    () => applications.filter((a) => ["DIAJUKAN", "DIPROSES", "WAWANCARA"].includes(a.status)),
+    () => applications.filter((a) => a.status === "PROSES"),
     [applications],
   );
 

@@ -50,9 +50,9 @@ export class RecruitmentController {
     return this.svc.updateStatus(id, body.status, body.catatan, (req as any).user.sub);
   }
 
-  @Patch("applications/:id/interview")
+  @Patch("applications/:id/process")
   @Roles("ADMIN_SYSTEM", "COORDINATOR")
-  interview(@Param("id") id: string, @Body() body: { tanggal: string }, @Req() req: Request) {
-    return this.svc.setInterview(id, body.tanggal, (req as any).user.sub);
+  markProcess(@Param("id") id: string, @Body() body: { catatan?: string }, @Req() req: Request) {
+    return this.svc.markProcess(id, body.catatan, (req as any).user.sub);
   }
 }

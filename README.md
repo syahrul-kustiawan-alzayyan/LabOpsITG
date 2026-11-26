@@ -93,7 +93,7 @@ Buka http://localhost:3000. Halaman publik menampilkan jadwal; login untuk menge
 1. `seed_full.js` — lab, dosen, jadwal, mahasiswa, enrollment, inventaris, peminjaman, kendala, rekrutmen
 2. `backfill_mata_kuliah.js` — data MataKuliah yang diturunkan dari jadwal
 3. `seed.prodi-periode.js` — prodi, periode akademik, akun kaprodi
-4. `seed_personel.js` — 7 instruktur, 14 asisten dosen, dan penugasan ke mata kuliah
+4. `seed_personel.js` — 10 instruktur, 20 asisten dosen, dan penugasan ke mata kuliah
 
 Tahap 2 wajib setelah tahap 1 (MataKuliah berasal dari Schedule), dan tahap 4
 wajib setelah tahap 2 (penugasan personel menunjuk MataKuliah).
@@ -124,16 +124,20 @@ Seluruh akun di bawah dibuat oleh `pnpm db:seed`.
 | Pimpinan (LEADER) | `prodi@labops.local` | `prodi123` |
 | Kaprodi TIF | `kaprodi-tif@labops.local` | `kaprodi123` |
 | Kaprodi SIS | `kaprodi-sis@labops.local` | `kaprodi123` |
-| Instruktur | `instruktur01`–`instruktur07` | `aditya123`, `rani123`, `bayu123`, `siti123`, `dimas123`, `nadia123`, `fajar123` |
+| Instruktur (10) | `gilang.ramadhan@labops.local` … `daffa.aldyananta@labops.local` | `instruktur123` |
 | Dosen (contoh) | `drdedekurniadimkom@labops.local` | `dosen123` |
 | Mahasiswa (contoh) | `mhs01@labops.local` | `mhs123` |
 
 Dosen lain memakai pola `<slug nama>@labops.local` dengan kata sandi `dosen123`.
-Mahasiswa `mhs01`–`mhs12` memakai `mhs123`. Asisten dosen memakai
-`asisten01@labops.local`–`asisten14@labops.local` dengan kata sandi `asisten123`.
+Mahasiswa `mhs01`–`mhs12` memakai `mhs123`. Asisten dosen mengikuti
+`prisma/seed_personel.js` (20 akun berbasis nama, mis.
+`tabina.athifa@labops.local`) dengan kata sandi `asisten123`.
 
-Login menerima email lengkap maupun username pendek tanpa domain
-(mis. `instruktur01`), yangzulur menjadi `instruktur01@labops.local`.
+Instruktur mengikuti data personel terbaru di `prisma/seed_personel.js`; daftar
+lengkap email dan kata sandinya tersedia di halaman `/login`.
+
+Login menerima email lengkap maupun username pendek tanpa domain. Akun
+instruktur baru memakai email lengkap, mis. `gilang.ramadhan@labops.local`.
 
 ## Peran
 

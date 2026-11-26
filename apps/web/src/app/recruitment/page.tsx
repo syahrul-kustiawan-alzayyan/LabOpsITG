@@ -4,25 +4,21 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
+import { Pagination } from "@/components/Pagination";
+import { Modal, useConfirm } from "@/components/Modal";
 
-const STATUS = ["DIAJUKAN", "DIPROSES", "WAWANCARA", "DITERIMA", "DITOLAK", "CADANGAN"];
+const STATUS = ["PROSES", "DITERIMA", "DITOLAK"] as const;
 const STATUS_LABEL: Record<string, string> = {
-  DIAJUKAN: "Diajukan",
-  DIPROSES: "Diproses",
-  WAWANCARA: "Wawancara",
+  PROSES: "Proses",
   DITERIMA: "Diterima",
   DITOLAK: "Ditolak",
-  CADANGAN: "Cadangan",
   DIBUKA: "Dibuka",
   DITUTUP: "Ditutup",
 };
 const STATUS_BADGE: Record<string, string> = {
-  DIAJUKAN: "badge-warning",
-  DIPROSES: "badge-info",
-  WAWANCARA: "badge-info",
+  PROSES: "badge-info",
   DITERIMA: "badge-success",
   DITOLAK: "badge-danger",
-  CADANGAN: "badge-muted",
   DIBUKA: "badge-success",
   DITUTUP: "badge-muted",
 };
@@ -43,6 +39,159 @@ function applicantEmail(a: any) {
   return a.pelamar?.email || a.emailKontak || "—";
 }
 
+function applicantTypeLabel(a: any) {
+  return a.pelamarId ? "Akun kampus" : APPLICANT_TYPE[a.tipe] || "Publik";
+}
+
+function fmtDate(value?: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+type ApplicationGroupData = { mk: string; posisi: string; items: any[] };
+
+function ApplicationGroup({
+  group,
+  onDecide,
+  onDetail,
+  onExport,
+}: {
+  group: ApplicationGroupData;
+  onDecide: (a: any) => void;
+  onDetail: (a: any) => void;
+  onExport: () => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(1, Math.ceil(group.items.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const visible = useMemo(
+    () => group.items.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [group.items, currentPage, pageSize]
+  );
+  const counts = useMemo(() => {
+    const next = { PROSES: 0, DITERIMA: 0, DITOLAK: 0 };
+    for (const a of group.items) {
+      if (a.status in next) next[a.status as keyof typeof next] += 1;
+    }
+    return next;
+  }, [group.items]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [group.items]);
+
+  return (
+    <Fragment>
+      <div className="app-group-head">
+        <div className="app-group-identity">
+          <span className="app-group-title">{group.mk}</span>
+          {group.posisi && group.posisi !== "-" && <span className="badge badge-muted">{group.posisi}</span>}
+          <span className="app-group-count">{group.items.length} lamaran</span>
+        </div>
+        <div className="app-group-meta">
+          <span className="app-group-counts" aria-label="Distribusi status lamaran">
+            <span className="rec-count-proses">Proses {counts.PROSES}</span>
+            <span className="rec-count-diterima">Diterima {counts.DITERIMA}</span>
+            <span className="rec-count-ditolak">Ditolak {counts.DITOLAK}</span>
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onExport}>
+            <Icon name="report" size={14} /> Export CSV
+          </button>
+        </div>
+      </div>
+      <div className="table-wrap app-table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Pelamar</th>
+              <th>NIM</th>
+              <th>Status</th>
+              <th>Berkas</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((a) => (
+              <tr key={a.id} className="staff-sesi-row">
+                <td>
+                  <div className="app-applicant-name">{applicantName(a)}</div>
+                  <div className="app-applicant-email">{applicantEmail(a)}</div>
+                  <div className="app-applicant-meta">
+                    <span className={`badge ${a.pelamarId ? "badge-info" : "badge-warning"}`}>
+                      {applicantTypeLabel(a)}
+                    </span>
+                    {a.gelar && <span>{a.gelar}</span>}
+                    {a.noWhatsapp && <span className="num">WA {a.noWhatsapp}</span>}
+                  </div>
+                </td>
+                <td className="num">{a.nim || "—"}</td>
+                <td>
+                  <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
+                </td>
+                <td>
+                  <div className="app-file-links">
+                    {a.suratLamaranUrl ? (
+                      <a className="app-file-link" href={fileUrl(a.suratLamaranUrl)} target="_blank" rel="noreferrer">
+                        <Icon name="external" size={12} /> Surat lamaran
+                      </a>
+                    ) : (
+                      <span className="app-file-missing">Surat lamaran —</span>
+                    )}
+                    {a.cvUrl ? (
+                      <a className="app-file-link" href={fileUrl(a.cvUrl)} target="_blank" rel="noreferrer">
+                        <Icon name="external" size={12} /> CV
+                      </a>
+                    ) : (
+                      <span className="app-file-missing">CV —</span>
+                    )}
+                    {a.transkripUrl ? (
+                      <a className="app-file-link" href={fileUrl(a.transkripUrl)} target="_blank" rel="noreferrer">
+                        <Icon name="external" size={12} /> Transkrip nilai
+                      </a>
+                    ) : (
+                      <span className="app-file-missing">Transkrip —</span>
+                    )}
+                  </div>
+                </td>
+                <td>
+                  <div className="table-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onDetail(a)}>
+                      Detail
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onDecide(a)}>
+                      Ubah status
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {group.items.length > pageSize && (
+        <Pagination
+          total={group.items.length}
+          page={currentPage}
+          pageSize={pageSize}
+          onChange={(nextPage, nextSize) => {
+            setPage(nextPage);
+            setPageSize(nextSize);
+          }}
+        />
+      )}
+    </Fragment>
+  );
+}
+
 export default function RecruitmentPage() {
   const [periods, setPeriods] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
@@ -54,13 +203,17 @@ export default function RecruitmentPage() {
   const [periodForm, setPeriodForm] = useState<any>(EMPTY_PERIOD);
   const [applyForm, setApplyForm] = useState<any>(EMPTY_APPLY);
   const [statusApp, setStatusApp] = useState<any>(null);
-  const [statusVal, setStatusVal] = useState("DIPROSES");
+  const [detailApp, setDetailApp] = useState<any>(null);
+  const [appQuery, setAppQuery] = useState("");
+  const [appStatus, setAppStatus] = useState("SEMUA");
+  const [statusVal, setStatusVal] = useState<(typeof STATUS)[number]>("PROSES");
   const [catatan, setCatatan] = useState("");
   const [editPeriodId, setEditPeriodId] = useState<string | null>(null);
   const [editPeriodOpen, setEditPeriodOpen] = useState(false);
   const [editPeriodForm, setEditPeriodForm] = useState<any>({ tipe: "", mataKuliah: "", kuota: "", persyaratan: "", tenggat: "", status: "" });
   const [uploading, setUploading] = useState("");
   const [loading, setLoading] = useState(true);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isCoord = me && ["COORDINATOR", "ADMIN_SYSTEM"].includes(me.role);
 
@@ -114,12 +267,30 @@ export default function RecruitmentPage() {
   }, [isCoord]);
 
   const openPeriods = useMemo(() => periods.filter((p) => p.status === "DIBUKA" && new Date(p.tenggat) >= new Date(new Date().toDateString())), [periods]);
-  const pendingApps = applications.filter((a) => ["DIAJUKAN", "DIPROSES", "WAWANCARA"].includes(a.status));
+  const pendingApps = applications.filter((a) => a.status === "PROSES");
+
+  /** Pencarian dan filter status dipakai koordinator untuk menyusutkan antrean. */
+  const filteredApplications = useMemo(() => {
+    const q = appQuery.trim().toLowerCase();
+    return applications.filter((a) => {
+      if (appStatus !== "SEMUA" && a.status !== appStatus) return false;
+      if (!q) return true;
+      return [
+        applicantName(a),
+        applicantEmail(a),
+        a.nim,
+        a.mataKuliahDilamar,
+        a.period?.mataKuliah,
+        a.period?.posisi,
+        a.catatanPenilaian,
+      ].some((value) => String(value || "").toLowerCase().includes(q));
+    });
+  }, [applications, appQuery, appStatus]);
 
   /** Kelompokkan lamaran per mata kuliah / posisi. */
   const appsByMk = useMemo(() => {
     const map = new Map<string, { mk: string; posisi: string; items: any[] }>();
-    for (const a of applications) {
+    for (const a of filteredApplications) {
       const mk = a.mataKuliahDilamar || a.period?.mataKuliah || "-";
       const posisi = a.period?.posisi || "-";
       const key = `${mk}||${posisi}`;
@@ -131,7 +302,7 @@ export default function RecruitmentPage() {
       g.items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
     return list.sort((a, b) => a.mk.localeCompare(b.mk));
-  }, [applications]);
+  }, [filteredApplications]);
 
   function exportGroup(g: { mk: string; posisi: string; items: any[] }) {
     const rows = g.items.map((a) => ({
@@ -274,7 +445,12 @@ export default function RecruitmentPage() {
   }
 
   async function closePeriod(p: any) {
-    if (!window.confirm(`Tutup periode ${p.posisi} — ${p.mataKuliah}?`)) return;
+    const ok = await confirm({
+      title: "Tutup periode rekrutmen",
+      message: `Tutup periode ${p.posisi} — ${p.mataKuliah}? Lamaran yang masih diproses tetap dapat dikaji.`,
+      confirmLabel: "Tutup periode",
+    });
+    if (!ok) return;
     try {
       await api(`/recruitment/periods/${p.id}/close`, { method: "PATCH" });
       setMsg({ type: "success", text: "Periode ditutup." });
@@ -307,27 +483,57 @@ export default function RecruitmentPage() {
           <span className="ops-stat-value">{openPeriods.length}</span>
           <span className="ops-stat-note">dari {periods.length} periode</span>
         </div>
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="users" size={14} /> Total pelamar
-          </span>
-          <span className="ops-stat-value">{periods.reduce((sum, p) => sum + (p._count?.applications || 0), 0)}</span>
-          <span className="ops-stat-note">seluruh periode</span>
-        </div>
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="clock" size={14} /> Lamaran saya
-          </span>
-          <span className="ops-stat-value">{mine.length}</span>
-          <span className="ops-stat-note">{mine.filter((a) => ["DITERIMA", "DITOLAK"].includes(a.status)).length} sudah final</span>
-        </div>
-        <div className="ops-stat">
-          <span className="ops-stat-label">
-            <Icon name="issue" size={14} /> Perlu diproses
-          </span>
-          <span className="ops-stat-value">{isCoord ? pendingApps.length : "—"}</span>
-          <span className="ops-stat-note">{isCoord ? "lamaran menunggu keputusan" : "khusus pengelola"}</span>
-        </div>
+        {isCoord ? (
+          <>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="users" size={14} /> Total pelamar
+              </span>
+              <span className="ops-stat-value">{periods.reduce((sum, p) => sum + (p._count?.applications || 0), 0)}</span>
+              <span className="ops-stat-note">seluruh periode</span>
+            </div>
+            <div className={`ops-stat ${pendingApps.length ? "is-alert" : ""}`}>
+              <span className="ops-stat-label">
+                <Icon name="clock" size={14} /> Perlu diproses
+              </span>
+              <span className="ops-stat-value">{pendingApps.length}</span>
+              <span className="ops-stat-note">lamaran menunggu keputusan</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="check" size={14} /> Diterima
+              </span>
+              <span className="ops-stat-value">{applications.filter((a) => a.status === "DITERIMA").length}</span>
+              <span className="ops-stat-note">dari {applications.length} lamaran</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="users" size={14} /> Lamaran saya
+              </span>
+              <span className="ops-stat-value">{mine.length}</span>
+              <span className="ops-stat-note">periode aktif</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="check" size={14} /> Sudah final
+              </span>
+              <span className="ops-stat-value">
+                {mine.filter((a) => ["DITERIMA", "DITOLAK"].includes(a.status)).length}
+              </span>
+              <span className="ops-stat-note">diterima atau ditolak</span>
+            </div>
+            <div className="ops-stat">
+              <span className="ops-stat-label">
+                <Icon name="clock" size={14} /> Periode tutup
+              </span>
+              <span className="ops-stat-value">{periods.filter((p) => p.status !== "DIBUKA").length}</span>
+              <span className="ops-stat-note">tidak menerima lamaran</span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="chip-row" style={{ marginBottom: 16 }}>
@@ -610,314 +816,430 @@ export default function RecruitmentPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {periods.map((p) => (
-                    <tr key={p.id}>
-                      <td>{p.posisi}</td>
-                      <td>{p.mataKuliah}</td>
-                      <td className="num">{p._count?.applications ?? 0}</td>
-                      <td className="num">{new Date(p.tenggat).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</td>
-                      <td>
-                        <span className={`badge ${STATUS_BADGE[p.status] || "badge-muted"}`}>{STATUS_LABEL[p.status] || p.status}</span>
-                      </td>
-                      <td>
-                        {p.status === "DIBUKA" && (
-                          <>
-                            <button className="btn btn-secondary btn-sm" onClick={() => openEditPeriod(p)}>
-                              Edit
-                            </button>
-                            <button className="btn btn-danger btn-sm" onClick={() => closePeriod(p)}>
-                              Tutup
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {periods.map((p) => {
+                    const accepted = applications.filter((a) => a.periodId === p.id && a.status === "DITERIMA").length;
+                    const waiting = applications.filter((a) => a.periodId === p.id && a.status === "PROSES").length;
+                    const sisa = Math.ceil((new Date(p.tenggat).getTime() - Date.now()) / 86400000);
+                    return (
+                      <tr key={p.id}>
+                        <td>{p.posisi}</td>
+                        <td>{p.mataKuliah}</td>
+                        <td>
+                          <div className="app-period-cell">
+                            <span className="num">{p._count?.applications ?? 0} pelamar</span>
+                            <span className="app-period-quota">
+                              {accepted} diterima · {waiting} menunggu (kuota {p.kuota})
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="num">{fmtDate(p.tenggat)}</span>
+                          <span className="app-period-note">
+                            {p.status !== "DIBUKA" ? "ditutup" : sisa >= 0 ? `${sisa} hari lagi` : "lewat tenggat"}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`badge ${STATUS_BADGE[p.status] || "badge-muted"}`}>{STATUS_LABEL[p.status] || p.status}</span>
+                        </td>
+                        <td>
+                          <div className="table-actions">
+                            {p.status === "DIBUKA" && (
+                              <>
+                                <button className="btn btn-secondary btn-sm" onClick={() => openEditPeriod(p)}>
+                                  Edit
+                                </button>
+                                <button className="btn btn-danger btn-sm" onClick={() => closePeriod(p)}>
+                                  Tutup
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
 
           <div className="card card-flush">
-            <div className="card-head">
+            <div className="card-head rec-manage-head">
               <div>
                 <h2 className="card-title">Kelola lamaran ({applications.length})</h2>
-                <p className="card-note">{pendingApps.length} lamaran belum final.</p>
+                <p className="card-note">
+                  {filteredApplications.length !== applications.length
+                    ? `Menampilkan ${filteredApplications.length} dari ${applications.length} lamaran`
+                    : `${pendingApps.length} lamaran menunggu keputusan`}
+                </p>
+              </div>
+              <div className="rec-toolbar">
+                <div className="rec-search">
+                  <Icon name="search" size={14} />
+                  <input
+                    id="rec-app-search"
+                    type="search"
+                    value={appQuery}
+                    onChange={(e) => setAppQuery(e.target.value)}
+                    placeholder="Cari nama, NIM, atau mata kuliah"
+                    aria-label="Cari lamaran"
+                  />
+                </div>
+                <select
+                  id="rec-app-status"
+                  value={appStatus}
+                  onChange={(e) => setAppStatus(e.target.value)}
+                  aria-label="Filter status lamaran"
+                >
+                  <option value="SEMUA">Semua status</option>
+                  {STATUS.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+                <span className="rec-toolbar-count">
+                  {filteredApplications.length !== applications.length
+                    ? `${filteredApplications.length} dari ${applications.length}`
+                    : `${applications.length} lamaran`}
+                </span>
+                {(appQuery || appStatus !== "SEMUA") && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setAppQuery("");
+                      setAppStatus("SEMUA");
+                    }}
+                  >
+                    Reset
+                  </button>
+                )}
               </div>
             </div>
             <div className="table-wrap" style={{ border: "none", borderRadius: 0 }}>
-              {appsByMk.length === 0 ? (
+              {loading ? (
+                <div className="rec-loading">
+                  {[0, 1, 2].map((i) => (
+                    <div className="skeleton" key={i} style={{ height: 34, marginBottom: 8 }} />
+                  ))}
+                </div>
+              ) : appsByMk.length === 0 ? (
                 <div className="empty" style={{ padding: 24 }}>
-                  <p className="empty-text">Belum ada lamaran masuk.</p>
+                  <Icon name="recruitment" size={24} />
+                  <p className="empty-title">
+                    {appQuery || appStatus !== "SEMUA" ? "Tidak ada lamaran cocok" : "Belum ada lamaran masuk"}
+                  </p>
+                  <p className="empty-text">
+                    {appQuery || appStatus !== "SEMUA"
+                      ? "Ubah kata kunci atau filter status untuk melihat lamaran lain."
+                      : "Lamaran dari periode aktif akan tampil di sini."}
+                  </p>
                 </div>
               ) : (
                 appsByMk.map((g) => (
-                  <Fragment key={g.mk}>
-                    <div style={{ padding: "14px 16px 8px", borderBottom: "1px solid var(--line)" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                        <span style={{ fontWeight: 700, color: "var(--petrol-600)", fontSize: 15 }}>
-                          {g.mk}
-                        </span>
-                        {g.posisi && g.posisi !== "-" && (
-                          <span className="badge badge-muted">{g.posisi}</span>
-                        )}
-                        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
-                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-soft)" }}>
-                            {g.items.length} lamaran
-                          </span>
-                          <span style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>
-                            {g.items.filter((a) => a.status === "DITERIMA").length} diterima •{" "}
-                            {g.items.filter((a) => a.status === "DITOLAK").length} ditolak
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => exportGroup(g)}
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            <Icon name="report" size={14} /> Export CSV
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <table className="table" style={{ marginBottom: 16 }}>
-                      <thead>
-                        <tr>
-                          <th>Pelamar</th>
-                          <th>NIM</th>
-                          <th>Berkas</th>
-                          <th>Status</th>
-                          <th>Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {g.items.map((a) => (
-                          <tr key={a.id} className="staff-sesi-row">
-                            <td>
-                              <div style={{ fontWeight: 550 }}>{applicantName(a)}</div>
-                              <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{applicantEmail(a)}</div>
-                              <div style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                                <span className={`badge ${a.pelamarId ? "badge-info" : "badge-warning"}`}>
-                                  {a.pelamarId ? "Akun kampus" : APPLICANT_TYPE[a.tipe] || "Publik"}
-                                </span>
-                                {a.gelar && <span>{a.gelar}</span>}
-                                {a.noWhatsapp && <span className="num">WA {a.noWhatsapp}</span>}
-                              </div>
-                            </td>
-                            <td style={{ fontFamily: "var(--font-mono)" }}>{a.nim || "—"}</td>
-                            <td>
-                              <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}>
-                                {a.suratLamaranUrl ? (
-                                  <a href={fileUrl(a.suratLamaranUrl)} target="_blank" rel="noreferrer">
-                                    Surat lamaran
-                                  </a>
-                                ) : (
-                                  <span style={{ color: "var(--ink-soft)" }}>Surat lamaran —</span>
-                                )}
-                                {a.cvUrl ? (
-                                  <a href={fileUrl(a.cvUrl)} target="_blank" rel="noreferrer">
-                                    CV
-                                  </a>
-                                ) : (
-                                  <span style={{ color: "var(--ink-soft)" }}>CV —</span>
-                                )}
-                                {a.transkripUrl ? (
-                                  <a href={fileUrl(a.transkripUrl)} target="_blank" rel="noreferrer">
-                                    Transkrip nilai
-                                  </a>
-                                ) : (
-                                  <span style={{ color: "var(--ink-soft)" }}>Transkrip —</span>
-                                )}
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
-                            </td>
-                            <td>
-                              <button
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => {
-                                  setStatusApp(a);
-                                  setStatusVal(a.status);
-                                  setCatatan(a.catatanPenilaian || "");
-                                }}
-                              >
-                                Ubah status
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </Fragment>
+                  <ApplicationGroup
+                    key={`${g.mk}||${g.posisi}`}
+                    group={g}
+                    onExport={() => exportGroup(g)}
+                    onDecide={(a) => {
+                      setStatusApp(a);
+                      setStatusVal(a.status);
+                      setCatatan(a.catatanPenilaian || "");
+                    }}
+                    onDetail={setDetailApp}
+                  />
                 ))
               )}
             </div>
           </div>
 
-          {/* Modal: keputusan lamaran */}
-          {statusApp && (
-            <div className="staff-modal-backdrop" onClick={() => setStatusApp(null)}>
-              <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="staff-modal-head">
-                  <div>
-                    <h3 className="staff-modal-title">Keputusan lamaran</h3>
-                    <p className="staff-modal-sub">{applicantName(statusApp)} &middot; {statusApp.mataKuliahDilamar}</p>
-                  </div>
-                  <button
-                    className="staff-modal-close"
-                    onClick={() => setStatusApp(null)}
-                    aria-label="Tutup"
-                  >
-                    <Icon name="close" size={16} />
+          {/* Modal: detail pelamar */}
+          {detailApp && (
+            <Modal
+              open
+              onClose={() => setDetailApp(null)}
+              title={applicantName(detailApp)}
+              eyebrow="Berkas pelamar"
+              subtitle={`${applicantEmail(detailApp)} · ${detailApp.mataKuliahDilamar || "-"}`}
+              size="lg"
+              footer={
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={() => setDetailApp(null)}>
+                    Tutup
                   </button>
-                </div>
-                <div className="staff-modal-body">
-                  <div className="staff-modal-section">
-                    <span className="staff-modal-section-title">Status</span>
-                    <div className="staff-modal-field">
-                      <select id="as-status" value={statusVal} onChange={(e) => setStatusVal(e.target.value)}>
-                        {STATUS.map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="staff-modal-section">
-                    <span className="staff-modal-section-title">Catatan penilaian</span>
-                    <div className="staff-modal-field">
-                      <input id="as-catatan" className="staff-modal-input" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ringkasan hasil seleksi atau jadwal wawancara" />
-                      <p className="staff-modal-hint">Status Diterima otomatis menambahkan sub-peran asisten/instruktur.</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="staff-modal-actions">
                   <button
                     type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setStatusApp(null)}
+                    className="btn"
+                    onClick={() => {
+                      const a = detailApp;
+                      setDetailApp(null);
+                      setStatusApp(a);
+                      setStatusVal(a.status);
+                      setCatatan(a.catatanPenilaian || "");
+                    }}
                   >
+                    Ubah status
+                  </button>
+                </>
+              }
+            >
+              <dl className="app-detail-grid">
+                <div>
+                  <dt>NIM</dt>
+                  <dd>{detailApp.nim || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Jenis pelamar</dt>
+                  <dd>{applicantTypeLabel(detailApp)}</dd>
+                </div>
+                <div>
+                  <dt>Gelar</dt>
+                  <dd>{detailApp.gelar || "—"}</dd>
+                </div>
+                <div>
+                  <dt>WhatsApp</dt>
+                  <dd>{detailApp.noWhatsapp || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Posisi</dt>
+                  <dd>{detailApp.period?.posisi || "-"}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    <span className={`badge ${STATUS_BADGE[detailApp.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[detailApp.status] || detailApp.status}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Nilai / IPK</dt>
+                  <dd>{detailApp.nilai ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>Ketersediaan</dt>
+                  <dd>{detailApp.ketersediaan || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Tanggal daftar</dt>
+                  <dd>{fmtDate(detailApp.createdAt)}</dd>
+                </div>
+                <div>
+                  <dt>Catatan penilaian</dt>
+                  <dd>{detailApp.catatanPenilaian || "—"}</dd>
+                </div>
+              </dl>
+              <div className="ui-modal-section">
+                <span className="ui-modal-section-title">Motivasi</span>
+                <p className="app-detail-note">{detailApp.motivasi || "Tidak diisi."}</p>
+              </div>
+              <div className="ui-modal-section">
+                <span className="ui-modal-section-title">Berkas</span>
+                <div className="app-file-links">
+                  {detailApp.suratLamaranUrl ? (
+                    <a className="app-file-link" href={fileUrl(detailApp.suratLamaranUrl)} target="_blank" rel="noreferrer">
+                      <Icon name="external" size={12} /> Surat lamaran
+                    </a>
+                  ) : (
+                    <span className="app-file-missing">Surat lamaran —</span>
+                  )}
+                  {detailApp.cvUrl ? (
+                    <a className="app-file-link" href={fileUrl(detailApp.cvUrl)} target="_blank" rel="noreferrer">
+                      <Icon name="external" size={12} /> CV
+                    </a>
+                  ) : (
+                    <span className="app-file-missing">CV —</span>
+                  )}
+                  {detailApp.transkripUrl ? (
+                    <a className="app-file-link" href={fileUrl(detailApp.transkripUrl)} target="_blank" rel="noreferrer">
+                      <Icon name="external" size={12} /> Transkrip nilai
+                    </a>
+                  ) : (
+                    <span className="app-file-missing">Transkrip —</span>
+                  )}
+                </div>
+              </div>
+              <p className="app-detail-hint">
+                Untuk mengubah status, pilih <strong>Ubah status</strong> pada baris lamaran di atas.
+              </p>
+            </Modal>
+          )}
+
+          {/* Modal: keputusan lamaran */}
+          {statusApp && (
+            <Modal
+              open
+              onClose={() => setStatusApp(null)}
+              title="Keputusan lamaran"
+              eyebrow="Seleksi"
+              subtitle={`${applicantName(statusApp)} · ${statusApp.mataKuliahDilamar}`}
+              footer={
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={() => setStatusApp(null)}>
                     Batal
                   </button>
                   <button type="button" className="btn" onClick={saveStatus}>
                     Simpan keputusan
                   </button>
+                </>
+              }
+            >
+              <dl className="app-detail-grid">
+                <div>
+                  <dt>NIM</dt>
+                  <dd>{statusApp.nim || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Kontak</dt>
+                  <dd>{applicantEmail(statusApp)}</dd>
+                </div>
+                <div>
+                  <dt>Status saat ini</dt>
+                  <dd>
+                    <span className={`badge ${STATUS_BADGE[statusApp.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[statusApp.status] || statusApp.status}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tanggal daftar</dt>
+                  <dd>{fmtDate(statusApp.createdAt)}</dd>
+                </div>
+              </dl>
+              <div className="ui-modal-section">
+                <label className="ui-modal-section-title" htmlFor="as-status">Keputusan baru</label>
+                <div className="ui-modal-field">
+                  <select
+                    id="as-status"
+                    data-autofocus
+                    className="ui-modal-input"
+                    value={statusVal}
+                    onChange={(e) => setStatusVal(e.target.value as (typeof STATUS)[number])}
+                  >
+                    {STATUS.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_LABEL[s]}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            </div>
+              <div className="ui-modal-section">
+                <span className="ui-modal-section-title">Catatan penilaian</span>
+                <div className="ui-modal-field">
+                  <textarea
+                    id="as-catatan"
+                    className="ui-modal-input"
+                    rows={3}
+                    value={catatan}
+                    onChange={(e) => setCatatan(e.target.value)}
+                    placeholder="Ringkasan hasil seleksi"
+                  />
+                  <p className="ui-modal-hint">Status Diterima otomatis menambahkan sub-peran asisten/instruktur.</p>
+                </div>
+              </div>
+            </Modal>
           )}
           {editPeriodOpen && editPeriodId && (
-            <div className="staff-modal-backdrop" onClick={() => setEditPeriodOpen(false)}>
-              <div className="staff-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="staff-modal-head">
-                  <div>
-                    <h3 className="staff-modal-title">Edit Periode Rekrutmen</h3>
-                    <p className="staff-modal-sub">Ubah data lowongan rekrutmen yang sudah dibuka.</p>
-                  </div>
-                  <button
-                    className="staff-modal-close"
-                    onClick={() => setEditPeriodOpen(false)}
-                    aria-label="Tutup"
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
-                </div>
-                <div className="staff-modal-body">
-                  <div className="staff-modal-section">
-                    <span className="staff-modal-section-title">Data Lowongan</span>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-tipe">Jenis rekrutmen</label>
-                      <select
-                        id="ep-tipe"
-                        className="staff-modal-input"
-                        value={editPeriodForm.tipe}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tipe: e.target.value })}
-                      >
-                        <option value="ASISTEN_DOSEN">Asisten Dosen</option>
-                        <option value="INSTRUKTUR">Instruktur</option>
-                      </select>
-                    </div>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-mk">Mata kuliah</label>
-                      <select
-                        id="ep-mk"
-                        className="staff-modal-input"
-                        value={editPeriodForm.mataKuliah}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, mataKuliah: e.target.value })}
-                      >
-                        <option value="">Pilih mata kuliah…</option>
-                        {courseOptions.map((c) => (
-                          <option key={c.id} value={c.nama}>
-                            {c.kode ? `${c.kode} — ${c.nama}` : c.nama}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-kuota">Kuota</label>
-                      <input
-                        id="ep-kuota"
-                        className="staff-modal-input"
-                        type="number"
-                        min={1}
-                        value={editPeriodForm.kuota}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, kuota: e.target.value })}
-                      />
-                    </div>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-tenggat">Tenggat</label>
-                      <input
-                        id="ep-tenggat"
-                        className="staff-modal-input"
-                        type="date"
-                        value={editPeriodForm.tenggat}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tenggat: e.target.value })}
-                      />
-                    </div>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-status">Status</label>
-                      <select
-                        id="ep-status"
-                        className="staff-modal-input"
-                        value={editPeriodForm.status}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, status: e.target.value })}
-                      >
-                        <option value="DIBUKA">Dibuka</option>
-                        <option value="DITUTUP">Ditutup</option>
-                      </select>
-                    </div>
-                    <div className="staff-modal-field">
-                      <label className="staff-modal-label" htmlFor="ep-syarat">Persyaratan</label>
-                      <textarea
-                        id="ep-syarat"
-                        className="staff-modal-input"
-                        rows={2}
-                        placeholder="Mahasiswa aktif semester 3 ke atas, IPK minimal 3.0."
-                        value={editPeriodForm.persyaratan}
-                        onChange={(e) => setEditPeriodForm({ ...editPeriodForm, persyaratan: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="staff-modal-actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setEditPeriodOpen(false)}
-                  >
+            <Modal
+              open
+              onClose={() => setEditPeriodOpen(false)}
+              title="Edit Periode Rekrutmen"
+              eyebrow="Lowongan"
+              subtitle="Ubah data lowongan rekrutmen yang sudah dibuka."
+              footer={
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={() => setEditPeriodOpen(false)}>
                     Batal
                   </button>
                   <button type="button" className="btn" onClick={saveEditPeriod}>
                     Simpan perubahan
                   </button>
+                </>
+              }
+            >
+              <div className="ui-modal-section">
+                <span className="ui-modal-section-title">Data Lowongan</span>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-tipe">Jenis rekrutmen</label>
+                  <select
+                    id="ep-tipe"
+                    data-autofocus
+                    className="ui-modal-input"
+                    value={editPeriodForm.tipe}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tipe: e.target.value })}
+                  >
+                    <option value="ASISTEN_DOSEN">Asisten Dosen</option>
+                    <option value="INSTRUKTUR">Instruktur</option>
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-mk">Mata kuliah</label>
+                  <select
+                    id="ep-mk"
+                    className="ui-modal-input"
+                    value={editPeriodForm.mataKuliah}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, mataKuliah: e.target.value })}
+                  >
+                    <option value="">Pilih mata kuliah…</option>
+                    {courseOptions.map((c) => (
+                      <option key={c.id} value={c.nama}>
+                        {c.kode ? `${c.kode} — ${c.nama}` : c.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-kuota">Kuota</label>
+                  <input
+                    id="ep-kuota"
+                    className="ui-modal-input"
+                    type="number"
+                    min={1}
+                    value={editPeriodForm.kuota}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, kuota: e.target.value })}
+                  />
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-tenggat">Tenggat</label>
+                  <input
+                    id="ep-tenggat"
+                    className="ui-modal-input"
+                    type="date"
+                    value={editPeriodForm.tenggat}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tenggat: e.target.value })}
+                  />
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-status">Status</label>
+                  <select
+                    id="ep-status"
+                    className="ui-modal-input"
+                    value={editPeriodForm.status}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, status: e.target.value })}
+                  >
+                    <option value="DIBUKA">Dibuka</option>
+                    <option value="DITUTUP">Ditutup</option>
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-syarat">Persyaratan</label>
+                  <textarea
+                    id="ep-syarat"
+                    className="ui-modal-input"
+                    rows={2}
+                    placeholder="Mahasiswa aktif semester 3 ke atas, IPK minimal 3.0."
+                    value={editPeriodForm.persyaratan}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, persyaratan: e.target.value })}
+                  />
                 </div>
               </div>
-            </div>
+            </Modal>
           )}
         </>
       )}
+      {confirmDialog}
     </>
   );
 }
