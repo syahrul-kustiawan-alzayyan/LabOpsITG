@@ -29,7 +29,7 @@ export class AttendanceController {
   }
 
   @Get()
-  @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN")
+  @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI")
   list(@Query() q: any, @Req() req: Request) {
     const user = (req as any).user;
     return this.svc.list(q, { sub: user.sub, role: user.role, subRoles: user.subRoles });

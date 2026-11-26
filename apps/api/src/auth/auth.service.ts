@@ -22,7 +22,7 @@ export class AuthService {
 
   async validateUser(email: string, password: string) {
     const identifier = (email || "").trim().toLowerCase();
-    // Terima juga username pendek (mis. "instruktur01") tanpa domain email.
+    // Terima juga username pendek (mis. "gilang.ramadhan") tanpa domain email.
     const emailAddress = identifier.includes("@") ? identifier : `${identifier}@labops.local`;
     const user = await this.prisma.user.findUnique({ where: { email: emailAddress }, select: { id: true, nama: true, email: true, passwordHash: true, role: true, subRoles: true, prodiId: true, status: true, deletedAt: true } });
     if (!user || user.deletedAt || user.status !== "ACTIVE") throw new UnauthorizedException("Email atau kata sandi salah");

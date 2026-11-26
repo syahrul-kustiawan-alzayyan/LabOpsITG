@@ -19,7 +19,7 @@ test.describe("Autentikasi", () => {
     await expect(page.locator(".topbar-title")).toBeVisible();
     await expect(page.locator(".rail")).toContainText("Jadwal");
     await expect(page.locator(".rail")).toContainText("Absensi");
-    await expect(page.locator(".rail")).not.toContainText("Pengguna");
+    await expect(page.locator('.rail-link[href="/users"]')).toHaveCount(0);
     await logout(page);
   });
 
@@ -52,11 +52,18 @@ test.describe("Autentikasi", () => {
 
   test("akun instruktur dapat dipilih cepat dari halaman login", async ({ page }) => {
     await page.goto("/login");
+    await expect(page.locator("summary", { hasText: "Akun instruktur (10)" })).toBeVisible();
     await page.locator("summary", { hasText: "Akun instruktur" }).click();
-    await page.locator(".credential-item", { hasText: "instruktur04" }).click();
 
-    await expect(page.locator("#email")).toHaveValue("instruktur04");
-    await expect(page.locator("#password")).toHaveValue("siti123");
+    const emails = await page.locator(".credential-item strong").allInnerTexts();
+    expect(emails).toHaveLength(10);
+    expect(emails).toContain("gilang.ramadhan@labops.local");
+    expect(emails.some((email) => /^instruktur0\d$/.test(email))).toBe(false);
+
+    await page.locator(".credential-item", { hasText: "gilang.ramadhan@labops.local" }).click();
+
+    await expect(page.locator("#email")).toHaveValue("gilang.ramadhan@labops.local");
+    await expect(page.locator("#password")).toHaveValue("instruktur123");
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(/\/instruktur/, { timeout: 20_000 });
     await expect(page.locator(".rail")).toContainText("Dasbor Instruktur");

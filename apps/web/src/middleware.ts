@@ -5,13 +5,13 @@ const PUBLIC_PATHS = ["/", "/login", "/manifest.webmanifest", "/favicon.ico", "/
 
 const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/koordinator", roles: ["ADMIN_SYSTEM", "COORDINATOR"] },
-  { prefix: "/courses", roles: ["ADMIN_SYSTEM", "COORDINATOR"] },
+  { prefix: "/courses", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI"] },
   { prefix: "/attendance/admin", roles: ["ADMIN_SYSTEM", "LEADER"] },
-  { prefix: "/attendance", roles: ["ADMIN_SYSTEM", "USER", "INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { prefix: "/attendance", roles: ["ADMIN_SYSTEM", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"] },
   { prefix: "/instruktur/matakuliah", roles: ["INSTRUKTUR", "ASISTEN_DOSEN", "USER"] },
   { prefix: "/instruktur", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { prefix: "/bookings", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
-  { prefix: "/issues", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
+  { prefix: "/issues", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"] },
   { prefix: "/dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
   { prefix: "/staff", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "LEADER"] },
   { prefix: "/users", roles: ["ADMIN_SYSTEM"] },
@@ -19,7 +19,7 @@ const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/labs", roles: ["ADMIN_SYSTEM", "COORDINATOR"] },
   { prefix: "/inventory", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN"] },
   { prefix: "/reports", roles: ["ADMIN_SYSTEM", "LEADER"] },
-  { prefix: "/prodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"] },
+  { prefix: "/prodi", roles: ["ADMIN_SYSTEM", "LEADER"] },
   { prefix: "/kaprodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"] },
 ];
 
@@ -50,6 +50,7 @@ export function middleware(req: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
     pathname.startsWith("/uploads") ||
+    pathname.startsWith("/templates") ||
     pathname.startsWith("/images") ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon")
@@ -71,8 +72,13 @@ export function middleware(req: NextRequest) {
     const rule = ROLE_RULES.find((r) => pathname === r.prefix || pathname.startsWith(r.prefix + "/"));
     if (rule && !rule.roles.includes(role)) {
       const url = req.nextUrl.clone();
-      // Instruktur/asdos tidak memiliki dasbor umum, jadi kembalikan ke dasbornya.
-      url.pathname = ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(role) ? "/instruktur" : "/dashboard";
+      // Setiap peran dengan dasbor khusus kembali ke dasbornya masing-masing,
+      // agar tidak terjadi redirect berulang ke /dashboard yang juga dilarang.
+      url.pathname = ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(role)
+        ? "/instruktur"
+        : role === "KAPRODI"
+          ? "/kaprodi"
+          : "/dashboard";
       url.searchParams.set("denied", "1");
       return NextResponse.redirect(url);
     }

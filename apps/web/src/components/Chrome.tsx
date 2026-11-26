@@ -24,23 +24,23 @@ const NAV: NavItem[] = [
   { href: "/koordinator", label: "Dasbor Koordinator", icon: "dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasi Laboratorium" },
   { href: "/kaprodi", label: "Dasbor Kaprodi", icon: "dashboard", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Operasi Laboratorium" },
   { href: "/instruktur", label: "Dasbor Instruktur", icon: "dashboard", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
-  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
+  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
   { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/issues", label: "Kendala", icon: "issue", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/attendance", label: "Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
+  { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/attendance", label: "Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium" },
   { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
 
   // --- Manajemen Data ---
   { href: "/attendance/admin", label: "Admin Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Manajemen Data" },
-  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
-  { href: "/labs", label: "Lab", icon: "lab", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator" },
+  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
+  { href: "/labs", label: "Lab", icon: "lab", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/inventory", label: "Inventaris", icon: "inventory", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
 
   // --- Wawasan & Sistem ---
   { href: "/reports", label: "Laporan", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
-  { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Wawasan & Sistem" },
+  { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
   { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
   { href: "/bugs", label: "Pantau Bug", icon: "alert", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
@@ -270,7 +270,8 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const isInstruktur = ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(role);
   const isKaprodi = role === "KAPRODI";
   // Koordinator terbatas hanya pada 6 menu utama + dasbor koordinator itu sendiri.
-  // Instruktur/asdos tidak melihat inventaris, data personel, dan rekrutmen.
+  // Instruktur/asdos memakai menu kerja sendiri; lab, inventaris, personel, dan
+  // rekrutmen adalah data manajemen yang tidak boleh mereka lihat.
   // Kaprodi hanya melihat menu terkait prodi miliknya.
   const allowed = NAV.filter((n) => {
     if (role && n.hiddenFor?.includes(role)) return false;
@@ -285,6 +286,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const groupOf = (n: NavItem) => {
     if (role === "COORDINATOR" && n.coordGroup) return n.coordGroup;
     if (isKaprodi && n.roles && n.roles.includes("KAPRODI")) return "Menu Kaprodi";
+    if (isInstruktur) return "Menu Instruktur";
     return n.group;
   };
   const groups = Array.from(new Set(allowed.map(groupOf)));
@@ -295,7 +297,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
     role === "COORDINATOR"
       ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment"]
       : isKaprodi
-        ? ["/kaprodi", "/prodi", "/attendance", "/schedules"]
+        ? ["/kaprodi", "/attendance", "/schedules"]
         : isInstruktur
           ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/schedules"]
           : MOBILE;
