@@ -12,7 +12,28 @@ import {
   type RecapData,
 } from "@/lib/kaprodi-recap";
 
-export default function KaprodiAttendanceRecap() {
+type Props = {
+  /** Hanya diisi dekan untuk memilih prodi; kaprodi memakai prodi dari JWT. */
+  prodiId?: string;
+  eyebrow?: string;
+  title?: string;
+  /** Saat disematkan di dasbor lain, rekap memakai h2 agar hanya ada satu h1. */
+  titleAs?: "h1" | "h2";
+  backHref?: string;
+  backLabel?: string;
+  /** Query tambahan pada tautan detail, mis. `?prodiId=...` untuk dekan. */
+  detailQuery?: string;
+};
+
+export default function KaprodiAttendanceRecap({
+  prodiId,
+  eyebrow = "Rekap Kepala Prodi",
+  title = "Rekap Absensi Instruktur",
+  titleAs = "h1",
+  backHref = "/kaprodi",
+  backLabel = "Dasbor prodi",
+  detailQuery = "",
+}: Props) {
   const [data, setData] = useState<RecapData | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -25,13 +46,13 @@ export default function KaprodiAttendanceRecap() {
     setLoading(true);
     setMsg(null);
     try {
-      setData(await loadKaprodiRecap());
+      setData(await loadKaprodiRecap(prodiId));
     } catch (e: any) {
       setMsg(e?.message || "Tidak dapat memuat rekap absensi.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [prodiId]);
 
   useEffect(() => {
     load();
@@ -79,19 +100,23 @@ export default function KaprodiAttendanceRecap() {
       <div className="page-header">
         <div>
           <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-            Rekap Kepala Prodi
+            {eyebrow}
           </p>
-          <h1 className="page-title">Rekap Absensi Instruktur</h1>
+          {titleAs === "h2" ? (
+            <h2 className="page-title">{title}</h2>
+          ) : (
+            <h1 className="page-title">{title}</h1>
+          )}
           <p className="page-subtitle">
             Kehadiran tim pengajar yang dicatat instruktur per mata kuliah dan kelas{prodiLabel(data?.prodi?.nama)}.
           </p>
         </div>
         <div className="page-actions">
-          <Link href="/kaprodi" className="btn btn-secondary">
+          <Link href={backHref} className="btn btn-secondary">
             <span style={{ display: "inline-flex", alignItems: "center", transform: "rotate(-90deg)" }}>
               <Icon name="chevron" size={14} />
             </span>{" "}
-            Dasbor prodi
+            {backLabel}
           </Link>
         </div>
       </div>
@@ -185,7 +210,7 @@ export default function KaprodiAttendanceRecap() {
                       setKelasFilter("");
                     }}
                   >
-                    <option value="">Semua mata kuliah prodi</option>
+                    <option value="">Semua mata kuliah</option>
                     {(data.courses || []).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.kode} — {c.nama}
@@ -227,7 +252,7 @@ export default function KaprodiAttendanceRecap() {
                 <div className="empty" style={{ padding: 28 }}>
                   <Icon name="attendance" size={24} />
                   <p className="empty-title">
-                    {data.courses.length === 0 ? "Belum ada mata kuliah prodi" : "Tidak ada yang cocok"}
+                    {data.courses.length === 0 ? "Belum ada mata kuliah" : "Tidak ada yang cocok"}
                   </p>
                   <p className="empty-text">
                     {data.courses.length === 0
@@ -238,7 +263,7 @@ export default function KaprodiAttendanceRecap() {
               ) : (
                 <div className="krec-card-grid">
                   {courses.map((course) => (
-                    <CourseCard key={course.id} course={course} />
+                    <CourseCard key={course.id} course={course} detailQuery={detailQuery} />
                   ))}
                 </div>
               )}
@@ -250,11 +275,11 @@ export default function KaprodiAttendanceRecap() {
   );
 }
 
-function CourseCard({ course }: { course: RecapCourse }) {
+function CourseCard({ course, detailQuery = "" }: { course: RecapCourse; detailQuery?: string }) {
   const validasi = validasiBadge(course.total, course.validated);
   return (
     <Link
-      href={`/attendance/rekap/${course.id}`}
+      href={`/attendance/rekap/${course.id}${detailQuery}`}
       className="krec-course-card"
       aria-label={`Lihat rekap ${course.kode} — ${course.nama}`}
     >

@@ -31,6 +31,8 @@ export default function KaprodiCourseRecapDetail() {
   const [msg, setMsg] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [activeKelas, setActiveKelas] = useState<RecapClass | null>(null);
+  /** Dekan membuka detail dari dasbor lintas prodi dan mengirim prodiId di URL. */
+  const [prodiId, setProdiId] = useState("");
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
 
@@ -38,7 +40,10 @@ export default function KaprodiCourseRecapDetail() {
     let cancelled = false;
     api<{ user: any }>("/auth/me")
       .then((d) => {
-        if (!cancelled) setMe(d.user);
+        if (!cancelled) {
+          setMe(d.user);
+          setProdiId(new URLSearchParams(window.location.search).get("prodiId") || "");
+        }
       })
       .catch(() => {
         if (!cancelled) router.replace(`/login?next=${encodeURIComponent(pathname || "")}`);
@@ -52,17 +57,17 @@ export default function KaprodiCourseRecapDetail() {
   }, [pathname, router]);
 
   useEffect(() => {
-    if (checked && me && me.role !== "KAPRODI") {
+    if (checked && me && !["KAPRODI", "DEKAN"].includes(me.role)) {
       router.replace("/dashboard?denied=1");
     }
   }, [checked, me, router]);
 
   useEffect(() => {
-    if (!checked || me?.role !== "KAPRODI") return;
+    if (!checked || !me || !["KAPRODI", "DEKAN"].includes(me.role)) return;
     let cancelled = false;
     setLoading(true);
     setMsg(null);
-    loadKaprodiRecap()
+    loadKaprodiRecap(me.role === "DEKAN" ? prodiId || undefined : undefined)
       .then((d) => {
         if (!cancelled) setData(d);
       })
@@ -75,7 +80,7 @@ export default function KaprodiCourseRecapDetail() {
     return () => {
       cancelled = true;
     };
-  }, [checked, me?.role, reloadKey]);
+  }, [checked, me?.role, prodiId, reloadKey]);
 
   useEffect(() => {
     const handler = () => reload();
@@ -87,6 +92,10 @@ export default function KaprodiCourseRecapDetail() {
     () => (data?.courses || []).find((c) => c.id === courseId) || null,
     [data, courseId],
   );
+  const isDekan = me?.role === "DEKAN";
+  const backHref = isDekan
+    ? `/dekan${prodiId ? `?prodiId=${encodeURIComponent(prodiId)}` : ""}`
+    : "/attendance";
 
   if (!checked || (loading && !data)) {
     return (
@@ -120,16 +129,16 @@ export default function KaprodiCourseRecapDetail() {
         <div className="page-header">
           <div>
             <div className="krec-crumb">
-              <Link href="/attendance">Rekap Absensi</Link> / Mata kuliah
+              <Link href={backHref}>Rekap Absensi</Link> / Mata kuliah
             </div>
             <h1 className="page-title">Mata kuliah tidak ditemukan</h1>
             <p className="page-subtitle">
-              Rekap hanya menampilkan mata kuliah milik prodi Anda.
+              Rekap hanya menampilkan mata kuliah yang dapat Anda lihat.
             </p>
           </div>
           <div className="page-actions">
-            <Link href="/attendance" className="btn btn-secondary">
-              Kembali ke rekap
+            <Link href={backHref} className="btn btn-secondary">
+              {isDekan ? "Kembali ke dasbor dekan" : "Kembali ke rekap"}
             </Link>
           </div>
         </div>
@@ -152,7 +161,7 @@ export default function KaprodiCourseRecapDetail() {
       <div className="page-header">
         <div>
           <div className="krec-crumb">
-            <Link href="/attendance">Rekap Absensi</Link> / {course.kode}
+            <Link href={backHref}>Rekap Absensi</Link> / {course.kode}
           </div>
           <h1 className="page-title">
             {course.kode} — {course.nama}
@@ -166,8 +175,8 @@ export default function KaprodiCourseRecapDetail() {
           <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>
             <Icon name="refresh" size={14} /> Muat ulang
           </button>
-          <Link href="/attendance" className="btn btn-secondary">
-            Kembali ke rekap
+          <Link href={backHref} className="btn btn-secondary">
+            {isDekan ? "Kembali ke dasbor dekan" : "Kembali ke rekap"}
           </Link>
         </div>
       </div>

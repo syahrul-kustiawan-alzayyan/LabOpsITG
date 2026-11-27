@@ -5,9 +5,10 @@ const PUBLIC_PATHS = ["/", "/login", "/manifest.webmanifest", "/favicon.ico", "/
 
 const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/koordinator", roles: ["ADMIN_SYSTEM", "COORDINATOR"] },
-  { prefix: "/courses", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI"] },
+  { prefix: "/dekan", roles: ["DEKAN"] },
+  { prefix: "/courses", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI", "DEKAN"] },
   { prefix: "/attendance/admin", roles: ["ADMIN_SYSTEM", "LEADER"] },
-  { prefix: "/attendance", roles: ["ADMIN_SYSTEM", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"] },
+  { prefix: "/attendance", roles: ["ADMIN_SYSTEM", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"] },
   { prefix: "/instruktur/matakuliah", roles: ["INSTRUKTUR", "ASISTEN_DOSEN", "USER"] },
   { prefix: "/instruktur", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { prefix: "/bookings", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
@@ -78,7 +79,9 @@ export function middleware(req: NextRequest) {
         ? "/instruktur"
         : role === "KAPRODI"
           ? "/kaprodi"
-          : "/dashboard";
+          : role === "DEKAN"
+            ? "/dekan"
+            : "/dashboard";
       url.searchParams.set("denied", "1");
       return NextResponse.redirect(url);
     }

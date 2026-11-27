@@ -18,6 +18,8 @@ type NavItem = {
   hiddenFor?: string[];
   /** Label alternatif untuk kaprodi, mis. menu absensi yang berisi rekap. */
   kaprodiLabel?: string;
+  /** Label alternatif untuk dekan pada menu rekap lintas prodi. */
+  dekanLabel?: string;
 };
 
 const NAV: NavItem[] = [
@@ -25,16 +27,17 @@ const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dasbor", icon: "dashboard", roles: ["ADMIN_SYSTEM", "USER", "LEADER"], group: "Operasi Laboratorium" },
   { href: "/koordinator", label: "Dasbor Koordinator", icon: "dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasi Laboratorium" },
   { href: "/kaprodi", label: "Dasbor Kaprodi", icon: "dashboard", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Operasi Laboratorium" },
+  { href: "/dekan", label: "Dasbor Dekan", icon: "dashboard", roles: ["DEKAN"], group: "Operasi Laboratorium" },
   { href: "/instruktur", label: "Dasbor Instruktur", icon: "dashboard", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
   { href: "/schedules", label: "Jadwal", icon: "calendar", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
   { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/attendance", label: "Absensi", kaprodiLabel: "Rekap Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium" },
+  { href: "/attendance", label: "Absensi", kaprodiLabel: "Rekap Absensi", dekanLabel: "Rekap Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"], group: "Operasi Laboratorium" },
   { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
 
   // --- Manajemen Data ---
   { href: "/attendance/admin", label: "Admin Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Manajemen Data" },
-  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
+  { href: "/courses", label: "Mata Kuliah", icon: "book", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI", "DEKAN"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
   { href: "/labs", label: "Lab", icon: "lab", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/inventory", label: "Inventaris", icon: "inventory", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
@@ -57,6 +60,7 @@ const ROLE_LABEL: Record<string, string> = {
   INSTRUKTUR: "Instruktur",
   ASISTEN_DOSEN: "Asisten dosen",
   KAPRODI: "Kepala Prodi",
+  DEKAN: "Dekan Ilmu Komputer",
   USER: "Pengguna",
 };
 
@@ -271,7 +275,9 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const role = user?.role;
   const isInstruktur = ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(role);
   const isKaprodi = role === "KAPRODI";
-  const labelOf = (n: NavItem) => (isKaprodi && n.kaprodiLabel ? n.kaprodiLabel : n.label);
+  const isDekan = role === "DEKAN";
+  const labelOf = (n: NavItem) =>
+    isDekan && n.dekanLabel ? n.dekanLabel : isKaprodi && n.kaprodiLabel ? n.kaprodiLabel : n.label;
   // Koordinator terbatas hanya pada 6 menu utama + dasbor koordinator itu sendiri.
   // Instruktur/asdos memakai menu kerja sendiri; lab, inventaris, personel, dan
   // rekrutmen adalah data manajemen yang tidak boleh mereka lihat.
@@ -279,6 +285,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const allowed = NAV.filter((n) => {
     if (role && n.hiddenFor?.includes(role)) return false;
     if (role === "COORDINATOR") return n.href === "/koordinator" || n.coordGroup === "Menu Koordinator";
+    if (isDekan) return n.href === "/dekan" || (n.roles && n.roles.includes("DEKAN"));
     if (isKaprodi) return n.href === "/kaprodi" || (n.roles && n.roles.includes("KAPRODI"));
     if (!n.roles) return true;
     if (role && n.roles.includes(role)) return true;
@@ -288,6 +295,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   });
   const groupOf = (n: NavItem) => {
     if (role === "COORDINATOR" && n.coordGroup) return n.coordGroup;
+    if (isDekan) return "Menu Dekan";
     if (isKaprodi && n.roles && n.roles.includes("KAPRODI")) return "Menu Kaprodi";
     if (isInstruktur) return "Menu Instruktur";
     return n.group;
@@ -295,13 +303,23 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const groups = Array.from(new Set(allowed.map(groupOf)));
   const current = NAV.find((n) => n.href === pathname);
   const homeHref =
-    role === "COORDINATOR" ? "/koordinator" : isKaprodi ? "/kaprodi" : isInstruktur ? "/instruktur" : "/dashboard";
+    role === "COORDINATOR"
+      ? "/koordinator"
+      : isDekan
+        ? "/dekan"
+        : isKaprodi
+          ? "/kaprodi"
+          : isInstruktur
+            ? "/instruktur"
+            : "/dashboard";
   const mobileHrefs =
     role === "COORDINATOR"
       ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment"]
-      : isKaprodi
-        ? ["/kaprodi", "/attendance", "/schedules"]
-        : isInstruktur
+      : isDekan
+        ? ["/dekan", "/courses", "/attendance"]
+        : isKaprodi
+          ? ["/kaprodi", "/attendance", "/schedules"]
+          : isInstruktur
           ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/schedules"]
           : MOBILE;
   // Jika beberapa menu berbagi prefix (mis. /attendance dan /attendance/admin),

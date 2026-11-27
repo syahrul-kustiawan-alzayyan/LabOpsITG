@@ -85,9 +85,12 @@ export const STATUS_BADGE: Record<string, string> = {
   TIDAK_HADIR: "badge-danger",
 };
 
-/** Ambil rekap kaprodi dengan periode yang sedang dipilih di sidebar. */
-export async function loadKaprodiRecap(): Promise<RecapData> {
-  const per = withPeriode({});
+/**
+ * Ambil rekap dengan periode yang sedang dipilih di sidebar.
+ * `prodiId` hanya dipakai dekan; kaprodi selalu terikat prodi dari JWT.
+ */
+export async function loadKaprodiRecap(prodiId?: string): Promise<RecapData> {
+  const per = { ...withPeriode({}), ...(prodiId ? { prodiId } : {}) };
   const query = Object.keys(per).length
     ? "?" + new URLSearchParams(per as Record<string, string>).toString()
     : "";

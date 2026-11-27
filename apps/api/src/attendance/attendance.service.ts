@@ -1103,9 +1103,20 @@ export class AttendanceService {
    * Kaprodi: rekap kehadiran tim pengajar yang dicatat instruktur, dikelompokkan
    * per mata kuliah milik prodi. Hanya catatan sesi instruktur yang dihitung.
    */
-  async kaprodiRecap(q: { periodeId?: string }, actor: { sub: string; prodiId?: string | null }) {
-    const prodiId = actor?.prodiId;
-    if (!prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan prodi");
+  async kaprodiRecap(
+    q: { periodeId?: string; prodiId?: string },
+    actor: { sub: string; role?: string; prodiId?: string | null },
+  ) {
+    // Kaprodi selalu terikat prodi dari JWT. Dekan tidak terikat prodi dan
+    // memilih prodi yang ingin dilihat lewat query; Dekan tidak boleh menimpa
+    // scope Kaprodi.
+    const isDekan = actor?.role === "DEKAN";
+    const prodiId = isDekan ? q?.prodiId : actor?.prodiId;
+    if (!prodiId) {
+      throw new ForbiddenException(
+        isDekan ? "Pilih program studi terlebih dahulu" : "Akun kaprodi belum terhubung dengan prodi",
+      );
+    }
     const prodi = await this.prisma.prodi.findUnique({
       where: { id: prodiId },
       select: { id: true, nama: true },

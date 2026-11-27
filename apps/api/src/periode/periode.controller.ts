@@ -11,13 +11,13 @@ export class PeriodeController {
   constructor(private svc: PeriodeService) {}
 
   @Get()
-  @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI")
+  @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI", "DEKAN")
   findAll(@Req() req: Request) {
     return this.svc.findAll((req as any).user);
   }
 
   @Get(":id")
-  @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI")
+  @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI", "DEKAN")
   findOne(@Param("id") id: string) {
     return this.svc.findOne(id);
   }

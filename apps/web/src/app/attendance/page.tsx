@@ -32,21 +32,26 @@ export default function AttendancePage() {
   const isCoord = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const isInstruktur = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role);
   const isKaprodi = me && me.role === "KAPRODI";
+  const isDekan = me && me.role === "DEKAN";
 
-  // Mahasiswa (USER tanpa role INSTRUKTUR/ASISTEN_DOSEN) tidak boleh mengakses halaman ini
+  // Mahasiswa (USER tanpa role INSTRUKTUR/ASISTEN_DOSEN) tidak boleh mengakses halaman ini.
+  // Dekan memakai dasbor lintas prodi; halaman ini hanya dipakai sebagai rute detail rekap.
   useEffect(() => {
     if (me && me.role === "USER" && !isInstruktur) {
       router.replace("/dashboard?denied=1");
     }
-  }, [me, isInstruktur, router]);
+    if (isDekan) {
+      router.replace("/dekan");
+    }
+  }, [me, isInstruktur, isDekan, router]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const m = await api<{ user: any }>("/auth/me");
       setMe(m.user);
-      // Kaprodi memakai panel rekap tersendiri; tidak perlu riwayat scan umum.
-      if (m.user.role === "KAPRODI") {
+      // Kaprodi dan dekan memakai panel rekap tersendiri; tidak perlu riwayat scan umum.
+      if (["KAPRODI", "DEKAN"].includes(m.user.role)) {
         setLoading(false);
         return;
       }
@@ -134,6 +139,9 @@ export default function AttendancePage() {
       setMsg({ type: "danger", text: err.message });
     }
   }
+
+  // Dekan diarahkan ke dasbor lintas prodi; tidak menampilkan form operasional.
+  if (isDekan) return null;
 
   // Kaprodi: tampilkan rekap absensi instruktur per mata kuliah prodi.
   if (isKaprodi) {

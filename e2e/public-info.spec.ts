@@ -3,7 +3,6 @@ import { futureDate, login, logout, unique } from "./helpers";
 
 test.describe("Halaman informasi publik", () => {
   test("menampilkan jadwal, tautan layanan, dan menerima lamaran publik", async ({ page }) => {
-    const mk = unique("Praktikum E2E");
     const nama = unique("Pelamar E2E");
     const email = `pelamar.${Date.now()}@example.com`;
 
@@ -35,10 +34,12 @@ test.describe("Halaman informasi publik", () => {
       await page.goto("/recruitment");
       await page.getByRole("button", { name: "Kelola", exact: true }).click();
       await page.locator("#np-tipe").selectOption("ASISTEN_DOSEN");
-      await page.locator("#np-mk").fill(mk);
+      const mkValue = await page.locator("#np-mk option").nth(1).getAttribute("value");
+      expect(mkValue, "harus ada mata kuliah untuk dibuka lowongannya").toBeTruthy();
+      await page.locator("#np-mk").selectOption(mkValue!);
       await page.locator("#np-kuota").fill("2");
       await page.locator("#np-tenggat").fill(futureDate(60));
-      await page.getByRole("button", { name: /buka periode/i }).click();
+      await page.getByRole("button", { name: /buka rekrutmen/i }).click();
       await expect(page.locator('.alert-success[role="status"]')).toContainText(/dibuka/i);
       await logout(page);
       await page.goto("/informasi/rekrutmen");

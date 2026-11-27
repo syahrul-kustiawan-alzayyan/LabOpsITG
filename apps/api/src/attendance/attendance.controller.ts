@@ -110,10 +110,13 @@ export class AttendanceController {
   }
 
   @Get("kaprodi/recap")
-  @Roles("KAPRODI")
+  @Roles("KAPRODI", "DEKAN")
   kaprodiRecap(@Query() q: any, @Req() req: Request) {
     const user = (req as any).user;
-    return this.svc.kaprodiRecap({ periodeId: q?.periodeId }, { sub: user.sub, prodiId: user.prodiId });
+    return this.svc.kaprodiRecap(
+      { periodeId: q?.periodeId, prodiId: q?.prodiId },
+      { sub: user.sub, role: user.role, prodiId: user.prodiId },
+    );
   }
 
   @Get("instruktur/courses")

@@ -15,6 +15,7 @@ enum Role {
   INSTRUKTUR
   ASISTEN_DOSEN
   KAPRODI
+  DEKAN
 }
 
 enum SubRole {
