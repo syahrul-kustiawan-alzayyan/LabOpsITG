@@ -24,8 +24,8 @@ test.describe("Halaman publik", () => {
     await page.goto("/informasi/jadwal");
     const labFilter = page.locator("#landing-lab");
     await expect(labFilter).toBeVisible();
-    const optionCount = await labFilter.locator("option").count();
-    expect(optionCount).toBeGreaterThan(1);
+    // Daftar lab dimuat lewat API, jadi tunggu opsinya sebelum memeriksa jumlahnya.
+    await expect.poll(async () => labFilter.locator("option").count()).toBeGreaterThan(1);
     await labFilter.selectOption({ index: 1 });
     await expect(page.locator(".timetable, .schedule-grid").first()).toBeVisible();
   });

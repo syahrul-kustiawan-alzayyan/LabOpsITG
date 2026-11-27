@@ -109,6 +109,7 @@ export default function CoursesPage() {
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const canManage = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
+  const isKaprodi = me?.role === "KAPRODI";
 
   // Modal menangani Escape/stack/focus; hanya form edit inline yang perlu ditutup di sini.
   useEffect(() => {
@@ -129,7 +130,8 @@ export default function CoursesPage() {
       // Fetch independen: satu gagal tidak boleh membatalkan data lain
       const courseList = await api<any[]>(courseUrl).catch(() => []);
       const labList = await api<any[]>("/labs").catch(() => []);
-      const prodiList = await api<any[]>("/prodi").catch(() => []);
+      // Kaprodi tidak perlu daftar semua prodi: datanya sudah dibatasi server.
+      const prodiList = meRes.user.role === "KAPRODI" ? [] : await api<any[]>("/prodi").catch(() => []);
       setCourses(courseList);
       setLabs(labList);
       setProdis(Array.isArray(prodiList) ? prodiList : []);
@@ -419,11 +421,13 @@ export default function CoursesPage() {
       <div className="page-header">
         <div>
           <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-            Data mata kuliah praktikum
+            {isKaprodi ? "Data program studi Anda" : "Data mata kuliah praktikum"}
           </p>
-          <h1 className="page-title">Kelola Mata Kuliah</h1>
+          <h1 className="page-title">{isKaprodi ? "Mata Kuliah Prodi" : "Kelola Mata Kuliah"}</h1>
           <p className="page-subtitle">
-            Kelola mata kuliah praktikum, dosen pengampu, instruktur, asisten dosen, dan jadwal kelasnya.
+            {isKaprodi
+              ? "Mata kuliah praktikum beserta kelasnya yang menjadi tanggung jawab prodi Anda."
+              : "Kelola mata kuliah praktikum, dosen pengampu, instruktur, asisten dosen, dan jadwal kelasnya."}
           </p>
         </div>
         <div className="page-actions">
@@ -456,7 +460,7 @@ export default function CoursesPage() {
             <Icon name="book" size={14} /> Mata kuliah
           </span>
           <span className="ops-stat-value">{courses.length}</span>
-          <span className="ops-stat-note">praktikum terdaftar</span>
+          <span className="ops-stat-note">{isKaprodi ? "praktikum prodi Anda" : "praktikum terdaftar"}</span>
         </div>
         <div className="ops-stat">
           <span className="ops-stat-label">
@@ -678,18 +682,20 @@ export default function CoursesPage() {
               <option value="NONAKTIF">Nonaktif</option>
             </select>
           </div>
-          <div className="field" style={{ flex: "0 0 220px" }}>
-            <label className="field-label">Program studi</label>
-            <select className="input" value={prodiFilter} onChange={(e) => setProdiFilter(e.target.value)}>
-              <option value="">Semua prodi</option>
-              {prodis.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.kode} — {p.nama}
-                </option>
-              ))}
-              <option value={NO_PRODI}>Tanpa prodi</option>
-            </select>
-          </div>
+          {!isKaprodi && (
+            <div className="field" style={{ flex: "0 0 220px" }}>
+              <label className="field-label">Program studi</label>
+              <select className="input" value={prodiFilter} onChange={(e) => setProdiFilter(e.target.value)}>
+                <option value="">Semua prodi</option>
+                {prodis.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.kode} — {p.nama}
+                  </option>
+                ))}
+                <option value={NO_PRODI}>Tanpa prodi</option>
+              </select>
+            </div>
+          )}
           <span className="badge badge-muted" style={{ marginLeft: "auto", marginBottom: 10 }}>
             {visible.length} dari {courses.length} mata kuliah
           </span>
@@ -758,7 +764,9 @@ export default function CoursesPage() {
           <h2 className="course-empty-title">Belum ada mata kuliah yang cocok</h2>
           <p className="course-empty-text">
             {courses.length === 0
-              ? "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
+              ? isKaprodi
+                ? "Belum ada mata kuliah yang ditetapkan untuk prodi Anda."
+                : "Tambahkan mata kuliah praktikum beserta dosen, instruktur, asisten, dan kelas jadwalnya."
               : "Ubah kata kunci atau filter status untuk melihat mata kuliah lain."}
           </p>
           {canManage && courses.length === 0 && (

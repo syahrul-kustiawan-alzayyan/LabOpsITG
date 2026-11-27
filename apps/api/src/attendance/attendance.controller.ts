@@ -109,6 +109,13 @@ export class AttendanceController {
     return this.svc.adminCourseDetail(courseId);
   }
 
+  @Get("kaprodi/recap")
+  @Roles("KAPRODI")
+  kaprodiRecap(@Query() q: any, @Req() req: Request) {
+    const user = (req as any).user;
+    return this.svc.kaprodiRecap({ periodeId: q?.periodeId }, { sub: user.sub, prodiId: user.prodiId });
+  }
+
   @Get("instruktur/courses")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN")
   instrukturCourses(@Req() req: Request) {

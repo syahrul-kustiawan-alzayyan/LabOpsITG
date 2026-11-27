@@ -12,14 +12,16 @@ export class CoursesController {
 
   @Get()
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI")
-  findAll(@Query() q: any) {
-    return this.svc.findAll(q);
+  findAll(@Query() q: any, @Req() req: Request) {
+    const user = (req as any).user;
+    return this.svc.findAll(q, { role: user.role, prodiId: user.prodiId });
   }
 
   @Get(":id")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI")
-  findOne(@Param("id") id: string) {
-    return this.svc.findOne(id);
+  findOne(@Param("id") id: string, @Req() req: Request) {
+    const user = (req as any).user;
+    return this.svc.findOne(id, { role: user.role, prodiId: user.prodiId });
   }
 
   @Post("personel")

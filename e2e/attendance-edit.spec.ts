@@ -40,10 +40,13 @@ test.describe("Koreksi riwayat absensi", () => {
     // Tutup panel QR, lalu buka editor dari tautan Edit di dasbor instruktur.
     await page.getByRole("button", { name: /buat baru/i }).click();
     await page.goto("/instruktur");
-    const dashItem = page
-      .locator(".room-row")
+    const historyCard = page.locator(".instr-card").filter({
+      has: page.getByRole("heading", { name: "Riwayat sesi absensi" }),
+    });
+    const dashItem = historyCard
+      .locator("tbody tr")
       .filter({ hasText: created.sesi.mataKuliah })
-      .filter({ hasText: `Pertemuan ${created.pertemuanKe}` });
+      .filter({ hasText: `P${created.pertemuanKe}` });
     await expect(dashItem).toBeVisible();
     const editLink = dashItem.getByRole("link", { name: "Edit", exact: true });
     await expect(editLink).toBeVisible();

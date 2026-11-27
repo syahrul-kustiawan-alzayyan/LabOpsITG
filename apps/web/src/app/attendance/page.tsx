@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import InstrukturSessionCreate from "@/components/InstrukturSessionCreate";
+import KaprodiAttendanceRecap from "@/components/KaprodiAttendanceRecap";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -33,6 +34,7 @@ export default function AttendancePage() {
 
   const isCoord = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const isInstruktur = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role);
+  const isKaprodi = me && me.role === "KAPRODI";
 
   // Mahasiswa (USER tanpa role INSTRUKTUR/ASISTEN_DOSEN) tidak boleh mengakses halaman ini
   useEffect(() => {
@@ -44,12 +46,15 @@ export default function AttendancePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const attUrl = "/attendance" + (Object.keys(withPeriode({})).length ? "?" + new URLSearchParams(withPeriode({}) as Record<string, string>).toString() : "");
-      const [m, history] = await Promise.all([
-        api<{ user: any }>("/auth/me"),
-        api<any[]>(attUrl),
-      ]);
+      const m = await api<{ user: any }>("/auth/me");
       setMe(m.user);
+      // Kaprodi memakai panel rekap tersendiri; tidak perlu riwayat scan umum.
+      if (m.user.role === "KAPRODI") {
+        setLoading(false);
+        return;
+      }
+      const attUrl = "/attendance" + (Object.keys(withPeriode({})).length ? "?" + new URLSearchParams(withPeriode({}) as Record<string, string>).toString() : "");
+      const history = await api<any[]>(attUrl);
       setList(history);
       if (["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(m.user.role)) {
         api<any>("/reports/today").then(setToday).catch(() => {});
@@ -131,6 +136,11 @@ export default function AttendancePage() {
     } catch (err: any) {
       setMsg({ type: "danger", text: err.message });
     }
+  }
+
+  // Kaprodi: tampilkan rekap absensi instruktur per mata kuliah prodi.
+  if (isKaprodi) {
+    return <KaprodiAttendanceRecap />;
   }
 
   // Instruktur: tampilkan dashboard instruktur penuh

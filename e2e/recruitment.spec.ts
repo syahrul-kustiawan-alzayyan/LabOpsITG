@@ -75,8 +75,6 @@ test.describe("Kelola data rekrutmen", () => {
 
   test("modal dari baris bawah layar tidak menghilangkan sidebar", async ({ page }) => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const scrollBefore = await page.evaluate(() => window.scrollY);
-    expect(scrollBefore).toBeGreaterThan(0);
 
     const rail = page.locator(".rail");
     await expect(rail).toBeVisible();
@@ -89,6 +87,10 @@ test.describe("Kelola data rekrutmen", () => {
     expect((await rail.boundingBox())?.y ?? -1).toBeLessThan(2);
 
     expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("hidden");
+    // Amankan posisi setelah klik baris: Playwright dapat menggulir halaman
+    // untuk membawa tombol ke viewport sebelum modal sempat mengunci scroll.
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    expect(scrollBefore).toBeGreaterThan(0);
     await page.mouse.move(8, 8);
     await page.mouse.wheel(0, 600);
     await page.waitForTimeout(100);

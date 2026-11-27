@@ -30,8 +30,8 @@ test.describe("Dasbor koordinator", () => {
 
     await expect(page.locator(".ops-strip .ops-stat")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: "Aset per ruangan", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Lowongan instruktur & asdos", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sesi laboratorium hari ini", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Antrean persetujuan peminjaman", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tenaga Pengajar & Jadwal", exact: true })).toBeVisible();
 
     await logout(page);
   });
@@ -41,7 +41,7 @@ test.describe("Dasbor koordinator", () => {
     await page.getByRole("link", { name: /buat lowongan/i }).first().click();
 
     await expect(page).toHaveURL(/\/recruitment\?tab=kelola/);
-    await expect(page.getByRole("heading", { name: "Buka periode rekrutmen" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Buka rekrutmen" })).toBeVisible();
     await expect(page.locator(".chip.is-active", { hasText: "Kelola" })).toBeVisible();
 
     await logout(page);

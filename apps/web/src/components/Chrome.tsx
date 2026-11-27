@@ -16,6 +16,8 @@ type NavItem = {
   coordGroup?: string;
   /** Peran yang tidak boleh melihat menu ini meskipun roles-nya null. */
   hiddenFor?: string[];
+  /** Label alternatif untuk kaprodi, mis. menu absensi yang berisi rekap. */
+  kaprodiLabel?: string;
 };
 
 const NAV: NavItem[] = [
@@ -27,7 +29,7 @@ const NAV: NavItem[] = [
   { href: "/schedules", label: "Jadwal", icon: "calendar", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
   { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/attendance", label: "Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium" },
+  { href: "/attendance", label: "Absensi", kaprodiLabel: "Rekap Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium" },
   { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
 
   // --- Manajemen Data ---
@@ -269,6 +271,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const role = user?.role;
   const isInstruktur = ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(role);
   const isKaprodi = role === "KAPRODI";
+  const labelOf = (n: NavItem) => (isKaprodi && n.kaprodiLabel ? n.kaprodiLabel : n.label);
   // Koordinator terbatas hanya pada 6 menu utama + dasbor koordinator itu sendiri.
   // Instruktur/asdos memakai menu kerja sendiri; lab, inventaris, personel, dan
   // rekrutmen adalah data manajemen yang tidak boleh mereka lihat.
@@ -353,11 +356,11 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
                       key={n.href}
                       href={n.href}
                       className={`rail-link ${active ? "active" : ""}`}
-                      title={n.label}
+                      title={labelOf(n)}
                       aria-current={active ? "page" : undefined}
                     >
                       <Icon name={n.icon} size={18} />
-                      <span className="rail-label">{n.label}</span>
+                      <span className="rail-label">{labelOf(n)}</span>
                     </Link>
                   );
                 })}
@@ -491,7 +494,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             return (
               <Link key={n.href} href={n.href} className={`mobile-link ${active ? "active" : ""}`}>
                 <Icon name={n.icon} size={19} />
-                {n.label}
+                {labelOf(n)}
               </Link>
             );
           })}

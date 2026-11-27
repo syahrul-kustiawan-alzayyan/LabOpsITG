@@ -1099,6 +1099,312 @@ export class AttendanceService {
     };
   }
 
+  /**
+   * Kaprodi: rekap kehadiran tim pengajar yang dicatat instruktur, dikelompokkan
+   * per mata kuliah milik prodi. Hanya catatan sesi instruktur yang dihitung.
+   */
+  async kaprodiRecap(q: { periodeId?: string }, actor: { sub: string; prodiId?: string | null }) {
+    const prodiId = actor?.prodiId;
+    if (!prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan prodi");
+    const prodi = await this.prisma.prodi.findUnique({
+      where: { id: prodiId },
+      select: { id: true, nama: true },
+    });
+    if (!prodi) throw new NotFoundException("Prodi tidak ditemukan");
+
+    const courseWhere: any = { deletedAt: null, prodiId };
+    if (q?.periodeId) courseWhere.periodeId = q.periodeId;
+    const courses = await this.prisma.mataKuliah.findMany({
+      where: courseWhere,
+      select: {
+        id: true,
+        kode: true,
+        nama: true,
+        instrukturId: true,
+        asistenIds: true,
+        schedules: {
+          where: {
+            deletedAt: null,
+            status: "AKTIF",
+            ...(q?.periodeId ? { periodeId: q.periodeId } : {}),
+          },
+          select: { kelas: true },
+          orderBy: { kelas: "asc" },
+        },
+      },
+      orderBy: { kode: "asc" },
+    });
+
+    const where: any = {
+      deletedAt: null,
+      qrTokenScanned: "INSTRUKTUR_SESSION",
+      sesi: { mataKuliahId: { in: courses.map((c) => c.id) } },
+    };
+    if (q?.periodeId) where.periodeId = q.periodeId;
+    const rows = await this.prisma.attendance.findMany({
+      where,
+      include: {
+        sesi: {
+          select: {
+            id: true,
+            mataKuliahId: true,
+            kelas: true,
+            jamMulai: true,
+            jamSelesai: true,
+            lab: { select: { kode: true } },
+          },
+        },
+        user: { select: { id: true, nama: true, email: true, role: true, subRoles: true } },
+      },
+      orderBy: [{ tanggal: "desc" }, { pertemuanKe: "desc" }, { scannedAt: "desc" }],
+    });
+
+    const userIds = new Set<string>();
+    for (const c of courses) {
+      if (c.instrukturId) userIds.add(c.instrukturId);
+      c.asistenIds.forEach((id) => userIds.add(id));
+    }
+    rows.forEach((a) => { if (a.correctedBy) userIds.add(a.correctedBy); });
+    const users = userIds.size
+      ? await this.prisma.user.findMany({
+          where: { id: { in: [...userIds] } },
+          select: { id: true, nama: true, email: true },
+        })
+      : [];
+    const userById = new Map(users.map((u) => [u.id, u]));
+    const namaOf = (id?: string | null) => (id ? userById.get(id)?.nama || "—" : "—");
+
+    type RecapSession = {
+      key: string;
+      sesiId: string;
+      tanggal: string | null;
+      pertemuanKe: number | null;
+      kelas: string;
+      labKode: string | null;
+      jamMulai: string;
+      jamSelesai: string;
+      materi: string | null;
+      dicatatOleh: string;
+      total: number;
+      hadir: number;
+      terlambat: number;
+      validated: number;
+      members: Array<{ id: string; nama: string; peran: string; status: string; validated: boolean }>;
+    };
+    type RecapClass = {
+      key: string;
+      kelas: string;
+      total: number;
+      hadir: number;
+      terlambat: number;
+      izin: number;
+      sakit: number;
+      tidakHadir: number;
+      validated: number;
+      lastTanggal: string | null;
+      sessions: Map<string, RecapSession>;
+    };
+    type RecapCourse = {
+      id: string;
+      kode: string;
+      nama: string;
+      instruktur: { id: string; nama: string } | null;
+      asisten: Array<{ id: string; nama: string }>;
+      total: number;
+      hadir: number;
+      terlambat: number;
+      izin: number;
+      sakit: number;
+      tidakHadir: number;
+      validated: number;
+      lastTanggal: string | null;
+      classes: Map<string, RecapClass>;
+    };
+
+    const emptyClass = (courseId: string, kelas: string): RecapClass => ({
+      key: `${courseId}|${kelas}`,
+      kelas,
+      total: 0,
+      hadir: 0,
+      terlambat: 0,
+      izin: 0,
+      sakit: 0,
+      tidakHadir: 0,
+      validated: 0,
+      lastTanggal: null,
+      sessions: new Map(),
+    });
+
+    const byCourse = new Map<string, RecapCourse>();
+    for (const c of courses) {
+      const classes = new Map<string, RecapClass>();
+      for (const s of c.schedules) {
+        const kelas = s.kelas || "—";
+        classes.set(`${c.id}|${kelas}`, emptyClass(c.id, kelas));
+      }
+      // Mata kuliah tanpa jadwal tetap tampil agar rekap prodi lengkap.
+      if (classes.size === 0) classes.set(`${c.id}|—`, emptyClass(c.id, "—"));
+      byCourse.set(c.id, {
+        id: c.id,
+        kode: c.kode,
+        nama: c.nama,
+        instruktur: c.instrukturId ? { id: c.instrukturId, nama: namaOf(c.instrukturId) } : null,
+        asisten: c.asistenIds.map((id) => ({ id, nama: namaOf(id) })),
+        total: 0,
+        hadir: 0,
+        terlambat: 0,
+        izin: 0,
+        sakit: 0,
+        tidakHadir: 0,
+        validated: 0,
+        lastTanggal: null,
+        classes,
+      });
+    }
+
+    for (const a of rows) {
+      const courseId = a.sesi.mataKuliahId;
+      const course = courseId ? byCourse.get(courseId) : undefined;
+      if (!course) continue;
+
+      const kelas = a.sesi.kelas || "—";
+      const classKey = `${course.id}|${kelas}`;
+      let classBucket = course.classes.get(classKey);
+      if (!classBucket) {
+        classBucket = emptyClass(course.id, kelas);
+        course.classes.set(classKey, classBucket);
+      }
+
+      const tanggal = a.tanggal ? a.tanggal.toISOString().slice(0, 10) : null;
+      const key = `${a.sesiId}|${kelas}|${tanggal ?? "-"}|${a.pertemuanKe ?? 0}`;
+      let session = classBucket.sessions.get(key);
+      if (!session) {
+        session = {
+          key,
+          sesiId: a.sesiId,
+          tanggal,
+          pertemuanKe: a.pertemuanKe,
+          kelas,
+          labKode: a.sesi.lab?.kode ?? null,
+          jamMulai: a.sesi.jamMulai,
+          jamSelesai: a.sesi.jamSelesai,
+          materi: a.materi,
+          dicatatOleh: namaOf(a.correctedBy),
+          total: 0,
+          hadir: 0,
+          terlambat: 0,
+          validated: 0,
+          members: [],
+        };
+        classBucket.sessions.set(key, session);
+      }
+
+      const peran = peranPengajar(a.user);
+      session.members.push({
+        id: a.userId,
+        nama: a.user.nama,
+        peran: peran === "INSTRUKTUR" ? "Instruktur" : "Asisten dosen",
+        status: a.status,
+        validated: !!a.validatedAt,
+      });
+      for (const bucket of [course, classBucket, session]) {
+        bucket.total += 1;
+        if (a.status === "HADIR") bucket.hadir += 1;
+        if (a.status === "TERLAMBAT") bucket.terlambat += 1;
+        if (a.validatedAt) bucket.validated += 1;
+      }
+      for (const bucket of [course, classBucket]) {
+        if (a.status === "IZIN") bucket.izin += 1;
+        if (a.status === "SAKIT") bucket.sakit += 1;
+        if (a.status === "TIDAK_HADIR") bucket.tidakHadir += 1;
+        if (tanggal && (!bucket.lastTanggal || tanggal > bucket.lastTanggal)) bucket.lastTanggal = tanggal;
+      }
+    }
+
+    const sortSessions = (sessions: Map<string, RecapSession>) =>
+      [...sessions.values()].sort((a, b) => {
+        const byDate = (b.tanggal || "").localeCompare(a.tanggal || "");
+        return byDate || (b.pertemuanKe ?? 0) - (a.pertemuanKe ?? 0) || a.kelas.localeCompare(b.kelas, "id");
+      });
+
+    const courseList = [...byCourse.values()].map((c) => {
+      const classes = [...c.classes.values()]
+        .map((k) => {
+          const sessions = sortSessions(k.sessions);
+          return {
+            key: k.key,
+            kelas: k.kelas,
+            total: k.total,
+            hadir: k.hadir,
+            terlambat: k.terlambat,
+            izin: k.izin,
+            sakit: k.sakit,
+            tidakHadir: k.tidakHadir,
+            validated: k.validated,
+            lastTanggal: k.lastTanggal,
+            pertemuanCount: sessions.length,
+            hadirRate: k.total ? Math.round((k.hadir / k.total) * 100) : 0,
+            sessions,
+          };
+        })
+        .sort((a, b) => a.kelas.localeCompare(b.kelas, "id", { numeric: true }));
+      const pertemuanCount = classes.reduce((sum, k) => sum + k.pertemuanCount, 0);
+      return {
+        id: c.id,
+        kode: c.kode,
+        nama: c.nama,
+        instruktur: c.instruktur,
+        asisten: c.asisten,
+        total: c.total,
+        hadir: c.hadir,
+        terlambat: c.terlambat,
+        izin: c.izin,
+        sakit: c.sakit,
+        tidakHadir: c.tidakHadir,
+        validated: c.validated,
+        lastTanggal: c.lastTanggal,
+        classes,
+        kelasCount: classes.length,
+        kelasTercatat: classes.filter((k) => k.pertemuanCount > 0).length,
+        pertemuanCount,
+        hadirRate: c.total ? Math.round((c.hadir / c.total) * 100) : 0,
+        // Kompatibilitas dengan konsumen lama yang masih membaca sessions per MK.
+        sessions: classes.reduce<RecapSession[]>((all, k) => all.concat(k.sessions), []),
+      };
+    });
+
+    const summary = courseList.reduce(
+      (acc, c) => ({
+        mataKuliah: courseList.length,
+        mataKuliahTercatat: acc.mataKuliahTercatat + (c.pertemuanCount ? 1 : 0),
+        kelas: acc.kelas + c.classes.length,
+        kelasTercatat: acc.kelasTercatat + c.classes.filter((k) => k.pertemuanCount).length,
+        pertemuan: acc.pertemuan + c.pertemuanCount,
+        total: acc.total + c.total,
+        hadir: acc.hadir + c.hadir,
+        terlambat: acc.terlambat + c.terlambat,
+        tidakHadir: acc.tidakHadir + c.tidakHadir,
+      }),
+      {
+        mataKuliah: courseList.length,
+        mataKuliahTercatat: 0,
+        kelas: 0,
+        kelasTercatat: 0,
+        pertemuan: 0,
+        total: 0,
+        hadir: 0,
+        terlambat: 0,
+        tidakHadir: 0,
+      },
+    );
+
+    return {
+      prodi,
+      summary: { ...summary, hadirRate: summary.total ? Math.round((summary.hadir / summary.total) * 100) : 0 },
+      courses: courseList,
+    };
+  }
+
   async manual(sesiId: string, userId: string, status: string, reason: string, actorId: string, tanggal?: string) {
     if (!reason || !reason.trim()) throw new BadRequestException("Alasan wajib diisi");
     if (!ATTENDANCE_STATUSES.includes(status as TeamStatus)) throw new BadRequestException("Status absensi tidak valid");

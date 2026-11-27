@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -31,16 +31,30 @@ type NormalizedKelas = {
   semester: string;
 };
 
+type ReadActor = { role?: string | null; prodiId?: string | null };
+
 @Injectable()
 export class CoursesService {
   constructor(private prisma: PrismaService, private audit: AuditService) {}
 
+  /** Batasi pembacaan kaprodi hanya pada mata kuliah prodi yang dipegangnya. */
+  private kaprodiProdiId(actor?: ReadActor): string | null | undefined {
+    if (actor?.role !== "KAPRODI") return undefined;
+    if (!actor.prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan prodi");
+    return actor.prodiId;
+  }
+
   /** Daftar mata kuliah beserta tim pengajar dan kelas jadwalnya. */
-  async findAll(q: { search?: string; status?: string; semester?: string; prodiId?: string; periodeId?: string } = {}) {
+  async findAll(
+    q: { search?: string; status?: string; semester?: string; prodiId?: string; periodeId?: string } = {},
+    actor?: ReadActor,
+  ) {
+    const scopedProdiId = this.kaprodiProdiId(actor);
     const where: any = { deletedAt: null };
     if (q.status) where.status = q.status;
     if (q.semester) where.semester = Number(q.semester);
-    if (q.prodiId) where.prodiId = q.prodiId;
+    if (scopedProdiId) where.prodiId = scopedProdiId;
+    else if (q.prodiId) where.prodiId = q.prodiId;
     if (q.periodeId) where.periodeId = q.periodeId;
     if (q.search?.trim()) {
       const s = q.search.trim();
@@ -66,9 +80,10 @@ export class CoursesService {
     return this.attachAsisten(courses);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, actor?: ReadActor) {
+    const scopedProdiId = this.kaprodiProdiId(actor);
     const course = await this.prisma.mataKuliah.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, ...(scopedProdiId ? { prodiId: scopedProdiId } : {}) },
       include: {
         dosen: { select: PERSONEL_SELECT },
         instruktur: { select: PERSONEL_SELECT },
