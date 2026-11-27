@@ -22,7 +22,7 @@ test.describe("Tampilan responsif", () => {
     const mobileNav = page.locator(".mobile-nav");
     await expect(mobileNav).toBeVisible();
     await expect(page.locator(".rail")).toBeHidden();
-    await expect(mobileNav.locator(".mobile-link")).toHaveCount(5);
+    await expect(mobileNav.locator(".mobile-link")).toHaveCount(6);
     await assertNoHorizontalOverflow(page);
 
     await mobileNav.getByRole("link", { name: "Jadwal" }).click();

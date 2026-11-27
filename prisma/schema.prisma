@@ -177,6 +177,7 @@ model Prodi {
   schedules   Schedule[]
   attendance  Attendance[]
   recruitmentPeriods RecruitmentPeriod[]
+  incentiveRates IncentiveRate[]
 
   @@index([kode])
 }
@@ -202,6 +203,7 @@ model Periode {
   inventoryItems InventoryItem[]
   labs        Lab[]
   issues      Issue[]
+  incentiveRates IncentiveRate[]
 
   @@index([kode])
   @@index([isCurrent])
@@ -286,6 +288,7 @@ model MataKuliah {
   dosen      User?      @relation("MataKuliahDosen", fields: [dosenId], references: [id])
   instruktur User?      @relation("MataKuliahInstruktur", fields: [instrukturId], references: [id])
   schedules  Schedule[]
+  incentiveRates IncentiveRate[]
   prodi      Prodi?     @relation(fields: [prodiId], references: [id])
   prodiId    String?
   periode    Periode?   @relation(fields: [periodeId], references: [id])
@@ -416,6 +419,31 @@ model Attendance {
   @@unique([sesiId, userId, tanggal, pertemuanKe])
   @@index([prodiId])
   @@index([periodeId])
+}
+
+/// Tarif insentif per pertemuan. Null pada mataKuliahId berarti tarif default prodi.
+model IncentiveRate {
+  id                  String        @id @default(cuid())
+  prodiId             String
+  /// Khusus untuk mata kuliah tertentu bila diisi.
+  mataKuliahId        String?
+  periodeId           String
+  peran               ApplicantType
+  nominalPerPertemuan Int
+  /// Kunci unik yang mengakomodasi kolom opsional pada Postgres.
+  scopeKey            String        @unique
+  createdBy           String?
+  updatedBy           String?
+  deletedAt           DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  prodi       Prodi       @relation(fields: [prodiId], references: [id])
+  mataKuliah  MataKuliah? @relation(fields: [mataKuliahId], references: [id])
+  periode     Periode     @relation(fields: [periodeId], references: [id])
+
+  @@index([prodiId, periodeId])
+  @@index([mataKuliahId])
 }
 
 model ClassEnrollment {

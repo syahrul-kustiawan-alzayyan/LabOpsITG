@@ -8,6 +8,7 @@ const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/dekan", roles: ["DEKAN"] },
   { prefix: "/courses", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI", "DEKAN"] },
   { prefix: "/attendance/admin", roles: ["ADMIN_SYSTEM", "LEADER"] },
+  { prefix: "/attendance/validate", roles: ["ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI"] },
   { prefix: "/attendance", roles: ["ADMIN_SYSTEM", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"] },
   { prefix: "/instruktur/matakuliah", roles: ["INSTRUKTUR", "ASISTEN_DOSEN", "USER"] },
   { prefix: "/instruktur", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
@@ -22,6 +23,8 @@ const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/reports", roles: ["ADMIN_SYSTEM", "LEADER"] },
   { prefix: "/prodi", roles: ["ADMIN_SYSTEM", "LEADER"] },
   { prefix: "/kaprodi", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"] },
+  { prefix: "/insentif", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI", "DEKAN", "INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { prefix: "/notifications", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"] },
 ];
 
 function decodeRole(token?: string): string | null {

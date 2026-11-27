@@ -33,6 +33,7 @@ const NAV: NavItem[] = [
   { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/attendance", label: "Absensi", kaprodiLabel: "Rekap Absensi", dekanLabel: "Rekap Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"], group: "Operasi Laboratorium" },
+  { href: "/attendance/validate", label: "Validasi Absensi", icon: "qr", roles: ["ADMIN_SYSTEM", "COORDINATOR", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
   { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
 
   // --- Manajemen Data ---
@@ -42,8 +43,10 @@ const NAV: NavItem[] = [
   { href: "/inventory", label: "Inventaris", icon: "inventory", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/insentif", label: "Insentif", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI", "DEKAN", "INSTRUKTUR", "ASISTEN_DOSEN"], group: "Manajemen Data" },
 
   // --- Wawasan & Sistem ---
+  { href: "/notifications", label: "Notifikasi", icon: "bell", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"], group: "Wawasan & Sistem", coordGroup: "Menu Koordinator" },
   { href: "/reports", label: "Laporan", icon: "report", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
   { href: "/prodi", label: "Prodi", icon: "prodi", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
   { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
@@ -51,7 +54,7 @@ const NAV: NavItem[] = [
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
 ];
 
-const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance"];
+const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance", "/notifications"];
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN_SYSTEM: "Admin sistem",
@@ -314,13 +317,13 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             : "/dashboard";
   const mobileHrefs =
     role === "COORDINATOR"
-      ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment"]
+      ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment", "/notifications"]
       : isDekan
-        ? ["/dekan", "/courses", "/attendance"]
+        ? ["/dekan", "/courses", "/attendance", "/insentif", "/notifications"]
         : isKaprodi
-          ? ["/kaprodi", "/attendance", "/schedules"]
+          ? ["/kaprodi", "/attendance", "/insentif", "/schedules", "/notifications"]
           : isInstruktur
-          ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/schedules"]
+          ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/insentif", "/schedules", "/notifications"]
           : MOBILE;
   // Jika beberapa menu berbagi prefix (mis. /attendance dan /attendance/admin),
   // hanya menu dengan prefix terpanjang yang ditandai aktif.
