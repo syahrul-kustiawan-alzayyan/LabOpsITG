@@ -3720,6 +3720,214 @@ button.tt-block:focus-visible {
 .krec-member .krec-sub {
   display: inline;
 }
+
+/* Kartu rekap kaprodi: satu kartu per mata kuliah, lalu per kelas. */
+.krec-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.krec-crumb a {
+  color: var(--petrol-600);
+  text-decoration: none;
+}
+.krec-crumb a:hover {
+  text-decoration: underline;
+}
+.krec-card-grid,
+.krec-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.krec-course-card,
+.krec-class-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.krec-course-card:hover,
+.krec-course-card:focus-visible,
+.krec-class-card:hover,
+.krec-class-card:focus-visible {
+  border-color: var(--petrol-600);
+  box-shadow: var(--shadow);
+  outline: none;
+  transform: translateY(-2px);
+}
+.krec-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.krec-card-kode,
+.krec-class-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--petrol-600);
+  letter-spacing: 0.04em;
+}
+.krec-card-title {
+  min-width: 0;
+  margin: -4px 0 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.krec-card-person {
+  min-width: 0;
+}
+.krec-card-person > span:last-child {
+  min-width: 0;
+}
+.krec-card-person strong {
+  display: block;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.krec-progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.krec-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--petrol-600);
+}
+.krec-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.krec-card-stats > div {
+  min-width: 0;
+}
+.krec-card-stats span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.krec-card-stats strong {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.krec-card-foot,
+.krec-class-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.krec-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--petrol-600);
+  font-weight: 600;
+}
+.krec-detail-person {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.krec-detail-person .krec-person strong {
+  overflow-wrap: anywhere;
+}
+.krec-modal-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.krec-modal-summary > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.krec-modal-summary span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.krec-modal-summary strong {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  color: var(--ink);
+}
+.krec-timeline {
+  display: block;
+}
+.krec-session-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.krec-session-title strong {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+}
+.krec-session-meta {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.krec-valid {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--ok-050);
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
 .check-row {
   display: flex;
   gap: 10px;
@@ -7405,5 +7613,20 @@ a.instr-row-title:hover {
   }
   .krec-member {
     flex-wrap: wrap;
+  }
+  .krec-card-grid,
+  .krec-class-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .krec-modal-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .krec-detail-person {
+    gap: 14px;
+  }
+  .krec-card-foot,
+  .krec-class-foot {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

@@ -58,25 +58,55 @@ test.describe("Dasbor kaprodi", () => {
           await expect(page.locator("#qr")).toHaveCount(0);
           await expect(page.locator(".alert-danger")).toHaveCount(0);
 
-          // Baris dan detail hanya boleh menampilkan mata kuliah prodi sendiri.
+          // Halaman utama memakai kartu per mata kuliah, bukan tabel.
+          await expect(page.locator(".krec-course-card").first()).toBeVisible();
+          await expect(page.locator("table tbody tr")).toHaveCount(0);
+          await assertNoHorizontalOverflow(page);
+
           const kodeSendiri = role === "kaprodiTif" ? "GK" : "TLKD";
           const kodeProdiLain = role === "kaprodiTif" ? "TLKD" : "GK";
-          const kodeCells = page.locator("tbody .krec-course-kode");
-          const kodeSendiriCell = kodeCells.filter({ hasText: new RegExp(`^${kodeSendiri}$`) });
-          expect(await kodeSendiriCell.count(), "mata kuliah prodi sendiri harus tampil").toBeGreaterThan(0);
-          await expect(kodeCells.filter({ hasText: new RegExp(`^${kodeProdiLain}$`) })).toHaveCount(0);
+          const kodeCards = page.locator(".krec-card-kode");
+          const codes = (await kodeCards.allInnerTexts()).map((s) => s.trim());
+          expect(codes.length, "mata kuliah prodi harus tampil sebagai kartu").toBeGreaterThan(0);
+          expect(codes, "mata kuliah prodi sendiri harus tampil").toContain(kodeSendiri);
+          expect(codes, "mata kuliah prodi lain tidak boleh tampil").not.toContain(kodeProdiLain);
 
-          // Filter kelas benar-benar menyusutkan rekap.
-          const baris = kodeSendiriCell.first().locator("xpath=ancestor::tr");
-          const kelas = (await baris.locator(".krec-kelas").innerText()).replace(/^Kelas\s+/, "").trim();
-          await page.locator("#krec-kelas").selectOption(kelas);
-          const kelasTerlihat = (await page.locator("tbody .krec-kelas").allInnerTexts()).map((s) => s.trim());
-          expect(kelasTerlihat.length).toBeGreaterThan(0);
-          expect(kelasTerlihat.every((s) => s === `Kelas ${kelas}`)).toBe(true);
+          // Filter kelas tetap tersedia di atas kartu dan tidak memecah tampilan.
+          const kelasOptions = await page.locator("#krec-kelas option").evaluateAll((els) =>
+            els.map((e) => (e as HTMLOptionElement).value).filter(Boolean),
+          );
+          expect(kelasOptions.length).toBeGreaterThan(0);
+          await page.locator("#krec-kelas").selectOption(kelasOptions[0]);
+          await expect(page.locator(".krec-filter-note")).toContainText("Menampilkan");
+          await expect(page.locator(".krec-course-card").first()).toBeVisible();
+          await assertNoHorizontalOverflow(page);
           await page.locator("#krec-kelas").selectOption("");
 
-          await baris.getByRole("button", { name: /detail/i }).click();
-          await expect(page.locator(".ui-modal")).toContainText(`Kelas ${kelas}`);
+          // Kartu mata kuliah menuju halaman detail per kelas.
+          const ownCard = kodeCards
+            .filter({ hasText: new RegExp(`^${kodeSendiri}$`) })
+            .first()
+            .locator("xpath=ancestor::a");
+          const hrefDetail = await ownCard.getAttribute("href");
+          expect(hrefDetail, "kartu harus menuju detail rekap").toMatch(/\/attendance\/rekap\//);
+          await ownCard.click();
+          await expect(page).toHaveURL(/\/attendance\/rekap\//);
+          await expect(page.getByRole("heading", { name: new RegExp(kodeSendiri) })).toBeVisible();
+          await expect(page.locator(".krec-class-card").first()).toBeVisible();
+          await assertNoHorizontalOverflow(page);
+
+          // Kartu kelas membuka modal berisi rekap pertemuan dan kehadiran tim.
+          await page.locator(".krec-class-card").first().click();
+          await expect(page.locator(".ui-modal")).toBeVisible();
+          await expect(page.locator(".ui-modal-title")).toContainText(kodeSendiri);
+          await expect(page.locator(".ui-modal-sub")).toContainText(/Kelas/);
+          await expect(page.locator(".krec-modal-summary")).toBeVisible();
+          if ((await page.locator(".krec-session").count()) > 0) {
+            await expect(page.locator(".krec-member").first()).toBeVisible();
+          } else {
+            await expect(page.getByText("Belum ada catatan untuk kelas ini")).toBeVisible();
+          }
+          await assertNoHorizontalOverflow(page);
           await page.locator(".ui-modal-footer button").click();
           await expect(page.locator(".ui-modal")).toHaveCount(0);
         }
