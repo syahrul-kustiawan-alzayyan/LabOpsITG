@@ -23,6 +23,8 @@ test.describe("Absensi QR sesi", () => {
   test("token tidak dikenal ditolak dengan pesan", async ({ page }) => {
     await login(page, "admin");
     await page.goto("/attendance");
+    // Tautan manual ke halaman validasi KM tidak ditampilkan; akses hanya lewat QR.
+    await expect(page.locator('a[href="/attendance/validate"]')).toHaveCount(0);
 
     await page.locator("#qr").fill("token-palsu-e2e-123");
     await page.getByRole("button", { name: /catat kehadiran/i }).click();

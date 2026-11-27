@@ -5,7 +5,6 @@ import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import InstrukturSessionCreate from "@/components/InstrukturSessionCreate";
 import KaprodiAttendanceRecap from "@/components/KaprodiAttendanceRecap";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -166,12 +165,6 @@ export default function AttendancePage() {
       </div>
 
       {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
-
-      <div className="validate-link">
-        <Link href="/attendance/validate" className="btn btn-secondary">
-          <Icon name="qr" size={14} /> Validasi QR (KM kelas)
-        </Link>
-      </div>
 
       <div className="split-even">
         <div className="card">

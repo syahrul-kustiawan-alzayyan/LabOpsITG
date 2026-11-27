@@ -49,6 +49,10 @@ test.describe("Dasbor kaprodi", () => {
       ).toHaveCount(5);
       await expect(page.locator('.rail-link[href="/prodi"]')).toHaveCount(0);
       await expect(page.locator('.rail-link[href="/attendance"]')).toContainText("Rekap Absensi");
+      // Halaman validasi KM bukan bagian dari menu kaprodi dan tidak boleh dibuka langsung.
+      await expect(page.locator('.rail-link[href="/attendance/validate"]')).toHaveCount(0);
+      await page.goto("/attendance/validate");
+      await expect(page).not.toHaveURL(/\/attendance\/validate/);
 
       // Fokus verifikasi dua halaman yang berubah: rekap absensi dan mata kuliah prodi.
       for (const href of ["/attendance", "/courses"]) {

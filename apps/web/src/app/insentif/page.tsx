@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { ApiError, api } from "@/lib/api";
 import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
@@ -296,13 +295,6 @@ export default function InsentifPage() {
           <p className="page-subtitle">
             Tarif per pertemuan dihitung dari kehadiran tim pengajar yang sudah divalidasi dan berstatus hadir.
           </p>
-        </div>
-        <div className="page-actions">
-          {!isPengajar && (
-            <Link className="btn btn-secondary" href="/attendance/validate">
-              <Icon name="qr" size={14} /> Validasi absensi
-            </Link>
-          )}
         </div>
       </div>
 

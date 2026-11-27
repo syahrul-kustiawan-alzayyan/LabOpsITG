@@ -170,7 +170,7 @@ instruktur baru memakai email lengkap, mis. `gilang.ramadhan@labops.local`.
 | `/issues` | admin, koordinator, user, leader | Tiket kendala, triage, riwayat |
 | `/attendance` | admin, user, leader, instruktur, asdos | Scan QR sesi, rekap |
 | `/attendance/admin` | admin, leader | Statistik & rekap absensi |
-| `/attendance/validate` | semua peran | Validasi absensi oleh KM kelas |
+| `/attendance/validate` | admin, koordinator, user, leader, instruktur, asdos | Hanya dibuka dari QR KM kelas; tanpa menu |
 | `/inventory` | admin, koordinator, user, leader, instruktur, asdos | Aset, kondisi, mutasi |
 | `/staff` | admin, koordinator, user, leader, instruktur, asdos | Instruktur & asisten dosen |
 | `/recruitment` | semua peran | Periode & lamaran asisten |

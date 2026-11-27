@@ -46,6 +46,8 @@ test.describe("Autentikasi", () => {
     await expect(page.locator('.rail-link[href="/audit"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/users"]')).toHaveCount(0);
     await expect(page.locator('.rail-link[href="/attendance"]')).toHaveCount(0);
+    // Validasi absensi hanya dibuka dari QR KM kelas, bukan dari menu koordinator.
+    await expect(page.locator('.rail-link[href="/attendance/validate"]')).toHaveCount(0);
 
     await logout(page);
   });
