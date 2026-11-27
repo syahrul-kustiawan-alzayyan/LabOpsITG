@@ -44,9 +44,6 @@ export type IssueCategory = (typeof IssueCategory)[keyof typeof IssueCategory];
 
 export const AttendanceStatus = {
   HADIR: "HADIR",
-  TERLAMBAT: "TERLAMBAT",
-  IZIN: "IZIN",
-  SAKIT: "SAKIT",
   TIDAK_HADIR: "TIDAK_HADIR",
 } as const;
 export type AttendanceStatus = (typeof AttendanceStatus)[keyof typeof AttendanceStatus];

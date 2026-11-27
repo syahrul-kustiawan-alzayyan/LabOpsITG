@@ -136,7 +136,7 @@ export default function KaprodiPage() {
   const asistens = staff.filter((s: any) => s.role === "ASISTEN_DOSEN");
 
   const attendanceTotal = attendance.length;
-  const attendanceHadir = attendance.filter((a: any) => a.status === "HADIR" || a.status === "TERLAMBAT").length;
+  const attendanceHadir = attendance.filter((a: any) => a.status === "HADIR").length;
   const attendanceRate = attendanceTotal ? Math.round((attendanceHadir / attendanceTotal) * 100) : 0;
 
   const attByLab = useMemo(() => {
@@ -145,7 +145,7 @@ export default function KaprodiPage() {
       const kode = a.lab?.kode || "—";
       const entry = map.get(kode) || { total: 0, hadir: 0 };
       entry.total += 1;
-      if (a.status === "HADIR" || a.status === "TERLAMBAT") entry.hadir += 1;
+      if (a.status === "HADIR") entry.hadir += 1;
       map.set(kode, entry);
     }
     return map;

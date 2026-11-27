@@ -200,7 +200,7 @@ export default function KaprodiCourseRecapDetail() {
           </span>
           <span className="ops-stat-value">{course.hadirRate}%</span>
           <span className="ops-stat-note">
-            {course.hadir} hadir · {course.terlambat} terlambat · {course.tidakHadir} tidak hadir
+            {course.hadir} hadir · {course.tidakHadir} tidak hadir
           </span>
         </div>
         <div className="ops-stat">
@@ -334,16 +334,12 @@ function ClassDetail({ kelas }: { kelas: RecapClass }) {
           <strong>{kelas.pertemuanCount}</strong>
         </div>
         <div>
-          <span>Hadir / terlambat</span>
-          <strong>
-            {kelas.hadir} / {kelas.terlambat}
-          </strong>
+          <span>Hadir</span>
+          <strong>{kelas.hadir}</strong>
         </div>
         <div>
-          <span>Izin / sakit / alfa</span>
-          <strong>
-            {kelas.izin} / {kelas.sakit} / {kelas.tidakHadir}
-          </strong>
+          <span>Tidak hadir</span>
+          <strong>{kelas.tidakHadir}</strong>
         </div>
       </div>
 
@@ -376,7 +372,7 @@ function ClassDetail({ kelas }: { kelas: RecapClass }) {
 
                 <div className="krec-session-meta">
                   Dicatat oleh {session.dicatatOleh} · {session.total} catatan · {session.hadir} hadir ·{" "}
-                  {session.terlambat} terlambat
+                  {session.tidakHadir} tidak hadir
                 </div>
 
                 <div className="krec-members">

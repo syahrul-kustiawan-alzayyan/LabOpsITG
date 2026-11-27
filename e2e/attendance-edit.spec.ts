@@ -59,10 +59,10 @@ test.describe("Koreksi riwayat absensi", () => {
     await expect(item.getByText(/edit absensi/i).first()).toBeVisible();
 
     await expect(item.getByText(/edit absensi/i).first()).toBeVisible();
-    await item.locator(".team-member-row select").first().selectOption("IZIN");
+    await item.locator(".team-member-row select").first().selectOption("TIDAK_HADIR");
     await page.getByRole("button", { name: /simpan perubahan/i }).click();
     await expect(page.locator(".alert-success").first()).toContainText(/diperbarui/i);
-    await expect(page.locator(".notif").filter({ hasText: materi })).toContainText(/izin/i);
+    await expect(page.locator(".notif").filter({ hasText: materi })).toContainText(/tidak hadir/i);
 
     // KM memindai dan mengonfirmasi validasi lewat API dengan sesi login yang sama.
     const validate = await page.request.post(`${API_URL}/attendance/validate`, { data: { qrToken: created.qrToken } });

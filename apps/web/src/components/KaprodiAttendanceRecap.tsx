@@ -144,8 +144,7 @@ export default function KaprodiAttendanceRecap() {
                 </span>
                 <span className="ops-stat-value">{summary?.hadirRate || 0}%</span>
                 <span className="ops-stat-note">
-                  {summary?.hadir || 0} hadir · {summary?.terlambat || 0} terlambat · {summary?.tidakHadir || 0} tidak
-                  hadir
+                  {summary?.hadir || 0} hadir · {summary?.tidakHadir || 0} tidak hadir
                 </span>
               </div>
             </div>

@@ -15,7 +15,7 @@ import {
 const TOLERANCE_MIN = 15;
 const TOKEN_TTL_MIN = 15;
 const MAX_LIMIT = 500;
-const ATTENDANCE_STATUSES = ["HADIR", "TERLAMBAT", "IZIN", "SAKIT", "TIDAK_HADIR"] as const;
+const ATTENDANCE_STATUSES = ["HADIR", "TIDAK_HADIR"] as const;
 const TEAM_MARK = "INSTRUKTUR";
 type TeamStatus = (typeof ATTENDANCE_STATUSES)[number];
 
@@ -98,14 +98,14 @@ export class AttendanceService {
     }
 
     const today = todayJakarta();
-    const existing = await this.prisma.attendance.findUnique({
-      where: { sesiId_userId_tanggal_pertemuanKe: { sesiId: active.id, userId, tanggal: today, pertemuanKe: null } },
+    const existing = await this.prisma.attendance.findFirst({
+      where: { sesiId: active.id, userId, tanggal: today, pertemuanKe: null, deletedAt: null },
     });
     if (existing) throw new BadRequestException("Anda sudah melakukan absensi untuk sesi ini");
 
-    const minutes = jakartaParts(now).minutes;
-    const start = parseTimeToMinutes(active.jamMulai);
-    const status = minutes <= start + TOLERANCE_MIN ? "HADIR" : "TERLAMBAT";
+    // Dengan status biner, setiap pemindaian QR yang valid dalam jendela sesi
+    // dicatat sebagai HADIR. Keterlambatan tidak memiliki status tersendiri.
+    const status = "HADIR" as const;
 
     const att = await this.prisma.attendance.create({
       data: {
@@ -310,8 +310,8 @@ export class AttendanceService {
         throw new BadRequestException("Status absensi tidak valid");
       }
       const reason = record.reason?.trim() || "Absensi tim pengajar oleh instruktur";
-      const existing = await this.prisma.attendance.findUnique({
-        where: { sesiId_userId_tanggal_pertemuanKe: { sesiId, userId: record.userId, tanggal: day, pertemuanKe: null } },
+      const existing = await this.prisma.attendance.findFirst({
+        where: { sesiId, userId: record.userId, tanggal: day, pertemuanKe: null, deletedAt: null },
       });
       if (existing) {
         const updated = await this.prisma.attendance.update({
@@ -427,8 +427,8 @@ export class AttendanceService {
         throw new BadRequestException("Status absensi tidak valid");
       }
       const reason = record.reason?.trim() || "Absensi tim pengajar oleh instruktur";
-      const existing = await this.prisma.attendance.findUnique({
-        where: { sesiId_userId_tanggal_pertemuanKe: { sesiId: sesi.id, userId: record.userId, tanggal: day, pertemuanKe: body.pertemuanKe ?? null } },
+      const existing = await this.prisma.attendance.findFirst({
+        where: { sesiId: sesi.id, userId: record.userId, tanggal: day, pertemuanKe: body.pertemuanKe ?? null, deletedAt: null },
       });
       if (existing) {
         const updated = await this.prisma.attendance.update({
@@ -1187,7 +1187,7 @@ export class AttendanceService {
       dicatatOleh: string;
       total: number;
       hadir: number;
-      terlambat: number;
+      tidakHadir: number;
       validated: number;
       members: Array<{ id: string; nama: string; peran: string; status: string; validated: boolean }>;
     };
@@ -1196,9 +1196,6 @@ export class AttendanceService {
       kelas: string;
       total: number;
       hadir: number;
-      terlambat: number;
-      izin: number;
-      sakit: number;
       tidakHadir: number;
       validated: number;
       lastTanggal: string | null;
@@ -1212,9 +1209,6 @@ export class AttendanceService {
       asisten: Array<{ id: string; nama: string }>;
       total: number;
       hadir: number;
-      terlambat: number;
-      izin: number;
-      sakit: number;
       tidakHadir: number;
       validated: number;
       lastTanggal: string | null;
@@ -1226,9 +1220,6 @@ export class AttendanceService {
       kelas,
       total: 0,
       hadir: 0,
-      terlambat: 0,
-      izin: 0,
-      sakit: 0,
       tidakHadir: 0,
       validated: 0,
       lastTanggal: null,
@@ -1252,9 +1243,6 @@ export class AttendanceService {
         asisten: c.asistenIds.map((id) => ({ id, nama: namaOf(id) })),
         total: 0,
         hadir: 0,
-        terlambat: 0,
-        izin: 0,
-        sakit: 0,
         tidakHadir: 0,
         validated: 0,
         lastTanggal: null,
@@ -1292,7 +1280,7 @@ export class AttendanceService {
           dicatatOleh: namaOf(a.correctedBy),
           total: 0,
           hadir: 0,
-          terlambat: 0,
+          tidakHadir: 0,
           validated: 0,
           members: [],
         };
@@ -1310,13 +1298,10 @@ export class AttendanceService {
       for (const bucket of [course, classBucket, session]) {
         bucket.total += 1;
         if (a.status === "HADIR") bucket.hadir += 1;
-        if (a.status === "TERLAMBAT") bucket.terlambat += 1;
+        if (a.status === "TIDAK_HADIR") bucket.tidakHadir += 1;
         if (a.validatedAt) bucket.validated += 1;
       }
       for (const bucket of [course, classBucket]) {
-        if (a.status === "IZIN") bucket.izin += 1;
-        if (a.status === "SAKIT") bucket.sakit += 1;
-        if (a.status === "TIDAK_HADIR") bucket.tidakHadir += 1;
         if (tanggal && (!bucket.lastTanggal || tanggal > bucket.lastTanggal)) bucket.lastTanggal = tanggal;
       }
     }
@@ -1336,9 +1321,6 @@ export class AttendanceService {
             kelas: k.kelas,
             total: k.total,
             hadir: k.hadir,
-            terlambat: k.terlambat,
-            izin: k.izin,
-            sakit: k.sakit,
             tidakHadir: k.tidakHadir,
             validated: k.validated,
             lastTanggal: k.lastTanggal,
@@ -1357,9 +1339,6 @@ export class AttendanceService {
         asisten: c.asisten,
         total: c.total,
         hadir: c.hadir,
-        terlambat: c.terlambat,
-        izin: c.izin,
-        sakit: c.sakit,
         tidakHadir: c.tidakHadir,
         validated: c.validated,
         lastTanggal: c.lastTanggal,
@@ -1382,7 +1361,6 @@ export class AttendanceService {
         pertemuan: acc.pertemuan + c.pertemuanCount,
         total: acc.total + c.total,
         hadir: acc.hadir + c.hadir,
-        terlambat: acc.terlambat + c.terlambat,
         tidakHadir: acc.tidakHadir + c.tidakHadir,
       }),
       {
@@ -1393,7 +1371,6 @@ export class AttendanceService {
         pertemuan: 0,
         total: 0,
         hadir: 0,
-        terlambat: 0,
         tidakHadir: 0,
       },
     );
@@ -1412,8 +1389,8 @@ export class AttendanceService {
     if (!sesi) throw new NotFoundException("Sesi tidak ditemukan");
     const day = tanggal ? startOfJakartaDay(tanggal) : todayJakarta();
     if (Number.isNaN(day.getTime())) throw new BadRequestException("Tanggal absensi tidak valid");
-    const existing = await this.prisma.attendance.findUnique({
-      where: { sesiId_userId_tanggal_pertemuanKe: { sesiId, userId, tanggal: day, pertemuanKe: null } },
+    const existing = await this.prisma.attendance.findFirst({
+      where: { sesiId, userId, tanggal: day, pertemuanKe: null, deletedAt: null },
     });
     if (existing) {
       const updated = await this.prisma.attendance.update({
@@ -1488,7 +1465,7 @@ export class AttendanceService {
       this.prisma.attendance.findMany({ where: { sesiId }, include: { user: { select: { id: true, nama: true, email: true } } } }),
       this.prisma.classEnrollment.count({ where: { scheduleId: sesiId, deletedAt: null } }),
     ]);
-    const counts: Record<string, number> = { HADIR: 0, TERLAMBAT: 0, IZIN: 0, SAKIT: 0, TIDAK_HADIR: 0 };
+    const counts: Record<string, number> = { HADIR: 0, TIDAK_HADIR: 0 };
     for (const a of atts) counts[a.status] = (counts[a.status] || 0) + 1;
     return { sesi, total: atts.length, enrolled, counts, records: atts };
   }

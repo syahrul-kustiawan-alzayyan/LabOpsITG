@@ -79,7 +79,7 @@ export default function ProdiPage() {
       const kode = a.lab?.kode || "—";
       if (!map[kode]) map[kode] = { total: 0, hadir: 0 };
       map[kode].total += 1;
-      if (a.status === "HADIR" || a.status === "TERLAMBAT") map[kode].hadir += 1;
+      if (a.status === "HADIR") map[kode].hadir += 1;
     }
     return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
   }, [attendance]);
@@ -96,7 +96,7 @@ export default function ProdiPage() {
   }, [issues]);
 
   const attendanceTotal = attendance.length;
-  const attendanceHadir = attendance.filter((a) => a.status === "HADIR" || a.status === "TERLAMBAT").length;
+  const attendanceHadir = attendance.filter((a) => a.status === "HADIR").length;
   const attendanceRate = attendanceTotal ? Math.round((attendanceHadir / attendanceTotal) * 100) : 0;
 
   return (

@@ -15,9 +15,6 @@ const STATUS_LABEL: Record<string, string> = {
   DIVERIFIKASI: "Diverifikasi",
   DALAM_PENANGANAN: "Ditangani",
   HADIR: "Hadir",
-  TERLAMBAT: "Terlambat",
-  IZIN: "Izin",
-  SAKIT: "Sakit",
   TIDAK_HADIR: "Tidak hadir",
   BAIK: "Baik",
   PERLU_PERAWATAN: "Perlu perawatan",
@@ -303,7 +300,7 @@ export default function ReportsPage() {
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <div style={{ flex: 1, height: 6, background: "var(--surface-2)", borderRadius: 999, overflow: "hidden" }}>
-                          <div style={{ width: `${pct}%`, height: "100%", background: k === "HADIR" || k === "TERLAMBAT" ? "var(--ok)" : "var(--signal)" }} />
+                          <div style={{ width: `${pct}%`, height: "100%", background: k === "HADIR" ? "var(--ok)" : "var(--signal)" }} />
                         </div>
                         <span className="num" style={{ fontSize: 14.5 }}>
                           {pct}%

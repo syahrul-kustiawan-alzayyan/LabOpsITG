@@ -161,7 +161,7 @@ Prioritas memakai skema MoSCoW. Seluruh use case "Must" masuk rilis pertama.
 ### 7.6 Absensi (UC-05, UC-11, UC-14)
 
 - **FR-34** Absensi dilakukan dengan memindai (scan) QR code yang tersedia di masing-masing laboratorium, pada sesi jadwal yang sedang berlangsung. Sistem mencocokkan QR yang dipindai dengan lab pada jadwal sesi dan pengguna yang login.
-- **FR-35** Sistem menyimpan waktu absensi dan status Hadir, Terlambat (melebihi batas toleransi yang dapat diatur), Izin, Sakit, atau Tidak Hadir.
+- **FR-35** Sistem menyimpan waktu absensi dan status kehadiran biner: Hadir atau Tidak Hadir.
 - **FR-36** Absensi hanya dapat dilakukan pada jendela waktu sesi. Di luar itu pengguna mengajukan koreksi.
 - **FR-37** QR code dibuat oleh Koordinator Lab melalui sistem: satu QR code per laboratorium, dapat dicetak untuk dipasang di lab, dan dapat dibuat ulang (regenerate) bila perlu; QR lama otomatis tidak berlaku setelah dibuat ulang.
 - **FR-38** Koordinator Lab melihat, mengoreksi, dan memvalidasi absensi, serta menandai kehadiran manual dengan alasan yang tercatat.

@@ -6,17 +6,11 @@ import { Icon } from "@/components/Icon";
 
 const STATUS_OPTIONS = [
   { value: "HADIR", label: "Hadir" },
-  { value: "TERLAMBAT", label: "Terlambat" },
-  { value: "IZIN", label: "Izin" },
-  { value: "SAKIT", label: "Sakit" },
   { value: "TIDAK_HADIR", label: "Tidak hadir" },
 ];
 
 const STATUS_BADGE: Record<string, string> = {
   HADIR: "badge-success",
-  TERLAMBAT: "badge-warning",
-  IZIN: "badge-info",
-  SAKIT: "badge-info",
   TIDAK_HADIR: "badge-danger",
 };
 

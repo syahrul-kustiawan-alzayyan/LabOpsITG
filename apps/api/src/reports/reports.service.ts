@@ -98,7 +98,7 @@ export class ReportsService {
     const attWhere: any = { scannedAt: { gte: start, lte: end }, ...perFilter };
     if (labId) attWhere.labId = labId;
     const atts = await this.prisma.attendance.findMany({ where: attWhere });
-    const attCounts: Record<string, number> = { HADIR: 0, TERLAMBAT: 0, IZIN: 0, SAKIT: 0, TIDAK_HADIR: 0 };
+    const attCounts: Record<string, number> = { HADIR: 0, TIDAK_HADIR: 0 };
     for (const a of atts) attCounts[a.status] = (attCounts[a.status] || 0) + 1;
 
     // bookings cancelled in this week
@@ -134,7 +134,7 @@ export class ReportsService {
       const kode = a.lab?.kode || a.labId;
       if (!byLab[kode]) byLab[kode] = { total: 0, hadir: 0 };
       byLab[kode].total++;
-      if (a.status === "HADIR" || a.status === "TERLAMBAT") byLab[kode].hadir++;
+      if (a.status === "HADIR") byLab[kode].hadir++;
     }
     return { from, to, byLab };
   }

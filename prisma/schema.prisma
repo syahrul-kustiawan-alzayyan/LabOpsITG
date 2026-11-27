@@ -92,9 +92,6 @@ enum IssueStatus {
 
 enum AttendanceStatus {
   HADIR
-  TERLAMBAT
-  IZIN
-  SAKIT
   TIDAK_HADIR
 }
 

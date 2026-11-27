@@ -21,7 +21,7 @@ export type RecapSession = {
   dicatatOleh: string;
   total: number;
   hadir: number;
-  terlambat: number;
+  tidakHadir: number;
   validated: number;
   members: RecapMember[];
 };
@@ -31,9 +31,6 @@ export type RecapClass = {
   kelas: string;
   total: number;
   hadir: number;
-  terlambat: number;
-  izin: number;
-  sakit: number;
   tidakHadir: number;
   validated: number;
   lastTanggal: string | null;
@@ -50,9 +47,6 @@ export type RecapCourse = {
   asisten: Array<{ id: string; nama: string }>;
   total: number;
   hadir: number;
-  terlambat: number;
-  izin?: number;
-  sakit?: number;
   tidakHadir: number;
   validated: number;
   lastTanggal?: string | null;
@@ -75,7 +69,6 @@ export type RecapData = {
     pertemuan: number;
     total: number;
     hadir: number;
-    terlambat: number;
     tidakHadir: number;
     hadirRate: number;
   };
@@ -84,17 +77,11 @@ export type RecapData = {
 
 export const STATUS_LABEL: Record<string, string> = {
   HADIR: "Hadir",
-  TERLAMBAT: "Terlambat",
-  IZIN: "Izin",
-  SAKIT: "Sakit",
   TIDAK_HADIR: "Tidak hadir",
 };
 
 export const STATUS_BADGE: Record<string, string> = {
   HADIR: "badge-success",
-  TERLAMBAT: "badge-warning",
-  IZIN: "badge-info",
-  SAKIT: "badge-info",
   TIDAK_HADIR: "badge-danger",
 };
 
