@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { downloadCsv } from "@/lib/export";
 import {
   initials,
   loadKaprodiRecap,
@@ -95,6 +96,22 @@ export default function KaprodiAttendanceRecap({
 
   const summary = data?.summary;
 
+  function exportCsv() {
+    if (!data) return;
+    const rows = data.courses.map((course) => ({
+      "Program studi": data.prodi?.nama || "",
+      "Kode MK": course.kode,
+      "Mata kuliah": course.nama,
+      Instruktur: course.instruktur?.nama || "",
+      "Kelas tercatat": `${course.kelasTercatat}/${course.kelasCount}`,
+      Pertemuan: course.pertemuanCount,
+      Hadir: course.hadir,
+      "Tidak hadir": course.tidakHadir,
+      "Tingkat kehadiran (%)": course.hadirRate,
+    }));
+    downloadCsv(`rekap-absensi-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+  }
+
   return (
     <>
       <div className="page-header">
@@ -183,9 +200,19 @@ export default function KaprodiAttendanceRecap({
                     tim pengajar.
                   </p>
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>
-                  <Icon name="refresh" size={14} /> Muat ulang
-                </button>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={exportCsv}
+                    disabled={!data?.courses.length}
+                  >
+                    <Icon name="report" size={14} /> Ekspor CSV
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>
+                    <Icon name="refresh" size={14} /> Muat ulang
+                  </button>
+                </div>
               </div>
 
               <div className="krec-tools">

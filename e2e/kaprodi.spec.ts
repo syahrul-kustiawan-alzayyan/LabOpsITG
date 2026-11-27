@@ -20,6 +20,8 @@ async function expectDashboard(page: Page, nama: string, prodi: string) {
   // Ringkasan operasional dari /prodi kini hidup di satu dasbor ini.
   await expect(page.getByRole("heading", { name: "Pemanfaatan lab" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ringkasan mingguan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Perlu perhatian hari ini" })).toBeVisible();
+  await expect(page.locator(".ops-stat-note", { hasText: "catatan instruktur" })).toBeVisible();
   await assertNoHorizontalOverflow(page);
 }
 
@@ -34,6 +36,10 @@ test.describe("Dasbor kaprodi", () => {
 
       await login(page, role);
       await expectDashboard(page, nama, prodi);
+
+      // Filter mingguan tersimpan di URL agar kembali dari detail tidak hilang.
+      await page.locator("#kaprodi-week").fill("2026-11-16");
+      await expect(page).toHaveURL(/weekStart=2026-11-16/);
 
       // Menu yang dipakai kaprodi harus tampil dan tidak mengarah ke redirect loop.
       await expect(
@@ -81,6 +87,12 @@ test.describe("Dasbor kaprodi", () => {
           await expect(page.locator(".krec-course-card").first()).toBeVisible();
           await assertNoHorizontalOverflow(page);
           await page.locator("#krec-kelas").selectOption("");
+
+          // Rekap dapat diunduh sebagai CSV untuk keperluan akreditasi.
+          const downloadPromise = page.waitForEvent("download");
+          await page.getByRole("button", { name: /ekspor csv/i }).click();
+          const download = await downloadPromise;
+          expect(download.suggestedFilename()).toMatch(/^rekap-absensi-.+\.csv$/);
 
           // Kartu mata kuliah menuju halaman detail per kelas.
           const ownCard = kodeCards
@@ -146,6 +158,7 @@ test.describe("Dasbor kaprodi", () => {
     const api = process.env.E2E_API_URL || "http://localhost:4000";
     const ownContext = await browser.newContext();
     const otherContext = await browser.newContext();
+    const adminContext = await browser.newContext();
     try {
       // Masuk lewat API agar pengujian scoping tidak bergantung pada kecepatan UI login.
       for (const [context, role] of [
@@ -155,6 +168,8 @@ test.describe("Dasbor kaprodi", () => {
         const res = await context.request.post(`${api}/auth/login`, { data: ACCOUNTS[role] });
         expect(res.ok(), `login ${ACCOUNTS[role].email} gagal`).toBeTruthy();
       }
+      const adminLogin = await adminContext.request.post(`${api}/auth/login`, { data: ACCOUNTS.admin });
+      expect(adminLogin.ok(), "login admin gagal").toBeTruthy();
 
       const ownRes = await ownContext.request.get(`${api}/auth/me`);
       const ownCoursesRes = await ownContext.request.get(`${api}/courses`);
@@ -187,7 +202,21 @@ test.describe("Dasbor kaprodi", () => {
       // ID mata kuliah prodi lain juga tidak boleh dibaca lewat endpoint detail.
       const detailRes = await ownContext.request.get(`${api}/courses/${otherCourses[0].id}`);
       expect(detailRes.status(), "detail prodi lain harus ditolak").toBe(404);
+
+      // Tiket kendala juga terikat prodi: kaprodi tidak melihat seluruh tiket.
+      const allIssues = await (await adminContext.request.get(`${api}/issues?limit=500`)).json();
+      const ownIssuesRes = await ownContext.request.get(`${api}/issues?limit=500`);
+      expect(ownIssuesRes.ok()).toBeTruthy();
+      const ownIssues = await ownIssuesRes.json();
+      expect(ownIssues.length).toBeLessThan(allIssues.length);
+      const ownIssueIds = new Set(ownIssues.map((i: any) => i.id));
+      const foreignIssue = allIssues.find((i: any) => !ownIssueIds.has(i.id));
+      if (foreignIssue) {
+        const foreignDetail = await ownContext.request.get(`${api}/issues/${foreignIssue.id}`);
+        expect(foreignDetail.status(), "detail tiket prodi lain harus ditolak").toBe(403);
+      }
     } finally {
+      await adminContext.close();
       await otherContext.close();
       await ownContext.close();
     }

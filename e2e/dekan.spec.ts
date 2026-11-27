@@ -23,6 +23,17 @@ test.describe("Dasbor dekan", () => {
     await expect(page.locator("table")).toContainText("Teknik Informatika");
     await expect(page.locator("table")).toContainText("Sistem Informasi");
 
+    // Perbandingan antar prodi dan ekspor baca-saja tersedia di ringkasan.
+    await expect(page.locator(".card-note", { hasText: "Rata-rata kehadiran" })).toBeVisible();
+    const sortButton = page.getByRole("button", { name: /^Kehadiran/ });
+    await expect(sortButton).toContainText("↓");
+    await sortButton.click();
+    await expect(sortButton).toContainText("↑");
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: /ekspor csv/i }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^rekap-dekan-.+\.csv$/);
+
     // Menu dekan dibatasi pada dasbor, mata kuliah, dan rekap.
     await expect(page.locator('.rail-link[href="/dekan"]')).toContainText("Dasbor Dekan");
     await expect(page.locator('.rail-link[href="/courses"]')).toBeVisible();
@@ -40,6 +51,8 @@ test.describe("Dasbor dekan", () => {
     const codes = (await page.locator(".krec-card-kode").allInnerTexts()).map((s) => s.trim());
     expect(codes).toContain("GK");
     expect(codes).not.toContain("TLKD");
+    await expect(page.getByRole("heading", { name: "Jejak pencatatan terbaru" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Mata kuliah TIF/ })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
     // Kartu mata kuliah membawa prodiId agar detail tetap berada pada prodi yang dipilih.

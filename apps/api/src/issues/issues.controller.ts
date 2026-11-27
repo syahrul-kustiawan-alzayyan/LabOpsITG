@@ -14,14 +14,14 @@ export class IssuesController {
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI")
   findAll(@Query() q: any, @Req() req: Request) {
     const user = (req as any).user;
-    return this.svc.findAll(q, { sub: user.sub, role: user.role });
+    return this.svc.findAll(q, { sub: user.sub, role: user.role, prodiId: user.prodiId });
   }
 
   @Get(":id")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI")
   findOne(@Param("id") id: string, @Req() req: Request) {
     const user = (req as any).user;
-    return this.svc.findOne(id, { sub: user.sub, role: user.role });
+    return this.svc.findOne(id, { sub: user.sub, role: user.role, prodiId: user.prodiId });
   }
 
   @Post()

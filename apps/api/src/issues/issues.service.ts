@@ -17,6 +17,22 @@ export class IssuesService {
     return current?.id ?? null;
   }
 
+  /**
+   * Cakupan tiket untuk kaprodi: lab yang dipakai jadwal prodi tersebut,
+   * atau tiket yang dilaporkan pengguna dari prodi yang sama.
+   */
+  private async kaprodiIssueScope(prodiId: string) {
+    const schedules = await this.prisma.schedule.findMany({
+      where: {
+        deletedAt: null,
+        OR: [{ prodiId }, { course: { prodiId, deletedAt: null } }],
+      },
+      select: { labId: true },
+    });
+    const labIds = [...new Set(schedules.map((s) => s.labId))];
+    return { OR: [{ labId: { in: labIds } }, { pelapor: { prodiId } }] };
+  }
+
   async genTicket(): Promise<string> {
     const now = new Date();
     const stamp = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
@@ -29,10 +45,17 @@ export class IssuesService {
     throw new BadRequestException("Gagal membuat nomor tiket, coba lagi");
   }
 
-  async findAll(q: { status?: string; labId?: string; urgensi?: string; pelaporId?: string; periodeId?: string; page?: string; limit?: string }, actor?: { sub: string; role: string }) {
+  async findAll(
+    q: { status?: string; labId?: string; urgensi?: string; pelaporId?: string; periodeId?: string; page?: string; limit?: string },
+    actor?: { sub: string; role: string; prodiId?: string | null },
+  ) {
     const where: any = { deletedAt: null };
     if (actor?.role === "USER" && actor.sub) where.pelaporId = actor.sub;
     else if (q.pelaporId) where.pelaporId = q.pelaporId;
+    if (actor?.role === "KAPRODI") {
+      if (!actor.prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan program studi.");
+      where.OR = (await this.kaprodiIssueScope(actor.prodiId)).OR;
+    }
     if (q.status) where.status = q.status;
     if (q.labId) where.labId = q.labId;
     if (q.urgensi) where.urgensi = q.urgensi;
@@ -53,7 +76,7 @@ export class IssuesService {
     });
   }
 
-  async findOne(id: string, actor?: { sub: string; role: string }) {
+  async findOne(id: string, actor?: { sub: string; role: string; prodiId?: string | null }) {
     const issue = await this.prisma.issue.findUnique({
       where: { id },
       include: {
@@ -67,6 +90,12 @@ export class IssuesService {
     if (!issue || issue.deletedAt) throw new NotFoundException("Tiket tidak ditemukan");
     if (actor && actor.role === "USER" && issue.pelaporId !== actor.sub) {
       throw new ForbiddenException("Tidak berhak melihat tiket ini");
+    }
+    if (actor?.role === "KAPRODI") {
+      if (!actor.prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan program studi.");
+      const scope = await this.kaprodiIssueScope(actor.prodiId);
+      const inScope = await this.prisma.issue.count({ where: { id, deletedAt: null, ...scope } });
+      if (!inScope) throw new ForbiddenException("Tidak berhak melihat tiket ini");
     }
     const actorIds = Array.from(new Set(issue.history.map((h) => h.actorId)));
     const actors = actorIds.length

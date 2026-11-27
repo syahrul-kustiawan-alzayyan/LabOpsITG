@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
-import { labDisplayName, labRoom } from "@/lib/lab-label";
+import { labDisplayName } from "@/lib/lab-label";
+import { loadKaprodiRecap, type RecapData } from "@/lib/kaprodi-recap";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -34,14 +35,16 @@ export default function KaprodiPage() {
   const [prodi, setProdi] = useState<any>(null);
   const [courses, setCourses] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
-  const [issues, setIssues] = useState<any[]>([]);
   const [allIssues, setAllIssues] = useState<any[]>([]);
-  const [attendance, setAttendance] = useState<any[]>([]);
+  const [recap, setRecap] = useState<RecapData | null>(null);
   const [labs, setLabs] = useState<any[]>([]);
   const [today, setToday] = useState<any>(null);
   const [dash, setDash] = useState<any>(null);
   const [weekly, setWeekly] = useState<any>(null);
   const [weekStart, setWeekStart] = useState(() => {
+    const fromUrl =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("weekStart") : null;
+    if (fromUrl && /^\d{4}-\d{2}-\d{2}$/.test(fromUrl)) return fromUrl;
     const d = new Date();
     const day = d.getDay();
     d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
@@ -66,13 +69,12 @@ export default function KaprodiPage() {
 
       const per = withPeriode({});
       const coursesUrl = `/courses?prodiId=${prodiId}` + (Object.keys(per).length ? "&" + new URLSearchParams(per as Record<string, string>).toString() : "");
-      const attUrl = `/attendance` + (Object.keys(per).length ? "?" + new URLSearchParams(per as Record<string, string>).toString() : "");
-      const [p, cs, st, iss, att, lb, tod, ds] = await Promise.all([
+      const [p, cs, st, iss, rec, lb, tod, ds] = await Promise.all([
         api<any>(`/prodi/${prodiId}`),
         api<any[]>(coursesUrl).catch(() => []),
         api<any[]>(`/users?role=KAPRODI&prodiId=${prodiId}`).catch(() => []),
-        api<any[]>(`/issues`).catch(() => []),
-        api<any[]>(attUrl).catch(() => []),
+        api<any[]>("/issues").catch(() => []),
+        loadKaprodiRecap().catch(() => null),
         api<any[]>("/labs").catch(() => []),
         api<any>("/reports/today").catch(() => null),
         api<any>("/reports/dashboard").catch(() => null),
@@ -81,8 +83,7 @@ export default function KaprodiPage() {
       setCourses(cs);
       setStaff(st);
       setAllIssues(iss);
-      setIssues(iss.filter((i: any) => i.lab && !["SELESAI", "DITOLAK"].includes(i.status)));
-      setAttendance(att);
+      setRecap(rec);
       setLabs(lb);
       setToday(tod);
       setDash(ds);
@@ -116,51 +117,79 @@ export default function KaprodiPage() {
     };
   }, [weekStart]);
 
-  const openIssues = issues.filter((i: any) => !["SELESAI", "DITOLAK"].includes(i.status));
-  const overdueIssues = openIssues.filter((i: any) => i.dueAt && new Date(i.dueAt) < new Date(new Date().toDateString()));
-
-  // Kursus dari prodi ini, ambil jadwal unik dan lab yang terpakai
-  const courseLabs = useMemo(() => {
-    const labIds = new Set<string>();
+  // Lab yang dipakai mata kuliah prodi ini dipakai untuk ringkasan pemanfaatan lab.
+  // Tiket sudah di-scope server-side untuk kaprodi, jadi tidak difilter ulang di sini.
+  const courseLabIds = useMemo(() => {
+    const ids = new Set<string>();
     for (const c of courses) {
       for (const s of (c.kelas || [])) {
-        if (s.labId) labIds.add(s.labId);
+        if (s.labId) ids.add(s.labId);
       }
     }
-    return labs.filter((l: any) => labIds.has(l.id));
-  }, [courses, labs]);
+    return ids;
+  }, [courses]);
+
+  const courseLabs = useMemo(() => labs.filter((l: any) => courseLabIds.has(l.id)), [labs, courseLabIds]);
+
+  const issues = allIssues;
+  const openIssues = issues.filter((i: any) => !["SELESAI", "DITOLAK"].includes(i.status));
+  const overdueIssues = openIssues.filter((i: any) => i.dueAt && new Date(i.dueAt) < new Date(new Date().toDateString()));
 
   const totalSks = courses.reduce((sum, c: any) => sum + (c.sks || 0), 0);
   const totalKelas = courses.reduce((sum, c: any) => sum + (c.kelas?.length || 0), 0);
   const instructors = staff.filter((s: any) => s.role === "INSTRUKTUR");
   const asistens = staff.filter((s: any) => s.role === "ASISTEN_DOSEN");
 
-  const attendanceTotal = attendance.length;
-  const attendanceHadir = attendance.filter((a: any) => a.status === "HADIR").length;
-  const attendanceRate = attendanceTotal ? Math.round((attendanceHadir / attendanceTotal) * 100) : 0;
+  // Satu sumber angka: rekap tim pengajar (INSTRUKTUR_SESSION), bukan seluruh
+  // catatan absensi dari endpoint /attendance.
+  const summary = recap?.summary;
+  const attendanceTotal = summary?.total || 0;
+  const attendanceHadir = summary?.hadir || 0;
+  const attendanceRate = summary?.hadirRate || 0;
 
   const attByLab = useMemo(() => {
     const map = new Map<string, { total: number; hadir: number }>();
-    for (const a of attendance) {
-      const kode = a.lab?.kode || "—";
-      const entry = map.get(kode) || { total: 0, hadir: 0 };
-      entry.total += 1;
-      if (a.status === "HADIR") entry.hadir += 1;
-      map.set(kode, entry);
+    for (const c of recap?.courses || []) {
+      for (const k of c.classes || []) {
+        for (const s of k.sessions || []) {
+          if (!s.labKode) continue;
+          const entry = map.get(s.labKode) || { total: 0, hadir: 0 };
+          entry.total += s.total || 0;
+          entry.hadir += s.hadir || 0;
+          map.set(s.labKode, entry);
+        }
+      }
     }
     return map;
-  }, [attendance]);
+  }, [recap]);
 
   const issueByLab = useMemo(() => {
     const map: Record<string, { open: number; total: number }> = {};
-    for (const i of allIssues) {
+    for (const i of issues) {
       const kode = i.lab?.kode || "—";
       if (!map[kode]) map[kode] = { open: 0, total: 0 };
       map[kode].total += 1;
       if (!["SELESAI", "DITOLAK"].includes(i.status)) map[kode].open += 1;
     }
     return map;
-  }, [allIssues]);
+  }, [issues]);
+
+  const unrecordedClasses = useMemo(
+    () =>
+      (recap?.courses || []).flatMap((c) =>
+        (c.classes || [])
+          .filter((k) => !k.pertemuanCount)
+          .map((k) => ({ courseId: c.id, kode: c.kode, kelas: k.kelas })),
+      ),
+    [recap],
+  );
+  const lowAttendanceCourses = useMemo(
+    () => (recap?.courses || []).filter((c) => c.total > 0 && c.hadirRate < 80),
+    [recap],
+  );
+  const unrecordedThisWeek = Math.max(0, (weekly?.sessionsScheduled || 0) - (weekly?.sessionsWithAttendance || 0));
+  const attentionCount =
+    unrecordedClasses.length + overdueIssues.length + (unrecordedThisWeek ? 1 : 0) + lowAttendanceCourses.length;
 
   return (
     <>
@@ -221,7 +250,73 @@ export default function KaprodiPage() {
                 <Icon name="attendance" size={14} /> Tingkat Kehadiran
               </span>
               <span className="ops-stat-value">{attendanceRate}%</span>
-              <span className="ops-stat-note">{attendanceHadir} dari {attendanceTotal} catatan</span>
+              <span className="ops-stat-note">{attendanceHadir} dari {attendanceTotal} catatan instruktur</span>
+            </div>
+          </div>
+
+          <div className="card reveal reveal-2" style={{ marginTop: 16 }}>
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Perlu perhatian hari ini</h2>
+                <p className="card-note">
+                  Prioritas dari rekap tim pengajar dan tiket prodi {prodi.nama}, bukan sekadar daftar data.
+                </p>
+              </div>
+              <span className={`badge ${attentionCount ? "badge-warning" : "badge-success"}`}>
+                {attentionCount ? `${attentionCount} item` : "Bersih"}
+              </span>
+            </div>
+            <div className="popover-list">
+              {attentionCount === 0 ? (
+                <div className="empty" style={{ padding: 20 }}>
+                  <Icon name="check" size={22} />
+                  <p className="empty-title">Tidak ada yang perlu ditindaklanjuti</p>
+                  <p className="empty-text">Seluruh kelas tercatat dan tiket dalam tenggat.</p>
+                </div>
+              ) : (
+                <>
+                  {unrecordedClasses.length > 0 && (
+                    <Link href={`/attendance/rekap/${unrecordedClasses[0].courseId}`} className="notif">
+                      <strong>{unrecordedClasses.length} kelas belum ada catatan pertemuan</strong>
+                      <span className="notif-meta">
+                        <span>
+                          {unrecordedClasses[0].kode} · Kelas {unrecordedClasses[0].kelas}
+                        </span>
+                        <span>Buka rekap</span>
+                      </span>
+                    </Link>
+                  )}
+                  {overdueIssues.length > 0 && (
+                    <Link href="/issues" className="notif">
+                      <strong>{overdueIssues.length} tiket kendala melewati tenggat</strong>
+                      <span className="notif-meta">
+                        <span>{overdueIssues[0].nomorTiket} · {overdueIssues[0].lab?.kode}</span>
+                        <span>Kelola tiket</span>
+                      </span>
+                    </Link>
+                  )}
+                  {unrecordedThisWeek > 0 && (
+                    <Link href="/schedules" className="notif">
+                      <strong>{unrecordedThisWeek} sesi pekan ini belum tercatat</strong>
+                      <span className="notif-meta">
+                        <span>Pekan {weekStart}</span>
+                        <span>Lihat jadwal</span>
+                      </span>
+                    </Link>
+                  )}
+                  {lowAttendanceCourses.length > 0 && (
+                    <Link href={`/attendance/rekap/${lowAttendanceCourses[0].id}`} className="notif">
+                      <strong>{lowAttendanceCourses.length} mata kuliah di bawah 80% kehadiran</strong>
+                      <span className="notif-meta">
+                        <span>
+                          {lowAttendanceCourses[0].kode} · {lowAttendanceCourses[0].hadirRate}%
+                        </span>
+                        <span>Periksa detail</span>
+                      </span>
+                    </Link>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
@@ -465,7 +560,19 @@ export default function KaprodiPage() {
               </div>
               <div className="field" style={{ minWidth: 170 }}>
                 <label htmlFor="kaprodi-week">Awal minggu</label>
-                <input id="kaprodi-week" className="input" type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
+                <input
+                  id="kaprodi-week"
+                  className="input"
+                  type="date"
+                  value={weekStart}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setWeekStart(value);
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("weekStart", value);
+                    window.history.replaceState({}, "", url);
+                  }}
+                />
               </div>
             </div>
             <div className="stat-grid">

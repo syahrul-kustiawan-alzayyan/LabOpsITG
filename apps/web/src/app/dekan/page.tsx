@@ -6,7 +6,13 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import KaprodiAttendanceRecap from "@/components/KaprodiAttendanceRecap";
-import { loadKaprodiRecap, type RecapData } from "@/lib/kaprodi-recap";
+import { downloadCsv } from "@/lib/export";
+import {
+  fmtTanggal,
+  loadKaprodiRecap,
+  validasiBadge,
+  type RecapData,
+} from "@/lib/kaprodi-recap";
 
 type ProdiRow = {
   id: string;
@@ -87,7 +93,50 @@ export default function DekanPage() {
     [rows],
   );
   const hadirRate = totals.total ? Math.round((totals.hadir / totals.total) * 100) : 0;
+  const averageRate = rows.length
+    ? Math.round(rows.reduce((sum, row) => sum + row.recap.summary.hadirRate, 0) / rows.length)
+    : 0;
+  const [sortDesc, setSortDesc] = useState(true);
+  const sortedRows = useMemo(
+    () =>
+      [...rows].sort((a, b) =>
+        sortDesc
+          ? b.recap.summary.hadirRate - a.recap.summary.hadirRate
+          : a.recap.summary.hadirRate - b.recap.summary.hadirRate,
+      ),
+    [rows, sortDesc],
+  );
   const selected = rows.find((row) => row.prodi.id === selectedId) || null;
+
+  const recentSessions = useMemo(() => {
+    if (!selected) return [];
+    return selected.recap.courses
+      .flatMap((course) =>
+        (course.classes || []).flatMap((kelas) =>
+          (kelas.sessions || []).map((sesi) => ({ course, kelas, sesi })),
+        ),
+      )
+      .filter((entry) => !!entry.sesi.tanggal)
+      .sort((a, b) => String(b.sesi.tanggal).localeCompare(String(a.sesi.tanggal)))
+      .slice(0, 6);
+  }, [selected]);
+
+  function exportRecap() {
+    const flat = rows.flatMap((row) =>
+      row.recap.courses.map((course) => ({
+        "Program studi": row.prodi.nama,
+        "Kode MK": course.kode,
+        "Mata kuliah": course.nama,
+        Instruktur: course.instruktur?.nama || "",
+        "Kelas tercatat": `${course.kelasTercatat}/${course.kelasCount}`,
+        Pertemuan: course.pertemuanCount,
+        Hadir: course.hadir,
+        "Tidak hadir": course.tidakHadir,
+        "Tingkat kehadiran (%)": course.hadirRate,
+      })),
+    );
+    downloadCsv(`rekap-dekan-${new Date().toISOString().slice(0, 10)}.csv`, flat);
+  }
 
   function selectProdi(id: string) {
     setSelectedId(id);
@@ -109,9 +158,24 @@ export default function DekanPage() {
           </p>
         </div>
         <div className="page-actions">
-          <Link href="/courses" className="btn btn-secondary">
-            <Icon name="book" size={16} /> Semua mata kuliah
-          </Link>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={exportRecap}
+            disabled={rows.length === 0}
+            title="Unduh rekap seluruh prodi sebagai CSV"
+          >
+            <Icon name="report" size={16} /> Ekspor CSV
+          </button>
+          {selected ? (
+            <Link href={`/courses?prodiId=${encodeURIComponent(selected.prodi.id)}`} className="btn btn-secondary">
+              <Icon name="book" size={16} /> Mata kuliah {selected.prodi.kode}
+            </Link>
+          ) : (
+            <Link href="/courses" className="btn btn-secondary">
+              <Icon name="book" size={16} /> Semua mata kuliah
+            </Link>
+          )}
         </div>
       </div>
 
@@ -169,7 +233,8 @@ export default function DekanPage() {
               <div>
                 <h2 className="card-title">Ringkasan per Program Studi</h2>
                 <p className="card-note">
-                  Pilih prodi untuk membuka rekap mata kuliah, kelas, dan kehadiran tim pengajar.
+                  Rata-rata kehadiran {averageRate}%. Pilih prodi untuk membuka rekap mata kuliah, kelas, dan
+                  kehadiran tim pengajar.
                 </p>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>
@@ -185,14 +250,24 @@ export default function DekanPage() {
                     <th className="num">Mata kuliah</th>
                     <th className="num">Kelas tercatat</th>
                     <th className="num">Pertemuan</th>
-                    <th>Kehadiran</th>
+                    <th>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setSortDesc((v) => !v)}
+                        title="Urutkan berdasarkan tingkat kehadiran"
+                      >
+                        Kehadiran {sortDesc ? "↓" : "↑"}
+                      </button>
+                    </th>
+                    <th>Catatan</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className="empty" style={{ padding: 24 }}>
                           <Icon name="prodi" size={24} />
                           <p className="empty-title">Belum ada program studi</p>
@@ -201,8 +276,17 @@ export default function DekanPage() {
                       </td>
                     </tr>
                   ) : (
-                    rows.map((row) => {
+                    sortedRows.map((row) => {
                       const s = row.recap.summary;
+                      const selisih = s.hadirRate - averageRate;
+                      const catatan =
+                        s.total === 0
+                          ? { label: "Belum ada catatan", className: "badge-muted" }
+                          : selisih >= 10
+                            ? { label: `${selisih} poin di atas rata-rata`, className: "badge-success" }
+                            : selisih <= -10
+                              ? { label: `${Math.abs(selisih)} poin di bawah rata-rata`, className: "badge-warning" }
+                              : { label: "Sesuai rata-rata", className: "badge-plain" };
                       return (
                         <tr key={row.prodi.id}>
                           <td>
@@ -232,6 +316,9 @@ export default function DekanPage() {
                               <span style={{ width: `${s.hadirRate}%` }} />
                             </div>
                             <span className="krec-sub">{s.hadirRate}% hadir</span>
+                          </td>
+                          <td>
+                            <span className={`badge ${catatan.className}`}>{catatan.label}</span>
                           </td>
                           <td>
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -267,6 +354,61 @@ export default function DekanPage() {
                 backLabel="Ke ringkasan prodi"
                 detailQuery={`?prodiId=${encodeURIComponent(selected.prodi.id)}`}
               />
+
+              <div className="card reveal" style={{ marginTop: 16 }}>
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Jejak pencatatan terbaru</h2>
+                    <p className="card-note">
+                      Siapa mencatat pertemuan dan status validasinya di {selected.prodi.nama} bersifat baca-saja.
+                    </p>
+                  </div>
+                  <span className="badge badge-plain">{recentSessions.length} entri</span>
+                </div>
+                <div className="table-wrap" style={{ border: "none" }}>
+                  <table className="table" style={{ minWidth: 640 }}>
+                    <thead>
+                      <tr>
+                        <th>Mata kuliah</th>
+                        <th>Kelas</th>
+                        <th>Tanggal</th>
+                        <th>Dicatat oleh</th>
+                        <th>Validasi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentSessions.length === 0 ? (
+                        <tr>
+                          <td colSpan={5}>
+                            <div className="empty" style={{ padding: 24 }}>
+                              <Icon name="attendance" size={24} />
+                              <p className="empty-title">Belum ada pencatatan</p>
+                              <p className="empty-text">Jejak akan tampil setelah instruktur mencatat pertemuan.</p>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : (
+                        recentSessions.map(({ course, kelas, sesi }) => {
+                          const validasi = validasiBadge(sesi.total, sesi.validated);
+                          return (
+                            <tr key={sesi.key}>
+                              <td>
+                                <strong style={{ fontFamily: "var(--font-mono)" }}>{course.kode}</strong> {course.nama}
+                              </td>
+                              <td>Kelas {kelas.kelas}</td>
+                              <td className="num">{fmtTanggal(sesi.tanggal)}</td>
+                              <td>{sesi.dicatatOleh || "—"}</td>
+                              <td>
+                                <span className={`badge ${validasi.className}`}>{validasi.label}</span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </>
