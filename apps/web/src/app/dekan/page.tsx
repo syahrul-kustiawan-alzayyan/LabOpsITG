@@ -13,6 +13,16 @@ import {
   validasiBadge,
   type RecapData,
 } from "@/lib/kaprodi-recap";
+import { BarChart } from "@/components/charts/BarChart";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { DonutGauge } from "@/components/charts/DonutGauge";
+import { StackedBar } from "@/components/charts/StackedBar";
+import {
+  attendanceSegments,
+  prodiCompositionStacks,
+  prodiCourseBars,
+  prodiRateBars,
+} from "@/lib/dashboard-charts";
 
 type ProdiRow = {
   id: string;
@@ -107,6 +117,32 @@ export default function DekanPage() {
     [rows, sortDesc],
   );
   const selected = rows.find((row) => row.prodi.id === selectedId) || null;
+  const chartRows = selected ? [selected] : rows;
+
+  const chartTotals = useMemo(
+    () =>
+      chartRows.reduce(
+        (acc, row) => {
+          const s = row.recap.summary;
+          acc.total += s.total;
+          acc.hadir += s.hadir;
+          return acc;
+        },
+        { total: 0, hadir: 0 },
+      ),
+    [chartRows],
+  );
+  const totalSegments = useMemo(
+    () =>
+      attendanceSegments({
+        hadir: chartTotals.hadir,
+        tidakHadir: Math.max(0, chartTotals.total - chartTotals.hadir),
+      }),
+    [chartTotals],
+  );
+  const rateBars = useMemo(() => prodiRateBars(chartRows), [chartRows]);
+  const compositionRows = useMemo(() => prodiCompositionStacks(chartRows), [chartRows]);
+  const courseBars = useMemo(() => prodiCourseBars(chartRows), [chartRows]);
 
   const recentSessions = useMemo(() => {
     if (!selected) return [];
@@ -179,7 +215,14 @@ export default function DekanPage() {
         </div>
       </div>
 
-      {msg && <div className="alert alert-danger">{msg}</div>}
+      {msg && (
+        <div className="alert alert-danger alert-retry" role="alert">
+          <span>{msg}</span>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => load()}>
+            <Icon name="refresh" size={14} /> Coba lagi
+          </button>
+        </div>
+      )}
 
       {loading && rows.length === 0 ? (
         <div className="ops-strip reveal">
@@ -226,6 +269,37 @@ export default function DekanPage() {
                 {totals.hadir} hadir · {totals.total - totals.hadir} tidak hadir
               </span>
             </div>
+          </div>
+
+          <div className="chart-grid" aria-label="Ringkasan visual dekan">
+            <ChartCard
+              title="Kehadiran lintas prodi"
+              note={selected ? `Fokus: ${selected.prodi.nama}` : "Seluruh program studi Ilmu Komputer."}
+              legend={totalSegments.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <DonutGauge
+                segments={totalSegments}
+                label="Kehadiran lintas prodi"
+                centerValue={String(chartTotals.total)}
+                centerLabel="catatan"
+              />
+            </ChartCard>
+            <ChartCard title="Tingkat kehadiran per prodi" note="Persentase hadir menurut program studi.">
+              <BarChart items={rateBars} label="Tingkat kehadiran per prodi" max={100} />
+            </ChartCard>
+            <ChartCard
+              title="Komposisi catatan per prodi"
+              note="Hadir dan tidak hadir pada tiap program studi."
+              legend={[
+                { label: "Hadir", color: "var(--ok)" },
+                { label: "Tidak hadir", color: "var(--danger)" },
+              ]}
+            >
+              <StackedBar rows={compositionRows} label="Komposisi catatan per prodi" />
+            </ChartCard>
+            <ChartCard title="Mata kuliah per prodi" note="Jumlah mata kuliah yang tercatat.">
+              <BarChart items={courseBars} label="Jumlah mata kuliah per prodi" />
+            </ChartCard>
           </div>
 
           <div className="card reveal reveal-2">

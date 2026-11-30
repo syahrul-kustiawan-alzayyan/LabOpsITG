@@ -1,6 +1,6 @@
-# PRD — LabOps Ilkom ITG
+# PRD — SIOLIK Ilkom ITG
 
-**Sistem Manajemen Operasional Laboratorium Ilmu Komputer**
+**Sistem Informasi Operasional Laboratorium Ilmu Komputer**
 
 Versi 1.0 (Draf) · Status: Untuk ditinjau
 
@@ -8,7 +8,7 @@ Versi 1.0 (Draf) · Status: Untuk ditinjau
 
 ## 1. Ringkasan Produk
 
-LabOps Ilkom ITG adalah aplikasi web terpusat untuk mengelola operasional laboratorium Program Studi Ilmu Komputer: penjadwalan penggunaan lab, peminjaman lab, pelaporan kendala, rekrutmen instruktur/asisten dosen, absensi, dan inventaris. Sistem menggantikan proses manual (chat, spreadsheet, formulir kertas) dengan satu alur kerja yang tercatat, dapat dilacak, dan dapat dilaporkan.
+SIOLIK adalah aplikasi web terpusat untuk mengelola operasional laboratorium Program Studi Ilmu Komputer: penjadwalan penggunaan lab, peminjaman lab, pelaporan kendala, rekrutmen instruktur/asisten dosen, absensi, dan inventaris. Sistem menggantikan proses manual (chat, spreadsheet, formulir kertas) dengan satu alur kerja yang tercatat, dapat dilacak, dan dapat dilaporkan.
 
 ## 2. Latar Belakang dan Masalah
 

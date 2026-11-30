@@ -1,6 +1,6 @@
-# LabOps Ilkom ITG
+# SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer
 
-Sistem operasional Laboratorium Ilmu Komputer, Institut Teknologi Garut.
+Sistem operasional Laboratorium Ilmu Komputer, Institut Teknologi Garut. Nama sebelumnya: LabOps.
 Monorepo pnpm + Turborepo: Next.js (web) dan NestJS (API) dengan PostgreSQL/Prisma.
 
 ## Fitur

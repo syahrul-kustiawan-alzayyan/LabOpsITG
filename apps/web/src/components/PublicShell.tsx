@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
+import { BrandIcon } from "./Brand";
 
 const LINKS = [
   { href: "/informasi/jadwal", label: "Jadwal Lab" },
@@ -30,10 +31,12 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="landing">
       <nav className="landing-nav">
-        <Link href="/" className="brand-inline">
-          <span className="rail-mark">L</span>
+        <Link href="/" className="brand-inline" aria-label="SIOLIK — Beranda informasi">
+          <span className="rail-mark rail-mark-image" aria-hidden="true">
+            <BrandIcon size={32} priority />
+          </span>
           <span>
-            <span className="brand-name">LabOps</span>
+            <span className="brand-name">SIOLIK</span>
             <span className="brand-sub">Ilkom ITG</span>
           </span>
         </Link>
@@ -64,7 +67,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <footer className="landing-foot">
         <div className="landing-foot-inner">
           <span>© 2026 Laboratorium Ilmu Komputer · Institut Teknologi Garut</span>
-          <span>LabOps · sistem operasional laboratorium</span>
+          <span>SIOLIK · sistem operasional laboratorium</span>
         </div>
       </footer>
     </div>

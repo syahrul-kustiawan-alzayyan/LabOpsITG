@@ -1,13 +1,13 @@
 {
-  "name": "LabOps — Laboratorium Ilmu Komputer ITG",
-  "short_name": "LabOps",
-  "description": "Sistem operasional Laboratorium Ilmu Komputer Institut Teknologi Garut: jadwal, peminjaman, kendala, absensi, inventaris, dan rekrutmen.",
+  "name": "SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer",
+  "short_name": "SIOLIK",
+  "description": "Sistem Informasi Operasional Laboratorium Ilmu Komputer Institut Teknologi Garut: jadwal, peminjaman, kendala, absensi, inventaris, dan rekrutmen.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f6f2",
-  "theme_color": "#0f4c4c",
+  "background_color": "#F4F8FE",
+  "theme_color": "#071F4D",
   "lang": "id",
   "categories": ["education", "productivity"],
   "icons": [

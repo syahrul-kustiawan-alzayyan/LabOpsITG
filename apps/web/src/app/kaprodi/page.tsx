@@ -6,6 +6,17 @@ import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { labDisplayName } from "@/lib/lab-label";
 import { loadKaprodiRecap, type RecapData } from "@/lib/kaprodi-recap";
+import { BarChart } from "@/components/charts/BarChart";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { DonutGauge } from "@/components/charts/DonutGauge";
+import { ProgressTrack } from "@/components/charts/ProgressTrack";
+import { StackedBar } from "@/components/charts/StackedBar";
+import {
+  attendanceSegments,
+  courseAttendanceBars,
+  labAttendanceStacks,
+  recapValidationProgress,
+} from "@/lib/dashboard-charts";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -163,6 +174,14 @@ export default function KaprodiPage() {
     return map;
   }, [recap]);
 
+  const attendanceSegmentsData = useMemo(
+    () => attendanceSegments(summary || { hadir: 0, tidakHadir: 0 }),
+    [summary],
+  );
+  const courseBars = useMemo(() => courseAttendanceBars(recap?.courses || []), [recap]);
+  const labStacks = useMemo(() => labAttendanceStacks(attByLab), [attByLab]);
+  const validationProgress = useMemo(() => recapValidationProgress(recap), [recap]);
+
   const issueByLab = useMemo(() => {
     const map: Record<string, { open: number; total: number }> = {};
     for (const i of issues) {
@@ -210,7 +229,14 @@ export default function KaprodiPage() {
         </div>
       </div>
 
-      {msg && <div className="alert alert-danger">{msg}</div>}
+      {msg && (
+        <div className="alert alert-danger alert-retry" role="alert">
+          <span>{msg}</span>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => load()}>
+            <Icon name="refresh" size={14} /> Coba lagi
+          </button>
+        </div>
+      )}
 
       {!prodi && loading ? (
         <div className="ops-strip reveal">
@@ -252,6 +278,52 @@ export default function KaprodiPage() {
               <span className="ops-stat-value">{attendanceRate}%</span>
               <span className="ops-stat-note">{attendanceHadir} dari {attendanceTotal} catatan instruktur</span>
             </div>
+          </div>
+
+          <div className="chart-grid" aria-label="Ringkasan visual kaprodi">
+            <ChartCard
+              title="Kehadiran tim pengajar"
+              note="Catatan absensi instruktur dan asisten pada prodi ini."
+              legend={attendanceSegmentsData.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <DonutGauge
+                segments={attendanceSegmentsData}
+                label="Kehadiran tim pengajar"
+                centerValue={`${attendanceRate}%`}
+                centerLabel="hadir"
+              />
+            </ChartCard>
+            <ChartCard
+              title="Kehadiran per mata kuliah"
+              note="Lima mata kuliah dengan tingkat kehadiran terendah."
+            >
+              <BarChart items={courseBars} label="Kehadiran per mata kuliah" max={100} />
+            </ChartCard>
+            <ChartCard
+              title="Kehadiran per lab"
+              note="Perbandingan hadir dan tidak hadir pada tiap ruangan."
+              legend={[
+                { label: "Hadir", color: "var(--ok)" },
+                { label: "Tidak hadir", color: "var(--danger)" },
+              ]}
+            >
+              <StackedBar rows={labStacks} label="Kehadiran per lab" />
+            </ChartCard>
+            <ChartCard title="Catatan dan validasi" note="Kelas tercatat serta catatan yang divalidasi KM.">
+              <ProgressTrack
+                label="Kelas tercatat"
+                value={summary?.kelasTercatat || 0}
+                total={summary?.kelas || 0}
+                note={`${summary?.pertemuan || 0} pertemuan tercatat`}
+              />
+              <ProgressTrack
+                label="Validasi KM"
+                value={validationProgress.value}
+                total={validationProgress.total}
+                note={validationProgress.note}
+                color="var(--brand-cyan)"
+              />
+            </ChartCard>
           </div>
 
           <div className="card reveal reveal-2" style={{ marginTop: 16 }}>

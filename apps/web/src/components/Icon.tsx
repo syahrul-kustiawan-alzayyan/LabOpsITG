@@ -30,7 +30,16 @@ export type IconName =
   | "qr"
   | "external"
   | "edit"
-  | "trash";
+  | "trash"
+  | "terminal"
+  | "code"
+  | "cpu"
+  | "database"
+  | "network"
+  | "server"
+  | "binary"
+  | "circuit"
+  | "scan-line";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   dashboard: (
@@ -199,6 +208,66 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   trash: (
     <path d="M3 6h18M19 6l-2 14H7L5 6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m4 0h-10" />
+  ),
+  terminal: (
+    <>
+      <rect x="2.5" y="4" width="19" height="16" rx="2" />
+      <path d="m6.5 9 3 3-3 3M12 15h5" />
+    </>
+  ),
+  code: (
+    <>
+      <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4" />
+      <path d="m13.5 5-3 14" />
+    </>
+  ),
+  cpu: (
+    <>
+      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+      <path d="M10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="3" />
+      <path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6" />
+      <path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6" />
+    </>
+  ),
+  network: (
+    <>
+      <rect x="9" y="2.5" width="6" height="5" rx="1" />
+      <rect x="2.5" y="16.5" width="6" height="5" rx="1" />
+      <rect x="15.5" y="16.5" width="6" height="5" rx="1" />
+      <path d="M12 7.5v5M5.5 16.5v-4h13v4" />
+    </>
+  ),
+  server: (
+    <>
+      <rect x="3" y="4" width="18" height="7" rx="1.5" />
+      <rect x="3" y="13" width="18" height="7" rx="1.5" />
+      <path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />
+    </>
+  ),
+  binary: (
+    <>
+      <path d="M7 4h4v16H7zM15 4h4v16h-4z" />
+      <path d="M7 9h4M15 15h4" />
+    </>
+  ),
+  circuit: (
+    <>
+      <circle cx="5" cy="5" r="1.6" />
+      <circle cx="19" cy="5" r="1.6" />
+      <circle cx="12" cy="19" r="1.6" />
+      <path d="M6.6 5h10.8M5 6.6v5.4h14V6.6M12 12v5.4" />
+    </>
+  ),
+  "scan-line": (
+    <>
+      <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+      <path d="M4 12h16" />
+    </>
   ),
 };
 

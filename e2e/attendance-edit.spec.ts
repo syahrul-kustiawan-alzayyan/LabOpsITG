@@ -43,10 +43,13 @@ test.describe("Koreksi riwayat absensi", () => {
     const historyCard = page.locator(".instr-card").filter({
       has: page.getByRole("heading", { name: "Riwayat sesi absensi" }),
     });
-    const dashItem = historyCard
-      .locator("tbody tr")
-      .filter({ hasText: created.sesi.mataKuliah })
-      .filter({ hasText: `P${created.pertemuanKe}` });
+    // Satu sesi bisa punya beberapa pertemuan, jadi kunci baris memakai
+    // kombinasi id sesi, tanggal, dan pertemuan yang baru dibuat.
+    const dashItem = historyCard.locator("tbody tr").filter({
+      has: page.locator(
+        `a[href*="editSesi=${created.sesi.id}"][href*="editTanggal=${created.date}"][href*="editPertemuan=${created.pertemuanKe}"]`,
+      ),
+    });
     await expect(dashItem).toBeVisible();
     const editLink = dashItem.getByRole("link", { name: "Edit", exact: true });
     await expect(editLink).toBeVisible();

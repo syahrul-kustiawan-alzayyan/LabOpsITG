@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, API_BASE } from "@/lib/api";
+import { BrandFull } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -83,23 +84,13 @@ export default function LoginPage() {
     <div className="auth-wrap">
       <aside className="auth-aside">
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div className="brand-inline" style={{ color: "#fff", marginBottom: 40 }}>
-            <span className="rail-mark" style={{ background: "#14746f" }}>
-              L
-            </span>
-            <span>
-              <span className="brand-name" style={{ color: "#fff" }}>
-                LabOps
-              </span>
-              <span className="brand-sub" style={{ color: "#8fada6", display: "block" }}>
-                Laboratorium Ilmu Komputer ITG
-              </span>
-            </span>
+          <div className="brand-full-login">
+            <BrandFull width={224} priority />
           </div>
           <h2>Satu tempat untuk seluruh operasional lab.</h2>
           <p>
-            Jadwal, peminjaman, kendala, absensi, dan inventaris tercatat dalam satu alur — bukan lagi tersebar
-            di grup chat dan spreadsheet.
+            SIOLIK memuat jadwal, peminjaman, kendala, absensi, dan inventaris dalam satu alur — bukan lagi
+            tersebar di grup chat dan spreadsheet.
           </p>
           <ul className="auth-points">
             <li>
@@ -113,14 +104,14 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
-        <p style={{ fontSize: 13.5, color: "#6f8b85", position: "relative", zIndex: 1, margin: 0 }}>
+        <p style={{ fontSize: 13.5, color: "#A9BDD9", position: "relative", zIndex: 1, margin: 0 }}>
           Institut Teknologi Garut · Jurusan Ilmu Komputer
         </p>
       </aside>
 
       <main className="auth-main">
         <div className="auth-card">
-          <h1 className="auth-title">Masuk ke LabOps</h1>
+          <h1 className="auth-title">Masuk ke SIOLIK</h1>
           <p className="auth-sub">Gunakan akun institusi Anda.</p>
 
           <form onSubmit={onSubmit} className="form-grid" noValidate>

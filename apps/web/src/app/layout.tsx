@@ -27,16 +27,16 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "LabOps — Laboratorium Ilmu Komputer ITG",
-    template: "%s · LabOps Ilkom ITG",
+    default: "SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer",
+    template: "%s · SIOLIK Ilkom ITG",
   },
   description:
-    "Sistem informasi operasional Laboratorium Ilmu Komputer Institut Teknologi Garut: jadwal, peminjaman, kendala, absensi, inventaris, dan rekrutmen.",
+    "Sistem Informasi Operasional Laboratorium Ilmu Komputer Institut Teknologi Garut: jadwal, peminjaman, kendala, absensi, inventaris, dan rekrutmen.",
   manifest: "/manifest.webmanifest",
-  applicationName: "LabOps",
+  applicationName: "SIOLIK",
   authors: [{ name: "Laboratorium Ilmu Komputer ITG" }],
   openGraph: {
-    title: "LabOps — Laboratorium Ilmu Komputer ITG",
+    title: "SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer",
     description: "Jadwal, peminjaman, kendala, absensi, dan inventaris laboratorium dalam satu tempat.",
     type: "website",
     locale: "id_ID",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f4c4c",
+  themeColor: "#071F4D",
   width: "device-width",
   initialScale: 1,
 };

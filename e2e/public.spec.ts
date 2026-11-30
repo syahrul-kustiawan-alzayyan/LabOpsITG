@@ -8,7 +8,7 @@ test.describe("Halaman publik", () => {
       page.getByRole("heading", { name: /Laboratorium Ilmu Komputer Institut Teknologi Garut/i }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
-    await expect(page.getByText("LabOps").first()).toBeVisible();
+    await expect(page.getByText("SIOLIK").first()).toBeVisible();
     await expect(page.locator("#fasilitas")).toBeVisible();
     await expect(page.locator("#menu")).toBeVisible();
     // Halaman awal hanya memuat profil laboratorium, bukan detail layanan.
@@ -33,7 +33,7 @@ test.describe("Halaman publik", () => {
   test("halaman terproteksi mengarahkan ke login", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login\?next=%2Fdashboard/);
-    await expect(page.getByRole("heading", { name: "Masuk ke LabOps" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Masuk ke SIOLIK" })).toBeVisible();
   });
 
   test("tombol akun demo mengisi formulir", async ({ page }) => {

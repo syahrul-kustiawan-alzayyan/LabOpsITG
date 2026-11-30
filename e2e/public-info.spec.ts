@@ -28,6 +28,10 @@ test.describe("Halaman informasi publik", () => {
     await expect(page.getByRole("heading", { name: /rekrutmen instruktur/i })).toBeVisible();
 
     // Pakai periode yang sudah dibuka; buat baru hanya bila tidak ada lowongan.
+    // Halaman memuat lowongan lewat fetch klien, jadi tunggu sampai stabil.
+    await expect(page.locator(".rec-card").first())
+      .toBeVisible({ timeout: 15_000 })
+      .catch(() => undefined);
     let hasPeriod = (await page.locator(".rec-card").count()) > 0;
     if (!hasPeriod) {
       await login(page, "koordinator");
@@ -38,12 +42,14 @@ test.describe("Halaman informasi publik", () => {
       expect(mkValue, "harus ada mata kuliah untuk dibuka lowongannya").toBeTruthy();
       await page.locator("#np-mk").selectOption(mkValue!);
       await page.locator("#np-kuota").fill("2");
+      await page.locator("#np-syarat").fill(`E2E lowongan ${nama}`);
       await page.locator("#np-tenggat").fill(futureDate(60));
       await page.getByRole("button", { name: /buka rekrutmen/i }).click();
       await expect(page.locator('.alert-success[role="status"]')).toContainText(/dibuka/i);
       await logout(page);
       await page.goto("/informasi/rekrutmen");
-      hasPeriod = (await page.locator(".rec-card").count()) > 0;
+      await expect(page.locator(".rec-card").first()).toBeVisible({ timeout: 15_000 });
+      hasPeriod = true;
     }
     expect(hasPeriod, "harus ada minimal satu lowongan untuk diuji").toBeTruthy();
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, fileUrl } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
+import { BrandFull } from "@/components/Brand";
 import { PublicShell } from "@/components/PublicShell";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
 
@@ -38,7 +39,10 @@ export default function HomePage() {
     <PublicShell>
       <header className="hero hero-home">
         <div className="hero-copy">
-          <p className="hero-eyebrow">Profil laboratorium · Ilmu Komputer ITG</p>
+          <div className="hero-brand">
+            <BrandFull width={196} priority />
+          </div>
+          <p className="hero-eyebrow">&gt; SIOLIK / OPERASIONAL LAB</p>
           <h1 className="hero-title">Laboratorium Ilmu Komputer Institut Teknologi Garut.</h1>
           <p className="hero-lead">
             Laboratorium Ilmu Komputer ITG mendukung kegiatan praktikum, penelitian, dan

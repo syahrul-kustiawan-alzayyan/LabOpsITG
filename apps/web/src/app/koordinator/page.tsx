@@ -5,6 +5,15 @@ import Link from "next/link";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
+import { BarChart } from "@/components/charts/BarChart";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { DonutGauge } from "@/components/charts/DonutGauge";
+import { StackedBar } from "@/components/charts/StackedBar";
+import {
+  applicationStatusSegments,
+  assetConditionSegments,
+  bookingStatusSegments,
+} from "@/lib/dashboard-charts";
 
 const STATUS_ISSUE: Record<string, string> = {
   BARU: "Baru",
@@ -144,6 +153,18 @@ export default function KoordinatorPage() {
     [rooms],
   );
 
+  const bookingSegments = useMemo(() => bookingStatusSegments(dashboard?.bookings || {}), [dashboard]);
+  const applicationSegments = useMemo(() => applicationStatusSegments(applications), [applications]);
+  const assetRows = useMemo(
+    () =>
+      rooms.slice(0, 8).map((room) => ({
+        key: room.lab.id,
+        label: room.lab.kode || "Lab",
+        segments: assetConditionSegments(room),
+      })),
+    [rooms],
+  );
+
   /** Gabungkan instruktur/asisten dengan mata kuliah yang diampu dan sesi jadwal mereka. */
   const staffWithSchedule = useMemo(() => {
     const map = new Map<string, any>();
@@ -274,8 +295,11 @@ export default function KoordinatorPage() {
       </div>
 
       {error && (
-        <div className="alert alert-danger" role="alert" style={{ marginBottom: 16 }}>
-          {error}
+        <div className="alert alert-danger alert-retry" role="alert" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => load()}>
+            <Icon name="refresh" size={14} /> Coba lagi
+          </button>
         </div>
       )}
 
@@ -322,6 +346,60 @@ export default function KoordinatorPage() {
           </Link>
         </div>
       )}
+
+      <div className="chart-grid" aria-label="Ringkasan visual koordinator">
+        {loading ? (
+          [0, 1, 2].map((i) => (
+            <section className="chart-card" key={i}>
+              <div className="skeleton" style={{ width: "45%", height: 18 }} />
+              <div className="skeleton" style={{ width: "75%", height: 130, margin: "18px 0" }} />
+              <div className="skeleton" style={{ width: "60%", height: 12 }} />
+            </section>
+          ))
+        ) : (
+          <>
+            <ChartCard
+              title="Kondisi aset per lab"
+              note="Komposisi aset inventaris pada tiap ruangan."
+              legend={[
+                { label: "Baik", color: "var(--ok)" },
+                { label: "Perlu perawatan", color: "var(--signal)" },
+                { label: "Rusak", color: "var(--danger)" },
+                { label: "Dihapuskan", color: "var(--chart-muted)" },
+              ]}
+            >
+              <StackedBar rows={assetRows} label="Kondisi aset per lab" />
+            </ChartCard>
+            <ChartCard
+              title="Status peminjaman"
+              note="Seluruh peminjaman pada periode aktif."
+              legend={bookingSegments.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <DonutGauge
+                segments={bookingSegments}
+                label="Status peminjaman"
+                centerValue={String(bookingSegments.reduce((sum, s) => sum + s.value, 0))}
+                centerLabel="total"
+              />
+            </ChartCard>
+            <ChartCard
+              title="Status lamaran rekrutmen"
+              note="Lamaran pada periode rekrutmen yang dimuat."
+              legend={applicationSegments.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <BarChart
+                items={applicationSegments.map((s) => ({
+                  key: s.key,
+                  label: s.label,
+                  value: s.value,
+                  color: s.color,
+                }))}
+                label="Status lamaran rekrutmen"
+              />
+            </ChartCard>
+          </>
+        )}
+      </div>
 
       <div className="card-head" style={{ marginBottom: 10 }}>
         <div>

@@ -5,8 +5,25 @@ import Link from "next/link";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
+import { BarChart } from "@/components/charts/BarChart";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { DonutGauge } from "@/components/charts/DonutGauge";
+import { ProgressTrack } from "@/components/charts/ProgressTrack";
+import {
+  bookingStatusSegments,
+  issueStatusSegments,
+  scheduleDayBars,
+  weeklyAttendanceProgress,
+} from "@/lib/dashboard-charts";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+function weekStartJakarta() {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  const day = now.getDay();
+  now.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
 
 type Today = {
   date: string;
@@ -29,10 +46,14 @@ export default function DashboardPage() {
   const [pending, setPending] = useState<any[]>([]);
   const [issues, setIssues] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
+  const [report, setReport] = useState<any>(null);
+  const [weekly, setWeekly] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     let alive = true;
+    setError("");
     try {
       const meRes = await api<{ user: any }>("/auth/me");
       if (!alive) return;
@@ -54,16 +75,23 @@ export default function DashboardPage() {
       setBookings(myBookings);
 
       if (manager) {
-        const [p, i] = await Promise.all([
+        const [p, i, r, w] = await Promise.all([
           api<any[]>(`/bookings?status=DIAJUKAN&limit=8&${params.toString()}`),
           api<any[]>(`/issues?limit=8&${params.toString()}`),
+          api<any>(`/reports/dashboard?${params.toString()}`).catch(() => null),
+          api<any>(
+            `/reports/weekly?${new URLSearchParams({ ...per, weekStart: weekStartJakarta() } as Record<string, string>).toString()}`,
+          ).catch(() => null),
         ]);
         if (!alive) return;
         setPending(p);
         setIssues(i.filter((x) => !["SELESAI", "DITOLAK"].includes(x.status)));
+        setReport(r);
+        setWeekly(w);
       }
     } catch {
       /* Chrome menangani redirect bila sesi habis */
+      if (alive) setError("Gagal memuat data dasbor. Periksa koneksi lalu coba lagi.");
     } finally {
       if (alive) setLoading(false);
     }
@@ -87,6 +115,14 @@ export default function DashboardPage() {
   const manager = me && ["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(me.role);
   const isCoordinator = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const todayName = new Date().getDay();
+
+  const bookingSegments = useMemo(
+    () => bookingStatusSegments(manager ? report?.bookings || {} : bookings),
+    [manager, report, bookings],
+  );
+  const issueSegments = useMemo(() => issueStatusSegments(report?.issues || {}), [report]);
+  const dayBars = useMemo(() => scheduleDayBars(mine), [mine]);
+  const weekProgress = useMemo(() => weeklyAttendanceProgress(weekly), [weekly]);
 
   const todaySchedules = useMemo(() => {
     const source = me?.role === "USER" && !isStaff ? mine || [] : today?.sessions?.length ? today.sessions : [];
@@ -127,6 +163,15 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {error && (
+        <div className="alert alert-danger alert-retry" role="alert" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => load()}>
+            <Icon name="refresh" size={14} /> Coba lagi
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="ops-strip">
@@ -182,6 +227,71 @@ export default function DashboardPage() {
           </Link>
         </div>
       )}
+
+      <div className="chart-grid" aria-label="Ringkasan visual operasional">
+        {loading ? (
+          [0, 1, 2].map((i) => (
+            <section className="chart-card" key={i}>
+              <div className="skeleton" style={{ width: "45%", height: 18 }} />
+              <div className="skeleton" style={{ width: "75%", height: 130, margin: "18px 0" }} />
+              <div className="skeleton" style={{ width: "60%", height: 12 }} />
+            </section>
+          ))
+        ) : (
+          <>
+            <ChartCard
+              title="Status peminjaman"
+              note={manager ? "Seluruh pengajuan pada periode aktif." : "Pengajuan yang Anda lihat."}
+              legend={bookingSegments.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <DonutGauge
+                segments={bookingSegments}
+                label="Status peminjaman"
+                centerValue={String(bookingSegments.reduce((sum, s) => sum + s.value, 0))}
+                centerLabel="total"
+              />
+            </ChartCard>
+
+            {manager ? (
+              <ChartCard
+                title="Status kendala"
+                note="Jumlah tiket menurut tahap penanganan."
+                legend={issueSegments.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+              >
+                <BarChart
+                  items={issueSegments.map((s) => ({ key: s.key, label: s.label, value: s.value, color: s.color }))}
+                  label="Status kendala"
+                />
+              </ChartCard>
+            ) : (
+              <ChartCard title="Jadwal praktikum saya" note="Jumlah sesi per hari pada periode aktif.">
+                <BarChart items={dayBars} label="Jadwal praktikum per hari" />
+              </ChartCard>
+            )}
+
+            {manager ? (
+              <ChartCard title="Cakupan absensi pekan ini" note="Sesi dengan catatan absensi dibanding sesi terjadwal.">
+                <ProgressTrack
+                  label="Sesi tercatat"
+                  value={weekProgress.value}
+                  total={weekProgress.total}
+                  note={weekProgress.note}
+                />
+              </ChartCard>
+            ) : (
+              <ChartCard title="Peminjaman saya" note="Proporsi pengajuan yang sudah disetujui.">
+                <ProgressTrack
+                  label="Disetujui"
+                  value={bookings.filter((b) => b.status === "DISETUJUI").length}
+                  total={bookings.length}
+                  note="Termasuk pengajuan yang masih menunggu keputusan."
+                  color="var(--ok)"
+                />
+              </ChartCard>
+            )}
+          </>
+        )}
+      </div>
 
       <div className="card card-flush reveal reveal-2" style={{ marginBottom: 20 }}>
         <div className="card-head">

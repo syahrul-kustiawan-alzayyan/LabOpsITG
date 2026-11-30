@@ -5,6 +5,15 @@ import Link from "next/link";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
+import { BarChart } from "@/components/charts/BarChart";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { DonutGauge } from "@/components/charts/DonutGauge";
+import { ProgressTrack } from "@/components/charts/ProgressTrack";
+import {
+  attendanceSegments,
+  instructorCourseBars,
+  instructorValidationProgress,
+} from "@/lib/dashboard-charts";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -193,6 +202,15 @@ export default function InstrukturDashboardPage() {
     () => sessions.filter((s) => s.total > s.validated).length,
     [sessions],
   );
+  const attendanceSegmentsData = useMemo(
+    () => attendanceSegments({ hadir: totals.hadir, tidakHadir: Math.max(0, totals.total - totals.hadir) }),
+    [totals],
+  );
+  const courseBars = useMemo(
+    () => instructorCourseBars(courseStats, courses),
+    [courseStats, courses],
+  );
+  const validationProgress = useMemo(() => instructorValidationProgress(sessions), [sessions]);
 
   const asInstruktur = useMemo(
     () => courses.filter((c) => me?.id && c.instrukturId === me.id).length,
@@ -257,8 +275,11 @@ export default function InstrukturDashboardPage() {
       </div>
 
       {error && (
-        <div className="alert alert-danger" role="alert" style={{ marginBottom: 16 }}>
-          {error}
+        <div className="alert alert-danger alert-retry" role="alert" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => load()}>
+            <Icon name="refresh" size={14} /> Coba lagi
+          </button>
         </div>
       )}
 
@@ -346,6 +367,33 @@ export default function InstrukturDashboardPage() {
               <span className="ops-stat-value">{totals.students}</span>
               <span className="ops-stat-note">peserta unik pada riwayat sesi Anda</span>
             </Link>
+          </div>
+
+          <div className="chart-grid" aria-label="Ringkasan visual instruktur">
+            <ChartCard
+              title="Kehadiran kelas saya"
+              note="Catatan pada sesi yang Anda ampu."
+              legend={attendanceSegmentsData.map((s) => ({ label: s.label, value: s.value, color: s.color }))}
+            >
+              <DonutGauge
+                segments={attendanceSegmentsData}
+                label="Kehadiran kelas saya"
+                centerValue={`${totals.pct}%`}
+                centerLabel="hadir"
+              />
+            </ChartCard>
+            <ChartCard title="Kehadiran per mata kuliah" note="Mata kuliah dengan catatan absensi.">
+              <BarChart items={courseBars} label="Kehadiran per mata kuliah" max={100} />
+            </ChartCard>
+            <ChartCard title="Validasi sesi" note="Sesi dengan catatan lengkap dan tervalidasi KM.">
+              <ProgressTrack
+                label="Sesi tervalidasi"
+                value={validationProgress.value}
+                total={validationProgress.total}
+                note={validationProgress.note}
+                color="var(--brand-cyan)"
+              />
+            </ChartCard>
           </div>
         </>
       )}
