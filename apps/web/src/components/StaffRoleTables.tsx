@@ -45,32 +45,47 @@ export function StaffRoleTables({
 
   const [activeRole, setActiveRole] = useState<"instruktur" | "asisten">("instruktur");
 
-  const itemsByRole = useMemo(() => {
-    const instruktur: CourseStaffItem[] = [];
-    const asisten: CourseStaffItem[] = [];
+  // Build flattened list of (item, person) pairs per role so each row is one person
+  const instrukturRows = useMemo(() => {
+    const rows: Array<{ item: CourseStaffItem; person: CourseStaffPerson }> = [];
     for (const item of items) {
-      if (item.instruktur) instruktur.push(item);
-      if (item.asisten.length > 0) asisten.push(item);
+      if (item.instruktur) {
+        rows.push({ item, person: item.instruktur });
+      }
     }
-    return { instruktur, asisten };
+    return rows;
   }, [items]);
 
-  const paginate = (list: CourseStaffItem[], page: number, pageSize: number) => {
+  const asistenRows = useMemo(() => {
+    const rows: Array<{ item: CourseStaffItem; person: CourseStaffAsisten }> = [];
+    for (const item of items) {
+      for (const a of item.asisten) {
+        rows.push({ item, person: a });
+      }
+    }
+    return rows;
+  }, [items]);
+
+  const paginate = (
+    list: Array<{ item: CourseStaffItem; person: CourseStaffPerson | CourseStaffAsisten }>,
+    page: number,
+    pageSize: number
+  ) => {
     const start = (page - 1) * pageSize;
     return list.slice(start, start + pageSize);
   };
 
   const visibleInstruktur = useMemo(
-    () => paginate(itemsByRole.instruktur, instrukturPage, instrukturPageSize),
-    [itemsByRole.instruktur, instrukturPage, instrukturPageSize]
+    () => paginate(instrukturRows, instrukturPage, instrukturPageSize),
+    [instrukturRows, instrukturPage, instrukturPageSize]
   );
   const visibleAsisten = useMemo(
-    () => paginate(itemsByRole.asisten, asistenPage, asistenPageSize),
-    [itemsByRole.asisten, asistenPage, asistenPageSize]
+    () => paginate(asistenRows, asistenPage, asistenPageSize),
+    [asistenRows, asistenPage, asistenPageSize]
   );
 
-  const totalInstrukturPages = Math.max(1, Math.ceil(itemsByRole.instruktur.length / instrukturPageSize));
-  const totalAsistenPages = Math.max(1, Math.ceil(itemsByRole.asisten.length / asistenPageSize));
+  const totalInstrukturPages = Math.max(1, Math.ceil(instrukturRows.length / instrukturPageSize));
+  const totalAsistenPages = Math.max(1, Math.ceil(asistenRows.length / asistenPageSize));
 
   if (items.length === 0) {
     return (
@@ -96,7 +111,7 @@ export function StaffRoleTables({
         >
           <Icon name="staff" size={13} />
           <span>Instruktur</span>
-          <span className="staff-tab-count">{itemsByRole.instruktur.length}</span>
+          <span className="staff-tab-count">{instrukturRows.length}</span>
         </button>
         <button
           type="button"
@@ -107,73 +122,67 @@ export function StaffRoleTables({
         >
           <Icon name="users" size={13} />
           <span>Asisten Dosen</span>
-          <span className="staff-tab-count">{itemsByRole.asisten.length}</span>
+          <span className="staff-tab-count">{asistenRows.length}</span>
         </button>
       </div>
 
       {activeRole === "instruktur" ? (
         <div className="staff-role-panel">
-          <div className="staff-panel-head">
-            <h2 className="staff-panel-heading">Instruktur</h2>
-            <p className="staff-panel-note">
-              Pengajar pengampu mata kuliah per prodi
-            </p>
-          </div>
-          <div className="staff-card-grid">
-            {visibleInstruktur.length === 0 ? (
-              <div className="staff-empty-card">
-                <Icon name="users" size={32} />
-                <p>Belum ada instruktur</p>
-              </div>
-            ) : (
-              visibleInstruktur.map((item) => (
-                <div key={item.id} className="staff-card">
-                  <div className="staff-card-body">
-                    <div className="staff-card-main">
-                      <div className="staff-card-identity">
-                        <div className="staff-card-avatar">
-                          {item.instruktur?.nama
-                            ? item.instruktur.nama
-                                .split(" ")
-                                .map((n: string) => n[0])
-                                .join("")
-                                .toUpperCase()
-                            : "?"}
-                        </div>
-                        <div className="staff-card-info">
-                          <div className="staff-card-name">
-                            {item.instruktur?.nama || "Belum ada instruktur"}
-                            {item.instruktur?.nim && (
-                              <span className="staff-card-nim">({item.instruktur.nim})</span>
-                            )}
-                          </div>
-                          <div className="staff-card-meta">
-                            <span>{item.kode}</span>
-                            <span>·</span>
-                            <span>{item.nama}</span>
-                          </div>
-                        </div>
-                        <div className="staff-card-actions">
-                          {renderInstructorAction && renderInstructorAction(item.instruktur)}
-                        </div>
-                      </div>
-                      <div className="staff-card-detail">
-                        <div className="staff-card-detail-row">
-                          <Icon name="calendar" size={12} />
-                          <span>{item.kelas.map((k: any) => k.nama).join(", ")}</span>
+          <h2 className="staff-panel-heading">Instruktur</h2>
+          <div className="staff-table-wrap">
+            <table className="staff-table">
+              <thead>
+                <tr>
+                  <th>Mata Kuliah</th>
+                  <th>Kelas</th>
+                  <th>Instruktur</th>
+                  <th>NIM</th>
+                  <th>Aksi</th>
+                  {renderCourseMeta && <th>Aksi Tambahan</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {visibleInstruktur.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="staff-empty-cell">
+                      Belum ada instruktur
+                    </td>
+                  </tr>
+                ) : (
+                  visibleInstruktur.map(({ item, person }) => (
+                    <tr key={`${item.id}-${person.id}`}>
+                      <td>
+                        <div className="staff-cell-main">
+                          <strong>{item.nama}</strong>
+                          <span className="staff-cell-sub">{item.kode}</span>
                         </div>
                         {renderCourseMeta && renderCourseMeta(item)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
+                      </td>
+                      <td>
+                        <span className="staff-cell-classes">
+                          {item.kelas.map((k: any) => k.nama).join(", ")}
+                        </span>
+                        {renderKelasAction && renderKelasAction({ id: item.id, nama: item.nama })}
+                      </td>
+                      <td>
+                        <strong>{person.nama}</strong>
+                        {person.nim && (
+                          <span className="staff-person-nim-cell">({person.nim})</span>
+                        )}
+                        {renderInstructorAction && renderInstructorAction(person)}
+                      </td>
+                      <td>{person.nim ?? "-"}</td>
+                      <td></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-          {itemsByRole.instruktur.length > instrukturPageSize && (
+          {instrukturRows.length > instrukturPageSize && (
             <div className="staff-pagination-wrap">
               <Pagination
-                total={itemsByRole.instruktur.length}
+                total={instrukturRows.length}
                 page={instrukturPage}
                 pageSize={instrukturPageSize}
                 onChange={(nextPage, nextSize) => {
@@ -186,73 +195,56 @@ export function StaffRoleTables({
         </div>
       ) : (
         <div className="staff-role-panel">
-          <div className="staff-panel-head">
-            <h2 className="staff-panel-heading">Asisten Dosen</h2>
-            <p className="staff-panel-note">
-              Asisten dosen per mata kuliah
-            </p>
-          </div>
-          <div className="staff-card-grid">
-            {visibleAsisten.length === 0 ? (
-              <div className="staff-empty-card">
-                <Icon name="users" size={32} />
-                <p>Belum ada asisten dosen</p>
-              </div>
-            ) : (
-              visibleAsisten.map((item) => (
-                <div key={`${item.id}-asisten`} className="staff-card">
-                  <div className="staff-card-body">
-                    <div className="staff-card-main">
-                      <div className="staff-card-identity">
-                        <div className="staff-card-avatar">
-                          {item.asisten[0]?.nama
-                            ? item.asisten[0].nama
-                                .split(" ")
-                                .map((n: string) => n[0])
-                                .join("")
-                                .toUpperCase()
-                            : "?"}
+          <h2 className="staff-panel-heading">Asisten Dosen</h2>
+          <div className="staff-table-wrap">
+            <table className="staff-table">
+              <thead>
+                <tr>
+                  <th>Mata Kuliah</th>
+                  <th>Kelas</th>
+                  <th>Asisten Dosen</th>
+                  <th>NIM</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleAsisten.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="staff-empty-cell">
+                      Belum ada asisten dosen
+                    </td>
+                  </tr>
+                ) : (
+                  visibleAsisten.map(({ item, person }) => (
+                    <tr key={`${item.id}-${person.id}`}>
+                      <td>
+                        <div className="staff-cell-main">
+                          <strong>{item.nama}</strong>
+                          <span className="staff-cell-sub">{item.kode}</span>
                         </div>
-                        <div className="staff-card-info">
-                          <div className="staff-card-name">
-                            {item.asisten.map((a) => a.nama).join(", ")}
-                            {item.asisten[0]?.nim && (
-                              <span className="staff-card-nim">({item.asisten[0].nim})</span>
-                            )}
-                          </div>
-                          <div className="staff-card-meta">
-                            <span>{item.kode}</span>
-                            <span>·</span>
-                            <span>{item.nama}</span>
-                          </div>
-                        </div>
-                        <div className="staff-card-actions">
-                          {item.asisten.map((a) =>
-                            renderAsistenAction && renderAsistenAction(a)
-                          )}
-                        </div>
-                        {item.asisten.map((a) => (
+                      </td>
+                      <td>{item.kelas.map((k: any) => k.nama).join(", ")}</td>
+                      <td>
+                        <strong>{person.nama}</strong>{" "}
+                        {person.nim && (
                           <span className="staff-person-nim-cell">
-                            {a.nim ? `(${a.nim})` : "-"}
+                            ({person.nim})
                           </span>
-                        ))}
-                      </div>
-                      <div className="staff-card-detail">
-                        <div className="staff-card-detail-row">
-                          <Icon name="calendar" size={12} />
-                          <span>{item.kelas.map((k: any) => k.nama).join(", ")}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
+                        )}
+                        {renderAsistenAction && renderAsistenAction(person)}
+                      </td>
+                      <td>{person.nim ?? "-"}</td>
+                      <td></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-          {itemsByRole.asisten.length > asistenPageSize && (
+          {asistenRows.length > asistenPageSize && (
             <div className="staff-pagination-wrap">
               <Pagination
-                total={itemsByRole.asisten.length}
+                total={asistenRows.length}
                 page={asistenPage}
                 pageSize={asistenPageSize}
                 onChange={(nextPage, nextSize) => {
