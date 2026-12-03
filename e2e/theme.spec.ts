@@ -40,7 +40,7 @@ test.describe("Tema SIOLIK", () => {
     await expect(page.locator(".topbar-brand img")).toBeVisible();
 
     await page.getByRole("button", { name: "Lebarkan navigasi" }).click();
-    await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-full-wide/);
+    await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-full/);
     await page.waitForFunction(() => {
       const img = document.querySelector(".rail-brand img") as HTMLImageElement | null;
       return !!img?.complete && img.naturalWidth > 0;
@@ -49,7 +49,7 @@ test.describe("Tema SIOLIK", () => {
       ratio: img.naturalWidth / img.naturalHeight,
       height: img.getBoundingClientRect().height,
     }));
-    expect(logo.ratio).toBeGreaterThan(3);
+    expect(logo.ratio).toBeGreaterThan(1);
     expect(logo.height).toBeGreaterThan(45);
     await expect(page.locator(".rail-brand")).not.toContainText("SIOLIK");
     await logout(page);

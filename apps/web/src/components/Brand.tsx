@@ -56,10 +56,10 @@ export function BrandFullRail({
 }) {
   return (
     <Image
-      src="/brand/siolik-full-wide.png"
+      src="/brand/siolik-full.png"
       alt="SIOLIK - Sistem Informasi Operasional Laboratorium Ilmu Komputer"
       width={width}
-      height={Math.round((width * 369) / 1200)}
+      height={Math.round((width * 2) / 3)}
       className={className}
       priority={priority}
     />
