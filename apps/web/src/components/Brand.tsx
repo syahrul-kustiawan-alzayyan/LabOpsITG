@@ -35,9 +35,31 @@ export function BrandFull({
   return (
     <Image
       src="/brand/siolik-full.png"
-      alt="SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer"
+      alt="SIOLIK - Sistem Informasi Operasional Laboratorium Ilmu Komputer"
       width={width}
       height={Math.round((width * 2) / 3)}
+      className={className}
+      priority={priority}
+    />
+  );
+}
+
+/** Versi logo lengkap yang dipangkas area transparannya untuk header rail. */
+export function BrandFullRail({
+  width = 196,
+  className,
+  priority = false,
+}: {
+  width?: number;
+  className?: string;
+  priority?: boolean;
+}) {
+  return (
+    <Image
+      src="/brand/siolik-full-wide.png"
+      alt="SIOLIK - Sistem Informasi Operasional Laboratorium Ilmu Komputer"
+      width={width}
+      height={Math.round((width * 369) / 1200)}
       className={className}
       priority={priority}
     />

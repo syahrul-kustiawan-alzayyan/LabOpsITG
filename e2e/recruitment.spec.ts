@@ -5,16 +5,20 @@ test.describe("Kelola data rekrutmen", () => {
   test.beforeEach(async ({ page }) => {
     await login(page, "koordinator");
     await page.goto("/recruitment");
+    await page.getByRole("button", { name: "Kelola Lamaran" }).click();
     await expect(page.locator("#rec-app-search")).toBeVisible();
   });
 
   test("pencarian, filter status, dan reset menyusutkan antrean", async ({ page }) => {
-    const firstRow = page.locator(".app-table-wrap tbody tr").first();
+    const firstRow = page.locator(".app-table-wrap tbody tr").filter({ hasText: /@/ }).first();
     await expect(firstRow).toBeVisible();
     const name = (await firstRow.locator(".app-applicant-name").innerText()).trim();
+    const email = (await firstRow.locator(".app-applicant-email").innerText()).trim();
     expect(name).not.toBe("");
+    expect(email).not.toBe("");
 
-    await page.locator("#rec-app-search").fill(name);
+    // Email unik per pelamar, sedangkan nama demo seperti "Pelamar" dapat berulang.
+    await page.locator("#rec-app-search").fill(email);
     await expect(page.locator(".app-table-wrap tbody tr")).toHaveCount(1);
     await expect(page.locator(".app-table-wrap tbody tr").first()).toContainText(name);
 
@@ -67,10 +71,13 @@ test.describe("Kelola data rekrutmen", () => {
   });
 
   test("periode menampilkan kuota dan distribusi status kelompok", async ({ page }) => {
+    await page.getByRole("button", { name: "Kelola Buka Rekrutmen" }).click();
     await expect(page.locator(".app-period-cell").first()).toBeVisible();
-    await expect(page.locator(".app-group-counts").first()).toContainText(/proses/i);
     await expect(page.locator(".app-period-quota").first()).toContainText(/diterima/i);
     await expect(page.locator(".app-period-quota").first()).toContainText(/menunggu/i);
+
+    await page.getByRole("button", { name: "Kelola Lamaran" }).click();
+    await expect(page.locator(".app-group-counts").first()).toContainText(/proses/i);
   });
 
   test("modal dari baris bawah layar tidak menghilangkan sidebar", async ({ page }) => {

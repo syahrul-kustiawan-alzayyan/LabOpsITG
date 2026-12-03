@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { BrandIcon } from "./Brand";
+import { Icon } from "./Icon";
 
 const LINKS = [
   { href: "/informasi/jadwal", label: "Jadwal Lab" },
@@ -21,6 +22,7 @@ const LINKS = [
 export function PublicShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [me, setMe] = useState<any>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     api<{ user: any }>("/auth/me", {}, false)
@@ -28,10 +30,14 @@ export function PublicShell({ children }: { children: ReactNode }) {
       .catch(() => setMe(null));
   }, []);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
   return (
     <div className="landing">
-      <nav className="landing-nav">
-        <Link href="/" className="brand-inline" aria-label="SIOLIK — Beranda informasi">
+      <nav className="landing-nav" aria-label="Navigasi informasi">
+        <Link href="/" className="brand-inline" aria-label="SIOLIK - Beranda informasi">
           <span className="rail-mark rail-mark-image" aria-hidden="true">
             <BrandIcon size={32} priority />
           </span>
@@ -40,16 +46,35 @@ export function PublicShell({ children }: { children: ReactNode }) {
             <span className="brand-sub">Ilkom ITG</span>
           </span>
         </Link>
-        <div className="landing-nav-links">
-          {LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`landing-nav-link ${pathname === link.href ? "is-active" : ""}`}
-            >
-              {link.label}
-            </Link>
-          ))}
+
+        <button
+          type="button"
+          className="landing-nav-toggle"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-controls="landing-nav-links"
+          aria-expanded={menuOpen}
+        >
+          <Icon name={menuOpen ? "close" : "menu"} size={18} />
+          Menu
+        </button>
+
+        <div
+          id="landing-nav-links"
+          className={`landing-nav-links ${menuOpen ? "is-open" : ""}`}
+        >
+          {LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`landing-nav-link ${active ? "is-active" : ""}`}
+                aria-current={active ? "page" : undefined}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
           {me ? (
             <Link href="/dashboard" className="btn btn-sm">
               Buka dasbor

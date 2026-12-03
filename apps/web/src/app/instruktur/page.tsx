@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
+import { RoleBadge } from "@/components/RoleBadge";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { BarChart } from "@/components/charts/BarChart";
 import { ChartCard } from "@/components/charts/ChartCard";
@@ -525,7 +526,7 @@ export default function InstrukturDashboardPage() {
                     {courses.map((c) => {
                       const stats = courseStats.get(c.id);
                       const pct = stats?.total ? Math.round((stats.hadir / stats.total) * 100) : 0;
-                      const peran = c.instrukturId === me?.id ? "Instruktur" : "Asisten dosen";
+                      const peran = c.instrukturId === me?.id ? "INSTRUKTUR" : "ASISTEN_DOSEN";
                       return (
                         <tr key={c.id}>
                           <td>
@@ -538,7 +539,7 @@ export default function InstrukturDashboardPage() {
                                 : "Tidak ada jadwal hari ini"}
                             </div>
                           </td>
-                          <td>{peran}</td>
+                          <td><RoleBadge peran={peran} /></td>
                           <td className="instr-num">{c.kelas.length}</td>
                           <td>
                             <span className={`badge ${attendanceBadge(stats?.total || 0, pct)}`}>

@@ -76,7 +76,7 @@ export default function ProdiPage() {
   const attByLab = useMemo(() => {
     const map: Record<string, { total: number; hadir: number }> = {};
     for (const a of attendance) {
-      const kode = a.lab?.kode || "—";
+      const kode = a.lab?.kode || "-";
       if (!map[kode]) map[kode] = { total: 0, hadir: 0 };
       map[kode].total += 1;
       if (a.status === "HADIR") map[kode].hadir += 1;
@@ -87,7 +87,7 @@ export default function ProdiPage() {
   const issueByLab = useMemo(() => {
     const map: Record<string, { open: number; total: number }> = {};
     for (const i of issues) {
-      const kode = i.lab?.kode || "—";
+      const kode = i.lab?.kode || "-";
       if (!map[kode]) map[kode] = { open: 0, total: 0 };
       map[kode].total += 1;
       if (!["SELESAI", "DITOLAK"].includes(i.status)) map[kode].open += 1;

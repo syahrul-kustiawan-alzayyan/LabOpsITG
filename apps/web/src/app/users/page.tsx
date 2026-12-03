@@ -333,7 +333,7 @@ export default function UsersPage() {
                   <td>
                     <div className="chip-row">
                       {(u.subRoles || []).length === 0 ? (
-                        <span style={{ color: "var(--ink-soft)", fontSize: 14.5 }}>—</span>
+                        <span style={{ color: "var(--ink-soft)", fontSize: 14.5 }}>-</span>
                       ) : (
                         u.subRoles.map((s: string) => (
                           <span key={s} className="badge badge-plain">

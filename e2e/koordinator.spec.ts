@@ -42,7 +42,7 @@ test.describe("Dasbor koordinator", () => {
 
     await expect(page).toHaveURL(/\/recruitment\?tab=kelola/);
     await expect(page.getByRole("heading", { name: "Buka rekrutmen" })).toBeVisible();
-    await expect(page.locator(".chip.is-active", { hasText: "Kelola" })).toBeVisible();
+    await expect(page.locator(".chip.is-active", { hasText: "Kelola Buka Rekrutmen" })).toBeVisible();
 
     await logout(page);
   });

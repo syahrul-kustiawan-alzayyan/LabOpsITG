@@ -44,10 +44,21 @@ test.describe("Dasbor kaprodi", () => {
       // Menu yang dipakai kaprodi harus tampil dan tidak mengarah ke redirect loop.
       await expect(
         page.locator(
-          '.rail-link[href="/kaprodi"], .rail-link[href="/schedules"], .rail-link[href="/issues"], .rail-link[href="/attendance"], .rail-link[href="/courses"]',
+          '.rail-link[href="/kaprodi"], .rail-link[href="/schedules"], .rail-link[href="/issues"], .rail-link[href="/attendance"], .rail-link[href="/courses"], .rail-link[href="/staff"]',
         ),
-      ).toHaveCount(5);
+      ).toHaveCount(6);
       await expect(page.locator('.rail-link[href="/prodi"]')).toHaveCount(0);
+      await expect(page.locator('.rail-link[href="/attendance"]')).toContainText("Rekap Absensi");
+      // Dasbor instruktur dan Mata Kuliah Saya bukan menu kaprodi; keduanya
+      // membuat sidebar tampak duplikat dengan Dasbor Kaprodi dan Mata Kuliah.
+      await expect(page.locator('.rail-link[href="/instruktur"]')).toHaveCount(0);
+      await expect(page.locator('.rail-link[href="/instruktur/matakuliah"]')).toHaveCount(0);
+      // Menu instruktur & asisten dari /staff tampil untuk kaprodi.
+      await expect(page.locator('.rail-link[href="/staff"]')).toContainText("Instruktur & Asisten");
+      const railHrefs = await page.locator(".rail-link").evaluateAll((links) =>
+        links.map((a) => a.getAttribute("href") || ""),
+      );
+      expect(new Set(railHrefs).size, "menu sidebar kaprodi tidak boleh duplikat").toBe(railHrefs.length);
       await expect(page.locator('.rail-link[href="/attendance"]')).toContainText("Rekap Absensi");
       // Halaman validasi KM bukan bagian dari menu kaprodi dan tidak boleh dibuka langsung.
       await expect(page.locator('.rail-link[href="/attendance/validate"]')).toHaveCount(0);
@@ -111,13 +122,18 @@ test.describe("Dasbor kaprodi", () => {
           await expect(page.locator(".krec-class-card").first()).toBeVisible();
           await assertNoHorizontalOverflow(page);
 
-          // Kartu kelas membuka modal berisi rekap pertemuan dan kehadiran tim.
+          // Kartu kelas membuka modal berisi SELURUH riwayat pertemuan kelas.
+          const totalPertemuan = Number(
+            (await page.locator(".krec-class-card").first().locator(".krec-card-stats > div").nth(1).locator("strong").innerText()).trim(),
+          );
           await page.locator(".krec-class-card").first().click();
           await expect(page.locator(".ui-modal")).toBeVisible();
           await expect(page.locator(".ui-modal-title")).toContainText(kodeSendiri);
-          await expect(page.locator(".ui-modal-sub")).toContainText(/Kelas/);
+          await expect(page.locator(".ui-modal-sub")).toContainText(`seluruh ${totalPertemuan} pertemuan`);
+          await expect(page.locator(".ui-modal-sub")).not.toContainText("pertemuan terakhir");
           await expect(page.locator(".krec-modal-summary")).toBeVisible();
-          if ((await page.locator(".krec-session").count()) > 0) {
+          if (totalPertemuan > 0) {
+            await expect(page.locator(".krec-session")).toHaveCount(totalPertemuan);
             await expect(page.locator(".krec-member").first()).toBeVisible();
           } else {
             await expect(page.getByText("Belum ada catatan untuk kelas ini")).toBeVisible();

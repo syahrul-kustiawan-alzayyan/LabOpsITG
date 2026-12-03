@@ -71,7 +71,7 @@ export function ScheduleDetailModal({
           <dt>Lab</dt>
           <dd>
             {schedule.lab?.kode || "-"}
-            {schedule.lab?.nama ? ` — ${schedule.lab.nama}` : ""}
+            {schedule.lab?.nama ? ` - ${schedule.lab.nama}` : ""}
           </dd>
         </div>
         <div>

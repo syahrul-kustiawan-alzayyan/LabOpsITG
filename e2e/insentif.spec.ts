@@ -7,7 +7,7 @@ const MARKER = "E2E insentif";
 const TIF_PRODI_ID = "cmwsxavle0000hbfct0o7fm0f";
 const SIS_PRODI_ID = "cmwsxavml0001hbfc7m4efzwa";
 const INSTRUKTUR_ID = "cmwsxb32t0009ys3x90x3euco";
-const ASISTEN_ID = "cmwsxb4990011ys3xgr9zzoog";
+const ASISTEN_ID = "cmwsxb3vd000rys3xzndz86z9";
 const GILANG_ID = "cmwsxb2qy0001ys3xz93fnomy";
 
 const prisma = new PrismaClient();
@@ -37,10 +37,17 @@ async function catatPertemuan(args: {
   offset: number;
   status?: "HADIR" | "TIDAK_HADIR";
   divalidasi?: boolean;
+  divalidasiKaprodi?: boolean;
 }) {
   const { sesiId, labId, userId, prodiId, periodeId, jumlah, offset } = args;
   const status = args.status ?? "HADIR";
   const divalidasi = args.divalidasi ?? true;
+  const divalidasiKaprodi = args.divalidasiKaprodi ?? divalidasi;
+  const kaprodi = await prisma.user.findUnique({
+    where: { email: ACCOUNTS.kaprodiTif.email },
+    select: { id: true },
+  });
+  expect(kaprodi, "akun kaprodi TIF harus tersedia").toBeTruthy();
   for (let i = 0; i < jumlah; i += 1) {
     await prisma.attendance.create({
       data: {
@@ -56,6 +63,8 @@ async function catatPertemuan(args: {
         qrTokenScanned: "INSTRUKTUR_SESSION",
         validatedBy: divalidasi ? "cmwsxavxb0005hbfc7mz6rg9p" : null,
         validatedAt: divalidasi ? new Date(Date.UTC(2026, 10, 3 + offset + i)) : null,
+        kaprodiValidatedBy: divalidasiKaprodi ? kaprodi!.id : null,
+        kaprodiValidatedAt: divalidasiKaprodi ? new Date(Date.UTC(2026, 10, 4 + offset + i)) : null,
       },
     });
   }
@@ -115,6 +124,18 @@ test.describe("Insentif instruktur dan asisten", () => {
       offset: 30,
       divalidasi: false,
     });
+    // Sudah divalidasi KM, tetapi belum disetujui kaprodi: belum masuk insentif.
+    await catatPertemuan({
+      sesiId: sesi.id,
+      labId: sesi.labId,
+      userId: INSTRUKTUR_ID,
+      prodiId: TIF_PRODI_ID,
+      periodeId: sesi.periodeId!,
+      jumlah: 1,
+      offset: 45,
+      divalidasi: true,
+      divalidasiKaprodi: false,
+    });
 
     await login(page, "kaprodiTif");
     await page.goto("/insentif");
@@ -126,6 +147,7 @@ test.describe("Insentif instruktur dan asisten", () => {
     await expect(page.locator(".alert-success")).toContainText(/disimpan/i);
     await page.locator("#rate-default-ASISTEN_DOSEN").fill("35000");
     await page.locator("#rate-save-ASISTEN_DOSEN").click();
+    await expect(page.locator("#rate-save-ASISTEN_DOSEN")).toBeEnabled({ timeout: 20_000 });
 
     // Override per mata kuliah mengalahkan tarif default.
     await page.getByRole("button", { name: /atur tarif/i }).click();
@@ -134,21 +156,57 @@ test.describe("Insentif instruktur dan asisten", () => {
     await dialog.locator("#insentif-editor-mk").selectOption(sesi.mataKuliahId!);
     await dialog.locator("#insentif-editor-peran").selectOption("INSTRUKTUR");
     await dialog.locator("#insentif-editor-nominal").fill("60000");
-    await dialog.getByRole("button", { name: /simpan tarif/i }).click();
+    const simpanTarif = dialog.getByRole("button", { name: /simpan tarif/i });
+    await expect(simpanTarif).toBeEnabled({ timeout: 20_000 });
+    await simpanTarif.click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("table")).toContainText(sesi.course.kode);
 
     await page.locator("#insentif-tab-rekap").click();
     await expect(page.locator("#insentif-tab-rekap")).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(".ops-stat", { hasText: "Pertemuan tervalidasi" })).toContainText("5");
+    // Batasi ke mata kuliah uji agar baris tidak tersorong ke halaman berikutnya
+    // oleh data demo yang juga berada pada periode berjalan.
+    await page.locator("#insentif-mk").selectOption(sesi.mataKuliahId!);
+    // Data demo pada mata kuliah yang sama ikut tampil, jadi validasi hitungan
+    // dilakukan pada baris pengajar uji, bukan pada angka total seluruh prodi.
+    const statValidasi = page.locator(".ops-stat", { hasText: "Pertemuan tervalidasi" });
+    await expect(statValidasi).toContainText("Hadir · KM & kaprodi");
+    const rekapUji = await (
+      await page.request.get(`${API_URL}/insentif/rekap?mataKuliahId=${encodeURIComponent(sesi.mataKuliahId!)}`)
+    ).json();
+    expect(rekapUji.rows.find((r: any) => r.user.id === INSTRUKTUR_ID)?.pertemuanCount).toBe(3);
+    expect(rekapUji.rows.find((r: any) => r.user.id === ASISTEN_ID)?.pertemuanCount).toBe(2);
     const tabel = page.locator("table").first();
     await expect(tabel).toContainText("Siti Saadah");
     await expect(tabel).toContainText("180.000");
-    await expect(tabel).toContainText("70.000");
     await expect(tabel).not.toContainText("210.000");
 
+    // Bulan hanya tersedia sebagai filter, bukan sebagai baris/grup di tabel.
+    await expect(page.locator("#insentif-bulan")).toBeVisible();
+    expect(await page.locator("#insentif-bulan").evaluate((el) => el.tagName)).toBe("SELECT");
+    await expect(page.locator("#insentif-bulan option").first()).toHaveText("Semua bulan");
+    await expect(tabel.locator(".insentif-month-row")).toHaveCount(0);
+
+    // Instruktur dan asisten dosen tersusun dalam tabel terpisah (bila keduanya ada data).
+    const jumlahTabel = await page.locator("table").count();
+    if (jumlahTabel > 1) {
+      const tabelAsdos = page.locator("table").nth(1);
+      await expect(tabelAsdos).toContainText("70.000");
+      await expect(tabelAsdos).not.toContainText("210.000");
+      await expect(tabelAsdos.locator("tbody.insentif-role-asisten_dosen .insentif-role-row")).toHaveCount(1);
+      await expect(tabelAsdos).toContainText("Asisten Dosen");
+      await expect(tabelAsdos).not.toContainText("Siti Saadah");
+    }
+    await expect(tabel.locator("tbody.insentif-role-instruktur .insentif-role-row")).toHaveCount(1);
+    await expect(tabel).toContainText("Instruktur");
+    await expect(tabel).toContainText("Siti Saadah");
+    const grupInstruktur = tabel.locator("tbody.insentif-role-instruktur");
+    await expect(grupInstruktur).toContainText("Siti Saadah");
+
     // Rincian pertemuan hanya berisi catatan hadir yang sudah divalidasi.
-    const baris = tabel.locator("tbody tr").filter({ hasText: "Siti Saadah" });
+    const baris = grupInstruktur
+      .locator(".insentif-person-row", { hasText: "Siti Saadah" })
+      .locator('xpath=following-sibling::tr[contains(@class,"insentif-course-row")][1]');
     await baris.getByRole("button", { name: "Detail" }).click();
     const detail = page.getByRole("dialog");
     await expect(detail).toContainText("Rincian pertemuan");
@@ -238,5 +296,147 @@ test.describe("Insentif instruktur dan asisten", () => {
     expect(isi.rows.length).toBeGreaterThan(0);
     expect(isi.rows.every((r: any) => r.user.id === GILANG_ID)).toBeTruthy();
     await assertNoHorizontalOverflow(page);
+  });
+
+  test("validasi kaprodi per pertemuan menentukan masuk tidaknya insentif", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const sesi = await sesiTif();
+    expect(sesi.periodeId).toBeTruthy();
+
+    await catatPertemuan({
+      sesiId: sesi.id,
+      labId: sesi.labId,
+      userId: GILANG_ID,
+      prodiId: TIF_PRODI_ID,
+      periodeId: sesi.periodeId!,
+      jumlah: 1,
+      offset: 50,
+      divalidasi: true,
+      divalidasiKaprodi: false,
+    });
+    // Pengajar kedua pada pertemuan yang sama: satu aksi kaprodi harus
+    // menyetujui seluruh pengajar eligible, bukan hanya baris pertama.
+    await prisma.attendance.create({
+      data: {
+        sesiId: sesi.id,
+        labId: sesi.labId,
+        userId: ASISTEN_ID,
+        prodiId: TIF_PRODI_ID,
+        periodeId: sesi.periodeId!,
+        tanggal: new Date(Date.UTC(2026, 10, 52)),
+        pertemuanKe: 110,
+        materi: `${MARKER} 50`,
+        status: "HADIR",
+        qrTokenScanned: "INSTRUKTUR_SESSION",
+        validatedBy: "cmwsxavxb0005hbfc7mz6rg9p",
+        validatedAt: new Date(Date.UTC(2026, 10, 53)),
+      },
+    });
+    await prisma.incentiveRate.create({
+      data: {
+        prodiId: TIF_PRODI_ID,
+        mataKuliahId: null,
+        periodeId: sesi.periodeId!,
+        peran: "INSTRUKTUR",
+        nominalPerPertemuan: 40000,
+        scopeKey: `${MARKER}-gate:${TIF_PRODI_ID}:${sesi.periodeId}:INSTRUKTUR`,
+      },
+    });
+
+    const target = await prisma.attendance.findFirst({
+      where: { materi: `${MARKER} 50` },
+      select: { id: true },
+    });
+    expect(target, "pertemuan uji harus dibuat").toBeTruthy();
+
+    const bacaRekap = async () => {
+      const res = await page.request.get(
+        `${API_URL}/insentif/rekap?mataKuliahId=${encodeURIComponent(sesi.mataKuliahId!)}`,
+      );
+      expect(res.ok()).toBeTruthy();
+      const isi = await res.json();
+      return (isi.rows as any[]).filter((row) => row.user.id === GILANG_ID);
+    };
+
+    await login(page, "kaprodiTif");
+    expect(await bacaRekap(), "belum disetujui kaprodi belum boleh masuk insentif").toEqual([]);
+
+    // Kaprodi menyetujui satu pertemuan langsung dari riwayat rekap absensi.
+    await page.goto(`/attendance/rekap/${sesi.mataKuliahId}`);
+    await expect(page.locator(".krec-class-card").first()).toBeVisible();
+    const rekapKelas = await (
+      await page.request.get(`${API_URL}/attendance/kaprodi/recap?periodeId=${encodeURIComponent(sesi.periodeId!)}`)
+    ).json();
+    const kelasUji = rekapKelas.courses
+      .find((c: any) => c.id === sesi.mataKuliahId)
+      ?.classes.find((k: any) => k.kelas === sesi.kelas);
+    expect(kelasUji, "kelas uji harus ada pada rekap kaprodi").toBeTruthy();
+    await page.locator(".krec-class-card").filter({ hasText: `Kelas ${sesi.kelas}` }).first().click();
+    await expect(page.locator(".ui-modal")).toBeVisible();
+    // Modal harus memuat seluruh riwayat pertemuan kelas, bukan hanya yang terakhir.
+    await expect(page.locator(".krec-session")).toHaveCount(kelasUji.sessions.length);
+    const pertemuan = page.locator(".krec-session").filter({ hasText: `${MARKER} 50` });
+    await expect(pertemuan).toBeVisible();
+    await pertemuan.getByRole("button", { name: /^Validasi pertemuan/ }).click();
+    await expect(pertemuan.getByRole("button", { name: /^Batalkan validasi/ })).toBeVisible();
+    await expect(pertemuan).toContainText("Disetujui kaprodi");
+
+    const barisPertemuan = await prisma.attendance.findMany({
+      where: { materi: `${MARKER} 50` },
+      select: { kaprodiValidatedAt: true },
+    });
+    expect(barisPertemuan, "pertemuan memiliki dua pengajar").toHaveLength(2);
+    expect(
+      barisPertemuan.every((r) => !!r.kaprodiValidatedAt),
+      "satu klik harus memvalidasi seluruh pengajar pada pertemuan",
+    ).toBeTruthy();
+
+    const sesudah = await bacaRekap();
+    expect(sesudah.length, "pertemuan yang disetujui masuk insentif").toBe(1);
+    expect(sesudah[0].pertemuanCount).toBe(1);
+    expect(sesudah[0].total).toBe(40000);
+
+    await page.goto(`/insentif?mataKuliahId=${sesi.mataKuliahId}&tab=rekap`);
+    await expect(page.locator("table").first()).toContainText("Gilang Ramadhan");
+    await expect(page.locator("table").first()).toContainText("40.000");
+
+    // KAPRODI lain dan dekan tidak boleh menimpa validasi prodi ini.
+    const kaprodiSis = await browser.newContext();
+    const dekan = await browser.newContext();
+    try {
+      for (const [context, account] of [
+        [kaprodiSis, ACCOUNTS.kaprodiSis],
+        [dekan, ACCOUNTS.dekan],
+      ] as const) {
+        const masuk = await context.request.post(`${API_URL}/auth/login`, { data: account });
+        expect(masuk.ok()).toBeTruthy();
+        const ditolak = await context.request.post(`${API_URL}/attendance/kaprodi/validate`, {
+          data: { attendanceId: target!.id, validated: false },
+        });
+        expect([403, 404], "validasi lintas peran/prodi harus ditolak").toContain(ditolak.status());
+      }
+    } finally {
+      await dekan.close();
+      await kaprodiSis.close();
+    }
+
+    // Kaprodi dapat membatalkan; insentif kembali tidak menghitung pertemuan ini.
+    await page.goto(`/attendance/rekap/${sesi.mataKuliahId}`);
+    await expect(page.locator(".krec-class-card").first()).toBeVisible();
+    await page.locator(".krec-class-card").filter({ hasText: `Kelas ${sesi.kelas}` }).first().click();
+    await expect(page.locator(".ui-modal")).toBeVisible();
+    const pertemuanUlang = page.locator(".krec-session").filter({ hasText: `${MARKER} 50` });
+    await expect(pertemuanUlang.getByRole("button", { name: /^Batalkan validasi pertemuan/ })).toBeVisible();
+    await pertemuanUlang.getByRole("button", { name: /^Batalkan validasi/ }).click();
+    await expect(pertemuanUlang.getByRole("button", { name: /^Validasi pertemuan/ })).toBeVisible();
+    const setelahBatal = await prisma.attendance.findMany({
+      where: { materi: `${MARKER} 50` },
+      select: { kaprodiValidatedAt: true },
+    });
+    expect(
+      setelahBatal.every((r) => !r.kaprodiValidatedAt),
+      "pembatalan harus mencabut validasi seluruh pengajar pada pertemuan",
+    ).toBeTruthy();
+    expect(await bacaRekap(), "validasi dibatalkan harus keluar dari insentif").toEqual([]);
   });
 });

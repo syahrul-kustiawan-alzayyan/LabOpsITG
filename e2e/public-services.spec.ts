@@ -29,11 +29,19 @@ test.describe("Layanan publik tanpa login", () => {
     await expect(kode).toHaveText(/^PJM-/);
     const kodePengajuan = (await kode.innerText()).trim();
 
-    await page.getByRole("button", { name: /cek status/i }).click();
-    const status = page.locator(".status-result");
-    await expect(status).toContainText(kodePengajuan);
-    await expect(status).toContainText(/menunggu peninjauan/i);
-    await expect(status).toContainText(keperluan);
+    await expect(page.locator("#s-email")).toHaveCount(0);
+    await page.getByRole("button", { name: /cek status pengajuan/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.locator("#s-email").fill(email);
+    await dialog.getByRole("button", { name: /^Cek status$/ }).click();
+    const status = dialog.locator(".status-card");
+    await expect(status.first()).toBeVisible();
+    await expect(status.first()).toContainText(kodePengajuan);
+    await expect(status.first()).toContainText(/menunggu peninjauan/i);
+    await expect(status.first()).toContainText(keperluan);
+    await dialog.locator(".ui-modal-footer").getByRole("button", { name: "Tutup" }).click();
+    await expect(page.locator("#s-email")).toHaveCount(0);
   });
 
   test("formulir rekrutmen mengunci jenis dan mata kuliah sesuai lowongan", async ({ page }) => {
@@ -82,6 +90,27 @@ test.describe("Layanan publik tanpa login", () => {
     await expect(page.locator(".rec-card").first()).toBeVisible();
   });
 
+  test("cek status lamaran dibuka lewat pop up dari tombol", async ({ page }) => {
+    await page.goto("/informasi/rekrutmen");
+
+    // Formulir status tidak tampil sebelum tombol ditekan.
+    await expect(page.locator("#lr-identitas")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /cek status lamaran/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(/cek status lamaran/i);
+    await expect(dialog.locator("#lr-identitas")).toBeVisible();
+
+    await dialog.locator("#lr-identitas").fill("tidak-ada-pelamar@example.com");
+    await dialog.getByRole("button", { name: /^Cek status$/ }).click();
+    await expect(dialog.locator(".empty-title")).toHaveText("Lamaran tidak ditemukan");
+
+    await dialog.locator(".ui-modal-footer").getByRole("button", { name: "Tutup" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#lr-identitas")).toHaveCount(0);
+  });
+
   test("pengunjung dapat melaporkan kendala tanpa akun", async ({ page }) => {
     const deskripsi = unique("E2E publik kendala");
 
@@ -100,8 +129,22 @@ test.describe("Layanan publik tanpa login", () => {
     await expect(dialog).toContainText(/laporan anda sudah masuk/i);
     const tiket = dialog.locator(".code-value");
     await expect(tiket).toHaveText(/^KDL-/);
+    const nomorTiket = (await tiket.innerText()).trim();
     await expect(dialog).toContainText(/waktu pelaporan tercatat otomatis/i);
     await dialog.locator(".ui-modal-footer button").click();
     await expect(dialog).toHaveCount(0);
+
+    // Status kendala juga dibuka lewat pop up dari tombol.
+    await expect(page.locator("#ks-identitas")).toHaveCount(0);
+    await page.getByRole("button", { name: /cek status kendala/i }).click();
+    const statusDialog = page.getByRole("dialog");
+    await expect(statusDialog).toBeVisible();
+    await statusDialog.locator("#ks-identitas").fill("20269902");
+    await statusDialog.getByRole("button", { name: /^Cek status$/ }).click();
+    await expect(statusDialog.locator(".status-card").first()).toContainText(nomorTiket);
+    await expect(statusDialog.locator(".status-card").first()).toContainText(deskripsi);
+    await statusDialog.locator(".ui-modal-footer").getByRole("button", { name: "Tutup" }).click();
+    await expect(statusDialog).toHaveCount(0);
+    await expect(page.locator("#ks-identitas")).toHaveCount(0);
   });
 });

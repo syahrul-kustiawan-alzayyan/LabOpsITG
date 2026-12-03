@@ -183,11 +183,12 @@ export default function InstrukturClassAttendance({
   }, [load]);
 
   useEffect(() => {
-    if (me && !["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role)) {
+    if (me && !["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me?.role)) {
+      const role = me?.role;
       router.replace(
-        me.role === "KAPRODI"
+        role === "KAPRODI"
           ? "/kaprodi?denied=1"
-          : me.role === "DEKAN"
+          : role === "DEKAN"
             ? "/dekan?denied=1"
             : "/dashboard?denied=1",
       );

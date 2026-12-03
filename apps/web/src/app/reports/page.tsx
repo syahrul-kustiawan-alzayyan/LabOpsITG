@@ -235,7 +235,7 @@ export default function ReportsPage() {
             <h2 className="card-title">Laporan mingguan praktikum</h2>
             <p className="card-note">Pilih awal minggu dan lab untuk melihat aktivitas pada periode tersebut.</p>
           </div>
-          <span className="badge badge-plain">{weekly ? `${weekly.weekStart} — ${weekly.weekEnd}` : "memuat…"}</span>
+          <span className="badge badge-plain">{weekly ? `${weekly.weekStart} - ${weekly.weekEnd}` : "memuat…"}</span>
         </div>
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 16 }}>
@@ -249,7 +249,7 @@ export default function ReportsPage() {
               <option value="">Semua lab</option>
               {labs.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.kode} — {l.nama}
+                  {l.kode} - {l.nama}
                 </option>
               ))}
             </select>

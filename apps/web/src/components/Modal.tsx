@@ -16,6 +16,8 @@ type ModalProps = {
   tone?: ModalTone;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Konten tambahan di sebelah kanan header (mis. tombol edit). */
+  headerRight?: React.ReactNode;
 };
 
 /** Stack of mounted dialogs; only the topmost one reacts to Escape/Tab. */
@@ -60,6 +62,7 @@ export function Modal({
   tone = "default",
   children,
   footer,
+  headerRight,
 }: ModalProps) {
   const uid = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -151,6 +154,7 @@ export function Modal({
               </p>
             )}
           </div>
+          {headerRight}
           <button type="button" className="ui-modal-close" onClick={onClose} aria-label="Tutup">
             <Icon name="close" size={16} />
           </button>

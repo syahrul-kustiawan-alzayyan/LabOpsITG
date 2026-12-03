@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, api } from "@/lib/api";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { ApiError, api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
 import { Modal, useConfirm } from "@/components/Modal";
@@ -38,6 +38,7 @@ type Pertemuan = {
   jamSelesai: string;
   materi: string | null;
   validatedAt: string | null;
+  kaprodiValidatedAt: string | null;
 };
 type RekapRow = {
   key: string;
@@ -76,6 +77,24 @@ type RekapData = CommonData & {
   rows: RekapRow[];
 };
 
+type RekapCourseRow = RekapRow & {
+  /** Pertemuan setelah filter bulan diterapkan. */
+  pertemuan: Pertemuan[];
+  pertemuanCount: number;
+  total: number;
+};
+type RekapPerson = {
+  key: string;
+  user: RekapRow["user"];
+  peran: Peran;
+  peranLabel: string;
+  prodi: Prodi | null;
+  courses: RekapCourseRow[];
+  pertemuanCount: number;
+  total: number;
+  belumDiaturCount: number;
+};
+
 const PERAN: Peran[] = ["INSTRUKTUR", "ASISTEN_DOSEN"];
 const PERAN_LABEL: Record<Peran, string> = { INSTRUKTUR: "Instruktur", ASISTEN_DOSEN: "Asisten Dosen" };
 
@@ -95,6 +114,16 @@ function tanggalPendek(value: string) {
     : new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(d);
 }
 
+function bulanLabel(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  if (!year || !month) return key;
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
 function pesan(error: unknown) {
   return error instanceof ApiError ? error.message : "Data insentif belum dapat dimuat.";
 }
@@ -103,7 +132,6 @@ export default function InsentifPage() {
   const [tab, setTab] = useState<Tab>("tarif");
   const [me, setMe] = useState<any>(null);
   const [prodiId, setProdiId] = useState("");
-  const [periodeId, setPeriodeId] = useState("");
   const [bulan, setBulan] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -113,9 +141,12 @@ export default function InsentifPage() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "success" | "danger"; text: string } | null>(null);
   const [editor, setEditor] = useState<{ peran: Peran; mataKuliahId: string; nominal: string } | null>(null);
-  const [detail, setDetail] = useState<RekapRow | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [detail, setDetail] = useState<RekapCourseRow | null>(null);
+  const [peranTab, setPeranTab] = useState<Peran>("INSTRUKTUR");
+  const [instrukturPage, setInstrukturPage] = useState(1);
+  const [instrukturPageSize, setInstrukturPageSize] = useState(10);
+  const [asistenPage, setAsistenPage] = useState(1);
+  const [asistenPageSize, setAsistenPageSize] = useState(10);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isPengajar =
@@ -127,8 +158,6 @@ export default function InsentifPage() {
     if (initial === "tarif" || initial === "rekap") setTab(initial);
     const selectedProdi = params.get("prodiId");
     if (selectedProdi) setProdiId(selectedProdi);
-    const selectedPeriode = params.get("periodeId") || "";
-    if (selectedPeriode) setPeriodeId(selectedPeriode);
     api<any>("/auth/me")
       .then((res) => setMe(res))
       .catch(() => setMe({ user: null }));
@@ -136,18 +165,16 @@ export default function InsentifPage() {
 
   const queryOf = useCallback(
     (withFilters = true) => {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(withPeriode({}));
       if (prodiId) params.set("prodiId", prodiId);
-      if (periodeId) params.set("periodeId", periodeId);
       if (withFilters) {
-        if (bulan) params.set("bulan", bulan);
         if (courseFilter) params.set("mataKuliahId", courseFilter);
         if (search.trim()) params.set("search", search.trim());
       }
       const query = params.toString();
       return query ? `?${query}` : "";
     },
-    [prodiId, periodeId, bulan, courseFilter, search],
+    [prodiId, courseFilter, search],
   );
 
   const load = useCallback(async () => {
@@ -172,6 +199,12 @@ export default function InsentifPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const handler = () => void load();
+    window.addEventListener("labops:periode-changed", handler);
+    return () => window.removeEventListener("labops:periode-changed", handler);
+  }, [load]);
+
   const changeTab = (next: Tab) => {
     setTab(next);
     const url = new URL(window.location.href);
@@ -182,24 +215,30 @@ export default function InsentifPage() {
   const changeProdi = (id: string) => {
     setProdiId(id);
     setCourseFilter("");
-    setPage(1);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("prodiId", id);
     else url.searchParams.delete("prodiId");
     window.history.replaceState({}, "", url);
   };
 
-  const changePeriode = (id: string) => {
-    setPeriodeId(id);
-    setCourseFilter("");
-    setPage(1);
-    const url = new URL(window.location.href);
-    if (id) url.searchParams.set("periodeId", id);
-    else url.searchParams.delete("periodeId");
-    window.history.replaceState({}, "", url);
-  };
+  const effectivePeriodeId = getSelectedPeriodeId() || rekapData?.periodeId || ratesData?.periodeId || "";
 
-  const effectivePeriodeId = periodeId || rekapData?.periodeId || ratesData?.periodeId || "";
+  const bulanOptions = useMemo(() => {
+    const keys = new Set<string>();
+    for (const row of rekapData?.rows || []) {
+      for (const p of row.pertemuan) {
+        const key = (p.tanggal || "").slice(0, 7);
+        if (key) keys.add(key);
+      }
+    }
+    return Array.from(keys).sort((a, b) => b.localeCompare(a));
+  }, [rekapData]);
+
+  useEffect(() => {
+    if (bulan && bulanOptions.length > 0 && !bulanOptions.includes(bulan)) {
+      setBulan("");
+    }
+  }, [bulan, bulanOptions]);
 
   const saveRate = async (mataKuliahId: string | null, peran: Peran, nominal: string) => {
     const value = Number(nominal);
@@ -248,29 +287,267 @@ export default function InsentifPage() {
     }
   };
 
-  const filteredRows = useMemo(() => {
-    return (rekapData?.rows || []).filter((row) => {
-      if (!courseFilter) return true;
-      if (!bulan) return true;
-      return row.pertemuan.some((p) => p.tanggal.slice(0, 7) === bulan);
-    });
+  const people = useMemo(() => {
+    const map = new Map<string, RekapPerson>();
+    for (const row of rekapData?.rows || []) {
+      if (courseFilter && row.mataKuliah.id !== courseFilter) continue;
+      const pertemuan = row.pertemuan.filter((p) => {
+        const key = (p.tanggal || "").slice(0, 7);
+        return !!key && (!bulan || key === bulan);
+      });
+      if (!pertemuan.length) continue;
+
+      // Pisahkan peran sejak awal: satu orang yang pernah menjadi instruktur
+      // dan asisten tidak digabung dalam satu grup.
+      const key = `${row.user.id}|${row.peran}`;
+      let person = map.get(key);
+      if (!person) {
+        person = {
+          key,
+          user: row.user,
+          peran: row.peran,
+          peranLabel: row.peranLabel,
+          prodi: row.prodi,
+          courses: [],
+          pertemuanCount: 0,
+          total: 0,
+          belumDiaturCount: 0,
+        };
+        map.set(key, person);
+      }
+      if (!person.prodi && row.prodi) person.prodi = row.prodi;
+
+      const pertemuanCount = pertemuan.length;
+      const total = (row.tarif ?? 0) * pertemuanCount;
+      person.courses.push({
+        ...row,
+        pertemuan,
+        pertemuanCount,
+        total,
+      });
+      person.pertemuanCount += pertemuanCount;
+      person.total += total;
+      if (row.tarif === null) person.belumDiaturCount += 1;
+    }
+
+    const result = Array.from(map.values());
+    for (const person of result) {
+      person.courses.sort(
+        (a, b) =>
+          a.mataKuliah.kode.localeCompare(b.mataKuliah.kode) ||
+          a.mataKuliah.nama.localeCompare(b.mataKuliah.nama),
+      );
+    }
+    return result.sort(
+      (a, b) =>
+        PERAN.indexOf(a.peran) - PERAN.indexOf(b.peran) ||
+        a.user.nama.localeCompare(b.user.nama, "id"),
+    );
   }, [rekapData, courseFilter, bulan]);
 
-  const visibleRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
+  const peopleByPeran = useMemo(() => {
+    const map: Record<Peran, RekapPerson[]> = { INSTRUKTUR: [], ASISTEN_DOSEN: [] };
+    for (const person of people) {
+      map[person.peran].push(person);
+    }
+    return map;
+  }, [people]);
+
+  const ringkasan = useMemo(() => {
+    const courseIds = new Set<string>();
+    const userIds = new Set<string>();
+    let totalPertemuan = 0;
+    let totalNominal = 0;
+    let belumDiaturCount = 0;
+    for (const person of people) {
+      userIds.add(person.user.id);
+      totalPertemuan += person.pertemuanCount;
+      totalNominal += person.total;
+      belumDiaturCount += person.belumDiaturCount;
+      for (const row of person.courses) courseIds.add(row.mataKuliah.id);
+    }
+    return {
+      totalPertemuan,
+      totalNominal,
+      pengajarCount: userIds.size,
+      mataKuliahCount: courseIds.size,
+      belumDiaturCount,
+    };
+  }, [people]);
+
+  const tabInstrukturId = "insentif-tab-instruktur";
+  const tabAsistenId = "insentif-tab-asisten";
+  const panelInstrukturId = "insentif-panel-instruktur";
+  const panelAsistenId = "insentif-panel-asisten";
+
+  function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const tabs = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    );
+    if (tabs.length === 0) return;
+
+    const current = Math.max(
+      0,
+      tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
+    );
+    let next = current;
+    if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+    if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = tabs.length - 1;
+
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  }
+
+  function renderPersonTable(
+    peran: Peran,
+    list: RekapPerson[],
+    pageState: number,
+    pageSizeState: number,
+    onPage: (next: number, nextSize: number) => void,
+  ) {
+    const visible = list.slice((pageState - 1) * pageSizeState, pageState * pageSizeState);
+    const groupTotal = visible.reduce((sum, p) => sum + p.total, 0);
+
+    if (visible.length === 0) {
+      return (
+        <div key={peran} className="table-wrap insentif-role-wrap">
+          <table className="table" style={{ minWidth: 780 }}>
+            <thead>
+              <tr>
+                <th>Mata kuliah</th>
+                {showProdiFilter && <th>Prodi</th>}
+                <th className="num">Hadir</th>
+                <th className="num">Tarif</th>
+                <th className="num">Total</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td colSpan={tableColspan}>
+                  <div className="empty">
+                    <div className="empty-title">Belum ada data</div>
+                    <div className="empty-text">
+                      Tidak ada pengajar {PERAN_LABEL[peran].toLowerCase()} yang cocok dengan filter saat ini.
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <div key={peran} className="table-wrap insentif-role-wrap">
+        <table className="table" style={{ minWidth: 780 }}>
+          <thead>
+            <tr>
+              <th>Mata kuliah</th>
+              {showProdiFilter && <th>Prodi</th>}
+              <th className="num">Hadir</th>
+              <th className="num">Tarif</th>
+              <th className="num">Total</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody className={`insentif-role-body insentif-role-${peran.toLowerCase()}`}>
+            <tr className="insentif-role-row">
+              <td colSpan={tableColspan}>
+                <span className={`badge badge-${peran === "INSTRUKTUR" ? "info" : "warning"}`}>
+                  {PERAN_LABEL[peran]}
+                </span>
+                <span className="insentif-role-meta">
+                  {visible.length} pengajar · {rupiah(groupTotal)}
+                </span>
+              </td>
+            </tr>
+            {visible.flatMap((person) => [
+              <tr key={`${person.key}-head`} className="insentif-person-row">
+                <td colSpan={tableColspan}>
+                  <div className="insentif-person-head">
+                    <span className="insentif-avatar" aria-hidden="true">
+                      {person.user.nama.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="insentif-person-id">
+                      <strong>{person.user.nama}</strong>
+                      <span className="krec-sub">{person.user.email}</span>
+                    </span>
+                    {showProdiFilter && (
+                      <span className="insentif-person-prodi">{person.prodi?.nama || "-"}</span>
+                    )}
+                    <span className="insentif-person-sum">
+                      <strong>{rupiah(person.total)}</strong>
+                      <span>{person.pertemuanCount} pertemuan</span>
+                    </span>
+                  </div>
+                </td>
+              </tr>,
+              ...person.courses.map((row) => (
+                <Fragment key={`${person.key}-${row.key}`}>
+                  <tr className="insentif-course-row">
+                    <td className="insentif-course-cell">
+                      <span style={{ fontFamily: "var(--font-mono)" }}>{row.mataKuliah.kode}</span>{" "}
+                      {row.mataKuliah.nama}
+                    </td>
+                    {showProdiFilter && <td>{person.prodi?.nama || "-"}</td>}
+                    <td className="num">{row.pertemuanCount}</td>
+                    <td className="num">
+                      {rupiah(row.tarif)}
+                      {row.tarifSumber === "override" && (
+                        <div className="field-hint">Tarif MK</div>
+                      )}
+                    </td>
+                    <td className="num">{rupiah(row.total)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setDetail(row)}
+                      >
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                </Fragment>
+              )),
+            ])}
+          </tbody>
+        </table>
+        <Pagination
+          total={list.length}
+          page={pageState}
+          pageSize={pageSizeState}
+          onChange={(nextPage, nextSize) => {
+            onPage(nextPage, nextSize);
+          }}
+        />
+      </div>
+    );
+  }
 
   const exportCsv = () => {
-    if (!filteredRows.length) return;
-    const rows = filteredRows.map((row) => ({
-      "Program studi": row.prodi?.nama || "",
-      "Kode MK": row.mataKuliah.kode,
-      "Mata kuliah": row.mataKuliah.nama,
-      Pengajar: row.user.nama,
-      Peran: row.peranLabel,
-      "Pertemuan tervalidasi": row.pertemuanCount,
-      "Tarif per pertemuan": row.tarif === null ? "Belum diatur" : row.tarif,
-      "Sumber tarif": row.tarifSumber === "override" ? "Mata kuliah" : row.tarifSumber === "default" ? "Default prodi" : "-",
-      Total: row.total,
-    }));
+    const rows = people.flatMap((person) =>
+      person.courses.map((row) => ({
+        Pengajar: person.user.nama,
+        Email: person.user.email,
+        Peran: person.peranLabel,
+        "Program studi": person.prodi?.nama || "",
+        "Kode MK": row.mataKuliah.kode,
+        "Mata kuliah": row.mataKuliah.nama,
+        "Pertemuan tervalidasi": row.pertemuanCount,
+        "Tarif per pertemuan": row.tarif === null ? "Belum diatur" : row.tarif,
+        "Sumber tarif":
+          row.tarifSumber === "override" ? "Mata kuliah" : row.tarifSumber === "default" ? "Default prodi" : "-",
+        Total: row.total,
+      })),
+    );
+    if (!rows.length) return;
     downloadCsv(`insentif-${new Date().toISOString().slice(0, 10)}.csv`, rows);
   };
 
@@ -283,6 +560,7 @@ export default function InsentifPage() {
     [ratesData],
   );
   const showProdiFilter = (rekapData?.prodis?.length || 0) > 1;
+  const tableColspan = showProdiFilter ? 7 : 6;
 
   return (
     <div className="content">
@@ -293,7 +571,8 @@ export default function InsentifPage() {
           </p>
           <h1 className="page-title">Insentif Instruktur &amp; Asisten</h1>
           <p className="page-subtitle">
-            Tarif per pertemuan dihitung dari kehadiran tim pengajar yang sudah divalidasi dan berstatus hadir.
+            Tarif per pertemuan dihitung dari kehadiran tim pengajar yang berstatus hadir, divalidasi KM, dan disetujui
+            kaprodi.
           </p>
         </div>
       </div>
@@ -335,24 +614,6 @@ export default function InsentifPage() {
               </button>
             </div>
           )}
-          <div className="field" style={{ minWidth: 190 }}>
-            <label className="field-label" htmlFor="insentif-periode">
-              Periode
-            </label>
-            <select
-              id="insentif-periode"
-              className="input"
-              value={periodeId}
-              onChange={(e) => changePeriode(e.target.value)}
-            >
-              {(rekapData?.periodes || ratesData?.periodes || []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nama}
-                  {p.isCurrent ? " (berjalan)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       </div>
 
@@ -365,6 +626,13 @@ export default function InsentifPage() {
       {!isPengajar && tab === "tarif" && (
         <>
           <div className="ops-strip reveal reveal-2">
+            <div className="ops-stat">
+              <div className="ops-stat-label">Periode aktif</div>
+              <div className="ops-stat-value" style={{ fontSize: "16px", fontWeight: 600 }}>
+                {rekapData?.periode?.nama || ratesData?.periode?.nama || "-"}
+              </div>
+              <div className="ops-stat-note">Diikuti dari navigasi samping</div>
+            </div>
             <div className="ops-stat">
               <div className="ops-stat-label">Tarif instruktur</div>
               <div className="ops-stat-value">
@@ -396,12 +664,21 @@ export default function InsentifPage() {
             <div className="form-grid">
               {PERAN.map((peran) => {
                 const rate = defaultRates.find((r) => r.peran === peran);
+                const badgeClass =
+                  peran === "INSTRUKTUR" ? "badge-info" : "badge-warning";
                 return (
                   <div className="form-row" key={peran}>
                     <div className="field">
-                      <label className="field-label" htmlFor={`rate-default-${peran}`}>
-                        {PERAN_LABEL[peran]}
-                      </label>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
+                        <label className="field-label" htmlFor={`rate-default-${peran}`}>
+                          {PERAN_LABEL[peran]}
+                        </label>
+                        <span className={`badge ${badgeClass}`} style={{ fontSize: 11 }}>
+                          {rate?.nominalPerPertemuan === null || rate?.nominalPerPertemuan === 0
+                            ? "Belum diatur"
+                            : rupiah(rate?.nominalPerPertemuan ?? null)}
+                        </span>
+                      </div>
                       <input
                         id={`rate-default-${peran}`}
                         className="input"
@@ -525,22 +802,22 @@ export default function InsentifPage() {
           <div className="ops-strip reveal reveal-2">
             <div className="ops-stat">
               <div className="ops-stat-label">Pertemuan tervalidasi</div>
-              <div className="ops-stat-value">{rekapData?.summary?.totalPertemuan ?? 0}</div>
-              <div className="ops-stat-note">Hadir &amp; divalidasi</div>
+              <div className="ops-stat-value">{ringkasan.totalPertemuan}</div>
+              <div className="ops-stat-note">Hadir · KM &amp; kaprodi</div>
             </div>
             <div className="ops-stat">
               <div className="ops-stat-label">Total insentif</div>
-              <div className="ops-stat-value">{rupiah(rekapData?.summary?.totalNominal ?? 0)}</div>
+              <div className="ops-stat-value">{rupiah(ringkasan.totalNominal)}</div>
               <div className="ops-stat-note">Sesuai tarif berlaku</div>
             </div>
             <div className="ops-stat">
               <div className="ops-stat-label">Pengajar</div>
-              <div className="ops-stat-value">{rekapData?.summary?.pengajarCount ?? 0}</div>
-              <div className="ops-stat-note">{rekapData?.summary?.mataKuliahCount ?? 0} mata kuliah</div>
+              <div className="ops-stat-value">{ringkasan.pengajarCount}</div>
+              <div className="ops-stat-note">{ringkasan.mataKuliahCount} mata kuliah</div>
             </div>
-            <div className={`ops-stat ${(rekapData?.summary?.belumDiaturCount ?? 0) > 0 ? "is-alert" : ""}`}>
+            <div className={`ops-stat ${ringkasan.belumDiaturCount > 0 ? "is-alert" : ""}`}>
               <div className="ops-stat-label">Belum ada tarif</div>
-              <div className="ops-stat-value">{rekapData?.summary?.belumDiaturCount ?? 0}</div>
+              <div className="ops-stat-value">{ringkasan.belumDiaturCount}</div>
               <div className="ops-stat-note">Baris belum dihitung</div>
             </div>
           </div>
@@ -550,7 +827,8 @@ export default function InsentifPage() {
               <div>
                 <div className="card-title">Rekap insentif</div>
                 <div className="card-note">
-                  Hanya pertemuan dengan status hadir dan sudah divalidasi yang dihitung.
+                  Dikelompokkan berdasarkan peran, lalu per pengajar. Gunakan filter Bulan untuk membatasi periode.
+                  Hanya pertemuan hadir yang divalidasi KM dan disetujui kaprodi yang dihitung.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -558,7 +836,7 @@ export default function InsentifPage() {
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={exportCsv}
-                  disabled={!filteredRows.length}
+                  disabled={!people.length}
                 >
                   <Icon name="report" size={14} /> Ekspor CSV
                 </button>
@@ -598,7 +876,6 @@ export default function InsentifPage() {
                   value={courseFilter}
                   onChange={(e) => {
                     setCourseFilter(e.target.value);
-                    setPage(1);
                   }}
                 >
                   <option value="">Semua mata kuliah</option>
@@ -613,16 +890,21 @@ export default function InsentifPage() {
                 <label className="field-label" htmlFor="insentif-bulan">
                   Bulan
                 </label>
-                <input
+                <select
                   id="insentif-bulan"
                   className="input"
-                  type="month"
                   value={bulan}
                   onChange={(e) => {
                     setBulan(e.target.value);
-                    setPage(1);
                   }}
-                />
+                >
+                  <option value="">Semua bulan</option>
+                  {bulanOptions.map((key) => (
+                    <option key={key} value={key}>
+                      {bulanLabel(key)}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="field krec-search">
                 <label className="field-label" htmlFor="insentif-search">
@@ -635,81 +917,75 @@ export default function InsentifPage() {
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
-                    setPage(1);
                   }}
                 />
               </div>
             </div>
-            <div className="table-wrap">
-              <table className="table" style={{ minWidth: 820 }}>
-                <thead>
-                  <tr>
-                    <th>Pengajar</th>
-                    <th>Peran</th>
-                    {showProdiFilter && <th>Prodi</th>}
-                    <th>Mata kuliah</th>
-                    <th className="num">Hadir</th>
-                    <th className="num">Tarif</th>
-                    <th className="num">Total</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRows.length === 0 && (
-                    <tr>
-                      <td colSpan={showProdiFilter ? 8 : 7}>
-                        <div className="empty">
-                          <div className="empty-title">Belum ada insentif yang dihitung</div>
-                          <div className="empty-text">
-                            Pastikan pertemuan sudah dicatat, berstatus hadir, dan divalidasi oleh koordinator.
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                  {visibleRows.map((row) => (
-                    <tr key={row.key}>
-                      <td>
-                        <strong>{row.user.nama}</strong>
-                        <div className="krec-sub">{row.user.email}</div>
-                      </td>
-                      <td>{row.peranLabel}</td>
-                      {showProdiFilter && <td>{row.prodi?.nama || "-"}</td>}
-                      <td>
-                        <span style={{ fontFamily: "var(--font-mono)" }}>{row.mataKuliah.kode}</span>{" "}
-                        {row.mataKuliah.nama}
-                      </td>
-                      <td className="num">{row.pertemuanCount}</td>
-                      <td className="num">
-                        {rupiah(row.tarif)}
-                        {row.tarifSumber === "override" && (
-                          <div className="field-hint">Tarif MK</div>
-                        )}
-                      </td>
-                      <td className="num">{rupiah(row.total)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setDetail(row)}
-                        >
-                          Detail
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="staff-role-switch">
+              <div
+                className="staff-role-tabs"
+                role="tablist"
+                aria-label="Pilih data pengajar insentif"
+                onKeyDown={handleTabKeyDown}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id={tabInstrukturId}
+                  aria-selected={peranTab === "INSTRUKTUR"}
+                  aria-controls={panelInstrukturId}
+                  tabIndex={peranTab === "INSTRUKTUR" ? 0 : -1}
+                  className={`staff-role-tab${peranTab === "INSTRUKTUR" ? " is-active" : ""}`}
+                  onClick={() => setPeranTab("INSTRUKTUR")}
+                >
+                  <Icon name="staff" size={15} />
+                  Instruktur
+                  <span className="staff-role-tab-count">{peopleByPeran.INSTRUKTUR.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id={tabAsistenId}
+                  aria-selected={peranTab === "ASISTEN_DOSEN"}
+                  aria-controls={panelAsistenId}
+                  tabIndex={peranTab === "ASISTEN_DOSEN" ? 0 : -1}
+                  className={`staff-role-tab${peranTab === "ASISTEN_DOSEN" ? " is-active" : ""}`}
+                  onClick={() => setPeranTab("ASISTEN_DOSEN")}
+                >
+                  <Icon name="users" size={15} />
+                  Asisten Dosen
+                  <span className="staff-role-tab-count">{peopleByPeran.ASISTEN_DOSEN.length}</span>
+                </button>
+              </div>
             </div>
-            <Pagination
-              total={filteredRows.length}
-              page={page}
-              pageSize={pageSize}
-              onChange={(nextPage, nextSize) => {
-                setPage(nextPage);
-                setPageSize(nextSize);
-              }}
-            />
+            <div id={panelInstrukturId} role="tabpanel" aria-labelledby={tabInstrukturId} hidden={peranTab !== "INSTRUKTUR"}>
+              {peranTab === "INSTRUKTUR" ? (
+                renderPersonTable(
+                  "INSTRUKTUR",
+                  peopleByPeran.INSTRUKTUR,
+                  instrukturPage,
+                  instrukturPageSize,
+                  (nextPage, nextSize) => {
+                    setInstrukturPage(nextPage);
+                    setInstrukturPageSize(nextSize);
+                  },
+                )
+              ) : null}
+            </div>
+            <div id={panelAsistenId} role="tabpanel" aria-labelledby={tabAsistenId} hidden={peranTab !== "ASISTEN_DOSEN"}>
+              {peranTab === "ASISTEN_DOSEN" ? (
+                renderPersonTable(
+                  "ASISTEN_DOSEN",
+                  peopleByPeran.ASISTEN_DOSEN,
+                  asistenPage,
+                  asistenPageSize,
+                  (nextPage, nextSize) => {
+                    setAsistenPage(nextPage);
+                    setAsistenPageSize(nextSize);
+                  },
+                )
+              ) : null}
+            </div>
           </div>
         </>
       )}
@@ -847,7 +1123,12 @@ export default function InsentifPage() {
                         {p.jamMulai}–{p.jamSelesai}
                       </td>
                       <td>
-                        <span className="badge badge-success">Tervalidasi</span>
+                        <span className="badge badge-success" title="Sudah divalidasi KM">
+                          KM
+                        </span>{" "}
+                        <span className="badge badge-success" title="Sudah disetujui kaprodi">
+                          Kaprodi
+                        </span>
                       </td>
                     </tr>
                   ))}

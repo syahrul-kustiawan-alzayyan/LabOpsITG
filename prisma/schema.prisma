@@ -395,6 +395,9 @@ model Attendance {
   validatedBy      String?
   validatedAt      DateTime?
   validationSource String?
+  /// Penyetujuan kaprodi atas satu baris pertemuan sebelum masuk insentif.
+  kaprodiValidatedBy String?
+  kaprodiValidatedAt DateTime?
   /// Pertemuan ke-berapa (mis. 1, 2, 3...) pada mata kuliah ini
   pertemuanKe      Int?
   /// Materi ajar yang dibahas pada pertemuan ini (deskripsi atau tautan)
@@ -419,6 +422,7 @@ model Attendance {
   @@unique([sesiId, userId, tanggal, pertemuanKe])
   @@index([prodiId])
   @@index([periodeId])
+  @@index([kaprodiValidatedAt])
 }
 
 /// Tarif insentif per pertemuan. Null pada mataKuliahId berarti tarif default prodi.

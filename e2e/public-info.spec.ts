@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { futureDate, login, logout, unique } from "./helpers";
+import { assertNoHorizontalOverflow, futureDate, login, logout, unique } from "./helpers";
 
 test.describe("Halaman informasi publik", () => {
   test("menampilkan jadwal, tautan layanan, dan menerima lamaran publik", async ({ page }) => {
@@ -36,7 +36,7 @@ test.describe("Halaman informasi publik", () => {
     if (!hasPeriod) {
       await login(page, "koordinator");
       await page.goto("/recruitment");
-      await page.getByRole("button", { name: "Kelola", exact: true }).click();
+      await page.getByRole("button", { name: "Kelola Buka Rekrutmen" }).click();
       await page.locator("#np-tipe").selectOption("ASISTEN_DOSEN");
       const mkValue = await page.locator("#np-mk option").nth(1).getAttribute("value");
       expect(mkValue, "harus ada mata kuliah untuk dibuka lowongannya").toBeTruthy();
@@ -84,7 +84,7 @@ test.describe("Halaman informasi publik", () => {
     // Lamaran publik masuk ke antrean koordinator dengan data pelamar.
     await login(page, "koordinator");
     await page.goto("/recruitment");
-    await page.getByRole("button", { name: "Kelola", exact: true }).click();
+    await page.getByRole("button", { name: "Kelola Lamaran" }).click();
     const row = page.locator("table tbody tr", { hasText: nama }).first();
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row).toContainText(email);
@@ -95,5 +95,40 @@ test.describe("Halaman informasi publik", () => {
       await expect(row).toContainText("22552001");
     }
     await expect(row).toContainText("081234567890");
+  });
+
+  test("kartu lab membuka detail beserta galeri foto", async ({ page }) => {
+    await page.goto("/");
+
+    const firstCard = page.locator(".lab-card-public").first();
+    await expect(firstCard).toBeVisible({ timeout: 15_000 });
+    await firstCard.click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".ui-modal-title")).not.toBeEmpty();
+    await expect(dialog.locator(".lab-detail-fact")).toHaveCount(4);
+    await expect(dialog.locator(".lab-detail-photo").first()).toBeVisible();
+    const photoCount = await dialog.locator(".lab-detail-photo").count();
+    expect(photoCount).toBeGreaterThanOrEqual(3);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("navigasi publik tetap dapat dipakai pada layar sempit", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    const toggle = page.getByRole("button", { name: "Menu" });
+    await expect(toggle).toBeVisible();
+    await expect(page.locator("#landing-nav-links")).toBeHidden();
+
+    await toggle.click();
+    await expect(page.locator("#landing-nav-links")).toBeVisible();
+    await expect(
+      page.locator("#landing-nav-links").getByRole("link", { name: "Jadwal Lab" }),
+    ).toBeVisible();
+    await assertNoHorizontalOverflow(page);
   });
 });

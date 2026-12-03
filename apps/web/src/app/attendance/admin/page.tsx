@@ -26,7 +26,7 @@ function initials(name: string) {
 }
 
 function formatTanggal(dateStr: string | null) {
-  if (!dateStr) return "—";
+  if (!dateStr) return "-";
   return new Date(dateStr).toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "short",
@@ -211,7 +211,7 @@ export default function AdminAttendancePage() {
                         </td>
                         <td>
                           {p.instruktur.length === 0 ? (
-                            <span className="badge badge-muted">—</span>
+                            <span className="badge badge-muted">-</span>
                           ) : (
                             p.instruktur.map((m: any) => (
                               <div key={m.id} className="team-member-row" style={{ padding: "4px 0" }}>
@@ -231,7 +231,7 @@ export default function AdminAttendancePage() {
                         </td>
                         <td>
                           {p.asdos.length === 0 ? (
-                            <span className="badge badge-muted">—</span>
+                            <span className="badge badge-muted">-</span>
                           ) : (
                             p.asdos.map((m: any) => (
                               <div key={m.id} className="team-member-row" style={{ padding: "4px 0" }}>

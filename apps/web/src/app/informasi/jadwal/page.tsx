@@ -55,7 +55,7 @@ export default function JadwalPage() {
               <option value="">Semua lab</option>
               {labs.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.kode} — {l.nama}
+                  {l.kode} - {l.nama}
                 </option>
               ))}
             </select>

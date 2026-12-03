@@ -22,7 +22,7 @@ test.describe("Tampilan responsif", () => {
     const mobileNav = page.locator(".mobile-nav");
     await expect(mobileNav).toBeVisible();
     await expect(page.locator(".rail")).toBeHidden();
-    await expect(mobileNav.locator(".mobile-link")).toHaveCount(6);
+    await expect(mobileNav.locator(".mobile-link")).toHaveCount(5);
     await assertNoHorizontalOverflow(page);
 
     await mobileNav.getByRole("link", { name: "Jadwal" }).click();
@@ -40,6 +40,25 @@ test.describe("Tampilan responsif", () => {
     await expect(wrap).toBeVisible();
     const overflowX = await wrap.evaluate((el) => getComputedStyle(el).overflowX);
     expect(["auto", "scroll"]).toContain(overflowX);
+  });
+
+  test("halaman kelas absensi instruktur tetap satu kolom di ponsel", async ({ page }) => {
+    await login(page, "instruktur");
+    await page.goto("/attendance");
+    await expect(page.locator(".class-card").first()).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    await Promise.all([
+      page.waitForURL(/\/attendance\/class\//),
+      page.locator(".class-card").first().click(),
+    ]);
+    await expect(page.locator("#instruktur-materi")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    const columns = await page
+      .locator(".class-workspace")
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+    expect(columns.trim().split(/\s+/), "formulir dan riwayat harus satu kolom").toHaveLength(1);
   });
 
   test("kartu ringkasan dan formulir dua kolom tidak bertumpuk", async ({ page }) => {

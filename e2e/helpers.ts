@@ -26,7 +26,9 @@ export async function login(page: Page, role: Role) {
 }
 
 export async function logout(page: Page) {
-  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  const direct = page.locator(".rail-user-logout");
+  if (await direct.isVisible()) await direct.click();
+  else await page.locator(".rail-user-profile").click();
   await expect(page).toHaveURL(/\/login/);
 }
 
@@ -53,35 +55,20 @@ export async function assertNoHorizontalOverflow(page: Page) {
 }
 
 /**
- * Memilih mata kuliah yang berjadwal hari ini beserta kelasnya.
+ * Membuka kartu kelas yang berjadwal hari ini pada halaman absensi instruktur.
  *
- * Dropdown kelas hanya terisi otomatis bila mata kuliah tersebut punya tepat
- * satu kelas hari ini. Bila ada beberapa kelas, pengguna harus memilih
- * sendiri; helper ini menirukan perilaku itu agar spec tidak bergantung pada
- * data seed tertentu.
+ * Kartu kelas hanya menampilkan penanda jadwal bila kelas tersebut punya
+ * praktikum hari ini, sehingga helper memilih kartu pertama dengan penanda
+ * tersebut, membuka halaman kelas, dan menunggu formulir absensi tampil.
  *
- * Mengembalikan true bila ada mata kuliah yang bisa dipakai.
+ * Mengembalikan true bila ada kelas yang bisa dipakai.
  */
 export async function pickCourseWithSchedule(page: Page): Promise<boolean> {
-  const warning = page.locator(".alert-warning", { hasText: /tidak ada jadwal/i });
-  const course = page.locator("#instruktur-course");
-  const options = page.locator("#instruktur-course option");
-  const total = await options.count();
-
-  for (let i = 1; i < total; i++) {
-    await course.selectOption({ index: i });
-    await page.waitForTimeout(300);
-    if (await warning.isVisible().catch(() => false)) continue;
-
-    const kelas = page.locator("#instruktur-kelas");
-    if (!(await kelas.inputValue())) {
-      const values = await kelas
-        .locator("option")
-        .evaluateAll((els) => els.map((e) => e.getAttribute("value") ?? "").filter((v) => v !== ""));
-      if (values.length === 0) continue;
-      await kelas.selectOption(values[0]);
-    }
-    return true;
-  }
-  return false;
+  const cards = page
+    .locator(".class-card")
+    .filter({ has: page.locator(".class-card-today") });
+  if ((await cards.count()) === 0) return false;
+  await Promise.all([page.waitForURL(/\/attendance\/class\//), cards.first().click()]);
+  await expect(page.locator("#instruktur-materi")).toBeVisible();
+  return true;
 }

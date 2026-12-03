@@ -5,18 +5,26 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
+import { RoleBadge } from "@/components/RoleBadge";
 import { api } from "@/lib/api";
 import {
   STATUS_BADGE,
   STATUS_LABEL,
   fmtTanggal,
   initials,
+  insentifBadge,
   lastPertemuan,
   loadKaprodiRecap,
   prodiLabel,
-  validasiBadge,
+  setKaprodiSessionValidation,
   type RecapClass,
+  type RecapSession,
 } from "@/lib/kaprodi-recap";
+
+/** Ganti em dash dari data lama agar tampilan konsisten memakai tanda hubung. */
+function cleanText(value: string | null | undefined) {
+  return (value ?? "").replace(/\u2014/g, "-");
+}
 
 export default function KaprodiCourseRecapDetail() {
   const params = useParams<{ courseId: string }>();
@@ -30,7 +38,7 @@ export default function KaprodiCourseRecapDetail() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [activeKelas, setActiveKelas] = useState<RecapClass | null>(null);
+  const [activeKelasKey, setActiveKelasKey] = useState<string | null>(null);
   /** Dekan membuka detail dari dasbor lintas prodi dan mengirim prodiId di URL. */
   const [prodiId, setProdiId] = useState("");
 
@@ -93,6 +101,7 @@ export default function KaprodiCourseRecapDetail() {
     [data, courseId],
   );
   const isDekan = me?.role === "DEKAN";
+  const activeKelas = course?.classes.find((k) => k.key === activeKelasKey) || null;
   const backHref = isDekan
     ? `/dekan${prodiId ? `?prodiId=${encodeURIComponent(prodiId)}` : ""}`
     : "/attendance";
@@ -154,7 +163,7 @@ export default function KaprodiCourseRecapDetail() {
     );
   }
 
-  const validasi = validasiBadge(course.total, course.validated);
+  const insentif = insentifBadge(course.total, course.siapInsentif);
 
   return (
     <>
@@ -164,11 +173,11 @@ export default function KaprodiCourseRecapDetail() {
             <Link href={backHref}>Rekap Absensi</Link> / {course.kode}
           </div>
           <h1 className="page-title">
-            {course.kode} — {course.nama}
+            {course.kode} - {course.nama}
           </h1>
           <p className="page-subtitle">
-            Detail kehadiran tim pengajar per kelas{prodiLabel(data?.prodi?.nama)}. Buka kelas untuk melihat rekap
-            pertemuan dan anggota yang hadir.
+            Detail kehadiran tim pengajar per kelas{prodiLabel(data?.prodi?.nama)}. Buka kelas untuk melihat seluruh
+            riwayat pertemuan dan memvalidasi setiap pertemuan.
           </p>
         </div>
         <div className="page-actions">
@@ -214,13 +223,15 @@ export default function KaprodiCourseRecapDetail() {
         </div>
         <div className="ops-stat">
           <span className="ops-stat-label">
-            <Icon name="shield" size={14} /> Validasi KM
+            <Icon name="shield" size={14} /> Validasi Kaprodi
           </span>
           <span className="ops-stat-value">
-            {course.validated}
+            {course.kaprodiValidated}
             <span className="krec-stat-den">/{course.total}</span>
           </span>
-          <span className="ops-stat-note">{validasi.label}</span>
+          <span className="ops-stat-note">
+            KM {course.validated}/{course.total} · {insentif.label}
+          </span>
         </div>
       </div>
 
@@ -229,16 +240,15 @@ export default function KaprodiCourseRecapDetail() {
           <div>
             <h2 className="card-title">Rekap per Kelas</h2>
             <p className="card-note">
-              Pilih kelas untuk melihat setiap pertemuan, siapa yang hadir, dan status validasinya.
+              Pilih kelas untuk melihat seluruh pertemuan, siapa yang hadir, dan status validasinya.
             </p>
           </div>
-          <span className={`badge ${validasi.className}`}>{validasi.label}</span>
         </div>
 
         <div className="krec-detail-person">
           <div className="krec-person">
             <span className="krec-avatar" aria-hidden="true">
-              {initials(course.instruktur?.nama || "—")}
+              {initials(course.instruktur?.nama || "-")}
             </span>
             <span>
               <strong>{course.instruktur?.nama || "Belum ada instruktur"}</strong>
@@ -247,7 +257,7 @@ export default function KaprodiCourseRecapDetail() {
           </div>
           <div className="krec-person">
             <span className="krec-avatar" aria-hidden="true">
-              {initials(course.asisten[0]?.nama || "—")}
+              {initials(course.asisten[0]?.nama || "-")}
             </span>
             <span>
               <strong>
@@ -260,43 +270,41 @@ export default function KaprodiCourseRecapDetail() {
 
         <div className="krec-class-grid">
           {course.classes.map((kelas) => (
-            <ClassCard key={kelas.key} kelas={kelas} onOpen={() => setActiveKelas(kelas)} />
+            <ClassCard key={kelas.key} kelas={kelas} onOpen={() => setActiveKelasKey(kelas.key)} />
           ))}
         </div>
       </div>
 
       <Modal
         open={!!activeKelas}
-        onClose={() => setActiveKelas(null)}
-        title={`${course.kode} — ${course.nama}`}
+        onClose={() => setActiveKelasKey(null)}
+        title={`${course.kode} - ${course.nama}`}
         subtitle={
           activeKelas
-            ? `Kelas ${activeKelas.kelas} · ${activeKelas.pertemuanCount} pertemuan tercatat`
+            ? `Kelas ${activeKelas.kelas} · seluruh ${activeKelas.pertemuanCount} pertemuan tercatat`
             : undefined
         }
         eyebrow="Rekap kelas"
         size="xl"
         footer={
-          <button type="button" className="btn btn-secondary" onClick={() => setActiveKelas(null)}>
+          <button type="button" className="btn btn-secondary" onClick={() => setActiveKelasKey(null)}>
             Tutup
           </button>
         }
       >
-        {activeKelas && <ClassDetail kelas={activeKelas} />}
+        {activeKelas && <ClassDetail kelas={activeKelas} isDekan={isDekan} onValidated={reload} />}
       </Modal>
     </>
   );
 }
 
 function ClassCard({ kelas, onOpen }: { kelas: RecapClass; onOpen: () => void }) {
-  const validasi = validasiBadge(kelas.total, kelas.validated);
   const last = lastPertemuan(kelas);
 
   return (
-    <button type="button" className="krec-class-card" onClick={onOpen} aria-label={`Lihat rekap Kelas ${kelas.kelas}`}>
+    <button type="button" className="krec-class-card" onClick={onOpen} aria-label={`Lihat seluruh riwayat Kelas ${kelas.kelas}`}>
       <div className="krec-card-top">
         <span className="krec-class-name">Kelas {kelas.kelas}</span>
-        <span className={`badge ${validasi.className}`}>{validasi.label}</span>
       </div>
 
       <div className="krec-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={kelas.hadirRate}>
@@ -306,7 +314,7 @@ function ClassCard({ kelas, onOpen }: { kelas: RecapClass; onOpen: () => void })
       <div className="krec-card-stats">
         <div>
           <span>Pertemuan terakhir</span>
-          <strong>{last ? `P${last}` : "—"}</strong>
+          <strong>{last ? `P${last}` : "-"}</strong>
         </div>
         <div>
           <span>Total pertemuan</span>
@@ -321,22 +329,66 @@ function ClassCard({ kelas, onOpen }: { kelas: RecapClass; onOpen: () => void })
       <div className="krec-class-foot">
         <span>{kelas.lastTanggal ? `Update ${fmtTanggal(kelas.lastTanggal)}` : "Belum ada catatan"}</span>
         <span className="krec-card-cta">
-          Lihat rekap <Icon name="chevron" size={13} />
+          Lihat semua pertemuan <Icon name="chevron" size={13} />
         </span>
       </div>
     </button>
   );
 }
 
-function ClassDetail({ kelas }: { kelas: RecapClass }) {
+function ClassDetail({
+  kelas,
+  isDekan,
+  onValidated,
+}: {
+  kelas: RecapClass;
+  isDekan: boolean;
+  onValidated: () => void;
+}) {
   const last = lastPertemuan(kelas);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ type: "success" | "danger"; text: string } | null>(null);
+
+  async function ubahValidasi(session: RecapSession) {
+    if (!session.sesiId || !session.tanggal) {
+      setMsg({ type: "danger", text: "Pertemuan ini belum memiliki sesi yang dapat divalidasi." });
+      return;
+    }
+    const eligible = session.members.filter((m) => m.status === "HADIR" && m.validated);
+    const approved = eligible.filter((m) => m.kaprodiValidated).length;
+    const berikutnya = !(eligible.length > 0 && approved === eligible.length);
+
+    setBusyKey(session.key);
+    setMsg(null);
+    try {
+      const hasil = await setKaprodiSessionValidation({
+        sesiId: session.sesiId,
+        tanggal: session.tanggal,
+        pertemuanKe: session.pertemuanKe,
+        validated: berikutnya,
+      });
+      setMsg({
+        type: "success",
+        text: berikutnya
+          ? `Pertemuan ${session.pertemuanKe ? `ke-${session.pertemuanKe}` : ""} disetujui kaprodi; ${hasil.updated} pengajar masuk hitungan insentif.`
+          : `Persetujuan pertemuan ${session.pertemuanKe ? `ke-${session.pertemuanKe}` : ""} dibatalkan; pengajar tidak lagi masuk insentif.`,
+      });
+      onValidated();
+    } catch (e: any) {
+      setMsg({ type: "danger", text: e?.message || "Validasi kaprodi gagal disimpan." });
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   return (
     <>
+      {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
+
       <div className="krec-modal-summary">
         <div>
           <span>Pertemuan tercapai</span>
-          <strong>{last ? `P${last}` : "—"}</strong>
+          <strong>{last ? `P${last}` : "-"}</strong>
         </div>
         <div>
           <span>Total pertemuan</span>
@@ -362,54 +414,140 @@ function ClassDetail({ kelas }: { kelas: RecapClass }) {
         </div>
       ) : (
         <div className="krec-timeline">
-          {kelas.sessions.map((session) => {
-            const validasi = validasiBadge(session.total, session.validated);
-            return (
-              <div className="krec-session" key={session.key}>
-                <div className="krec-session-head">
-                  <div className="krec-session-title">
-                    <strong>{session.pertemuanKe ? `Pertemuan ke-${session.pertemuanKe}` : "Pertemuan"}</strong>
-                    <span className="krec-sub">
-                      {fmtTanggal(session.tanggal)} · {session.jamMulai}–{session.jamSelesai}
-                    </span>
-                    <span className="krec-sub">
-                      {session.labKode ? `Lab ${session.labKode}` : "Lab —"} · {session.materi || "Materi belum diisi"}
-                    </span>
-                  </div>
-                  <span className={`badge ${validasi.className}`}>{validasi.label}</span>
-                </div>
-
-                <div className="krec-session-meta">
-                  Dicatat oleh {session.dicatatOleh} · {session.total} catatan · {session.hadir} hadir ·{" "}
-                  {session.tidakHadir} tidak hadir
-                </div>
-
-                <div className="krec-members">
-                  {session.members.map((member) => (
-                    <div className="krec-member" key={member.id}>
-                      <span className="krec-avatar" aria-hidden="true">
-                        {initials(member.nama)}
-                      </span>
-                      <span>
-                        <span className="krec-member-name">{member.nama}</span>
-                        <span className="krec-sub">{member.peran}</span>
-                      </span>
-                      <span className={`badge ${STATUS_BADGE[member.status] || "badge-muted"}`}>
-                        {STATUS_LABEL[member.status] || member.status || "Belum dicatat"}
-                      </span>
-                      {member.validated && (
-                        <span className="krec-valid" title="Sudah divalidasi KM">
-                          <Icon name="check" size={12} /> KM
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+          {kelas.sessions.map((session) => (
+            <SessionCard
+              key={session.key}
+              session={session}
+              isDekan={isDekan}
+              busy={busyKey === session.key}
+              disabled={!!busyKey && busyKey !== session.key}
+              onValidate={() => void ubahValidasi(session)}
+            />
+          ))}
         </div>
       )}
     </>
+  );
+}
+
+function SessionCard({
+  session,
+  isDekan,
+  busy,
+  disabled,
+  onValidate,
+}: {
+  session: RecapSession;
+  isDekan: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onValidate: () => void;
+}) {
+  const kmAll = session.total > 0 && session.validated === session.total;
+  const eligible = session.members.filter((m) => m.status === "HADIR" && m.validated);
+  const approved = eligible.filter((m) => m.kaprodiValidated).length;
+  const pending = eligible.length - approved;
+  const allApproved = eligible.length > 0 && approved === eligible.length;
+  const hasHadir = session.members.some((m) => m.status === "HADIR");
+
+  const kmLabel = session.total === 0 ? "Belum ada catatan" : kmAll ? "KM tervalidasi" : "Menunggu KM";
+  const kmClass = session.total === 0 ? "badge-muted" : kmAll ? "badge-success" : "badge-warning";
+
+  const insentifLabel = eligible.length === 0
+    ? hasHadir
+      ? "Menunggu validasi KM"
+      : "Tidak ada pengajar hadir"
+    : allApproved
+      ? "Disetujui kaprodi"
+      : "Belum disetujui kaprodi";
+  const insentifClass = eligible.length === 0 ? "badge-muted" : allApproved ? "badge-success" : "badge-warning";
+  const pertemuanLabel = session.pertemuanKe ? `ke-${session.pertemuanKe}` : "";
+  const canValidate = !isDekan && eligible.length > 0 && !!session.sesiId && !!session.tanggal;
+
+  return (
+    <article className="krec-session" aria-label={`Pertemuan ${pertemuanLabel || session.tanggal || ""}`.trim()}>
+      <div className="krec-session-head">
+        <div className="krec-session-title">
+          <div className="krec-session-eyebrow">
+            <span className="krec-session-index">
+              {session.pertemuanKe ? `Pertemuan ${session.pertemuanKe}` : "Pertemuan"}
+            </span>
+            <span className={`badge ${kmClass}`}>{kmLabel}</span>
+            <span className={`badge ${insentifClass}`}>{insentifLabel}</span>
+          </div>
+          <p className="krec-session-materi">
+            {session.materi ? cleanText(session.materi) : "Materi belum diisi"}
+          </p>
+        </div>
+
+        <div className="krec-session-action">
+          {canValidate ? (
+            <button
+              type="button"
+              className={`btn btn-sm krec-validate-btn ${allApproved ? "btn-ghost-danger" : "btn-primary"}`}
+              aria-label={`${allApproved ? "Batalkan validasi" : "Validasi"} pertemuan ${pertemuanLabel} kelas ${session.kelas}`.replace(/\s+/g, " ").trim()}
+              aria-busy={busy}
+              disabled={busy || disabled}
+              onClick={onValidate}
+            >
+              <Icon name={allApproved ? "close" : "check"} size={13} />
+              {busy
+                ? "Menyimpan…"
+                : allApproved
+                  ? "Batalkan validasi"
+                  : "Validasi pertemuan"}
+            </button>
+          ) : (
+            <p className="krec-session-hint">
+              {isDekan
+                ? "Dekan hanya melihat."
+                : eligible.length === 0 && hasHadir
+                  ? "Menunggu validasi KM."
+                  : "Tidak ada pengajar hadir."}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <dl className="krec-session-details">
+        <div className="krec-detail-item">
+          <dt>Tanggal</dt>
+          <dd>{fmtTanggal(session.tanggal)}</dd>
+        </div>
+        <div className="krec-detail-item">
+          <dt>Waktu</dt>
+          <dd>{session.jamMulai}–{session.jamSelesai}</dd>
+        </div>
+        <div className="krec-detail-item">
+          <dt>Lab</dt>
+          <dd>{session.labKode ? `Lab ${session.labKode}` : "-"}</dd>
+        </div>
+        <div className="krec-detail-item">
+          <dt>Dicatat oleh</dt>
+          <dd>{session.dicatatOleh || "-"}</dd>
+        </div>
+        <div className="krec-detail-item">
+          <dt>Kehadiran</dt>
+          <dd>{session.hadir} hadir · {session.tidakHadir} tidak hadir</dd>
+        </div>
+      </dl>
+
+      <div className="krec-members" aria-label="Daftar pengajar pertemuan">
+        {session.members.map((member) => (
+          <div className="krec-member" key={member.attendanceId || member.id}>
+            <span className="krec-avatar" aria-hidden="true">
+              {initials(member.nama)}
+            </span>
+            <span className="krec-member-main">
+              <span className="krec-member-name">{member.nama}</span>
+              <RoleBadge peran={member.peran} className="krec-member-role" />
+            </span>
+            <span className={`badge ${STATUS_BADGE[member.status] || "badge-muted"}`}>
+              {STATUS_LABEL[member.status] || member.status || "Belum dicatat"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </article>
   );
 }

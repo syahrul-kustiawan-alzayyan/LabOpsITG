@@ -15,7 +15,7 @@ const ROLE_RULES: { prefix: string; roles: string[] }[] = [
   { prefix: "/bookings", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
   { prefix: "/issues", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"] },
   { prefix: "/dashboard", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER"] },
-  { prefix: "/staff", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "LEADER"] },
+  { prefix: "/staff", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "INSTRUKTUR", "ASISTEN_DOSEN", "LEADER", "KAPRODI"] },
   { prefix: "/users", roles: ["ADMIN_SYSTEM"] },
   { prefix: "/audit", roles: ["ADMIN_SYSTEM"] },
   { prefix: "/labs", roles: ["ADMIN_SYSTEM", "COORDINATOR"] },
@@ -56,6 +56,7 @@ export function middleware(req: NextRequest) {
     pathname.startsWith("/uploads") ||
     pathname.startsWith("/templates") ||
     pathname.startsWith("/images") ||
+    pathname.startsWith("/brand") ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon")
   ) {

@@ -394,15 +394,21 @@ export class CoursesService {
 
   private async attachAsisten(courses: any[]) {
     const ids = Array.from(new Set(courses.flatMap((c) => c.asistenIds || [])));
+    // asistenIds sekarang berisi NIM string (bukan user ID), karena akun asisten dihapus
     const users = ids.length
-      ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true, email: true } })
+      ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true, email: true, nim: true } })
       : [];
     const map = Object.fromEntries(users.map((u) => [u.id, u]));
     return courses.map((course) => {
       const { schedules, ...rest } = course;
       return {
         ...rest,
-        asisten: (course.asistenIds || []).map((id: string) => map[id]).filter(Boolean),
+        asisten: (course.asistenIds || []).map((id: string) => {
+          // Jika id adalah NIM (tidak ditemukan di user table), buat object dummy
+          const found = map[id];
+          if (found) return found;
+          return { id, nama: id, email: null, nim: id };
+        }).filter(Boolean),
         // Urutkan kelas A, B, C, ... agar tampilan konsisten
         kelas: [...(schedules || [])].sort((a: any, b: any) =>
           String(a.kelas || "").localeCompare(String(b.kelas || ""), "id", {
@@ -432,8 +438,8 @@ export class CoursesService {
     const checks: { label: string; id?: string | null }[] = [
       { label: "Dosen pengampu", id: params.dosenId },
       { label: "Instruktur", id: params.instrukturId },
-      ...(params.asistenIds || []).map((id) => ({ label: "Asisten dosen", id })),
     ];
+    // asistenIds sekarang berisi NIM string (bukan user ID), skip validasi user
     for (const { label, id } of checks) {
       if (!id) continue;
       const user = await this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } });

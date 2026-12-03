@@ -2,10 +2,13 @@ import { api, withPeriode } from "@/lib/api";
 
 export type RecapMember = {
   id: string;
+  /** ID baris absensi, dipakai untuk menyetujui satu detail pertemuan. */
+  attendanceId: string;
   nama: string;
   peran: string;
   status: string;
   validated: boolean;
+  kaprodiValidated: boolean;
 };
 
 export type RecapSession = {
@@ -23,6 +26,8 @@ export type RecapSession = {
   hadir: number;
   tidakHadir: number;
   validated: number;
+  kaprodiValidated: number;
+  siapInsentif: number;
   members: RecapMember[];
 };
 
@@ -33,6 +38,8 @@ export type RecapClass = {
   hadir: number;
   tidakHadir: number;
   validated: number;
+  kaprodiValidated: number;
+  siapInsentif: number;
   lastTanggal: string | null;
   pertemuanCount: number;
   hadirRate: number;
@@ -49,6 +56,8 @@ export type RecapCourse = {
   hadir: number;
   tidakHadir: number;
   validated: number;
+  kaprodiValidated: number;
+  siapInsentif: number;
   lastTanggal?: string | null;
   classes: RecapClass[];
   kelasCount: number;
@@ -71,6 +80,8 @@ export type RecapData = {
     hadir: number;
     tidakHadir: number;
     hadirRate: number;
+    kaprodiValidated: number;
+    siapInsentif: number;
   };
   courses: RecapCourse[];
 };
@@ -97,9 +108,34 @@ export async function loadKaprodiRecap(prodiId?: string): Promise<RecapData> {
   return api<RecapData>(`/attendance/kaprodi/recap${query}`);
 }
 
+/** Kaprodi menyetujui atau membatalkan satu baris detail pertemuan. */
+export async function setKaprodiValidation(attendanceId: string, validated: boolean) {
+  return api<{ ok: boolean; attendanceId: string; kaprodiValidated: boolean }>("/attendance/kaprodi/validate", {
+    method: "POST",
+    body: { attendanceId, validated },
+  });
+}
+
+/** Kaprodi menyetujui atau membatalkan seluruh pengajar eligible pada satu pertemuan. */
+export async function setKaprodiSessionValidation(args: {
+  sesiId: string;
+  tanggal: string;
+  pertemuanKe: number | null;
+  validated: boolean;
+}) {
+  return api<{ ok: boolean; sesiId: string; updated: number; eligible: number }>(
+    "/attendance/kaprodi/validate-session",
+    {
+      method: "POST",
+      body: args,
+    },
+  );
+}
+
 export function fmtTanggal(value: string | null) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Date(value).toLocaleDateString("id-ID", {
+    weekday: "short",
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -128,6 +164,11 @@ export function lastPertemuan(kelas: RecapClass) {
 export function validasiBadge(total: number, validated: number) {
   if (!total) return { label: "Belum ada catatan", className: "badge-muted" };
   if (validated === total) return { label: "Tervalidasi KM", className: "badge-success" };
-  if (validated > 0) return { label: `${validated}/${total} divalidasi`, className: "badge-warning" };
   return { label: "Menunggu KM", className: "badge-warning" };
+}
+
+export function insentifBadge(total: number, siapInsentif: number) {
+  if (!total) return { label: "Belum ada catatan", className: "badge-muted" };
+  if (siapInsentif === total) return { label: "Disetujui kaprodi", className: "badge-success" };
+  return { label: "Belum disetujui kaprodi", className: "badge-warning" };
 }

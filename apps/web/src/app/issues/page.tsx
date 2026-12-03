@@ -44,7 +44,7 @@ const URGENSI_BADGE: Record<string, string> = {
 const EMPTY = { labId: "", itemId: "", kategori: "PERANGKAT", urgensi: "SEDANG", deskripsi: "", fotoUrls: [] as string[] };
 
 function fmtDate(value?: string | null) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Date(value).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
 }
 
@@ -328,7 +328,7 @@ export default function IssuesPage() {
                   <option value="">Pilih lab</option>
                   {labs.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.kode} — {l.nama}
+                      {l.kode} - {l.nama}
                     </option>
                   ))}
                 </select>
@@ -358,7 +358,7 @@ export default function IssuesPage() {
                 >
                   {URGENSI.map((u) => (
                     <option key={u.value} value={u.value}>
-                      {u.label} — {u.note}
+                      {u.label} - {u.note}
                     </option>
                   ))}
                 </select>
@@ -377,7 +377,7 @@ export default function IssuesPage() {
                       .filter((it) => !form.labId || it.labId === form.labId)
                       .map((it) => (
                         <option key={it.id} value={it.id}>
-                          {it.kodeAset} — {it.nama}
+                          {it.kodeAset} - {it.nama}
                         </option>
                       ))}
                   </select>
@@ -617,7 +617,7 @@ export default function IssuesPage() {
                 .filter((u) => ["COORDINATOR", "ADMIN_SYSTEM"].includes(u.role))
                 .map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.nama} — {u.role}
+                    {u.nama} - {u.role}
                   </option>
                 ))}
             </select>
@@ -697,7 +697,7 @@ export default function IssuesPage() {
                 </div>
                 <div>
                   <div className="stat-label">Item inventaris</div>
-                  <div style={{ fontSize: 15.5 }}>{detail.item ? `${detail.item.kodeAset} — ${detail.item.nama}` : "—"}</div>
+                  <div style={{ fontSize: 15.5 }}>{detail.item ? `${detail.item.kodeAset} - ${detail.item.nama}` : "-"}</div>
                 </div>
               </div>
 
@@ -718,7 +718,7 @@ export default function IssuesPage() {
                     <strong>{STATUS_LABEL[h.status] || h.status}</strong> · {h.actorNama || "Sistem"}
                     <span style={{ display: "block", color: "var(--ink-soft)", fontSize: 14 }}>
                       {new Date(h.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                      {h.catatan ? ` — ${h.catatan}` : ""}
+                      {h.catatan ? ` - ${h.catatan}` : ""}
                     </span>
                   </li>
                 ))}

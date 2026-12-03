@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { downloadCsv } from "@/lib/export";
 import {
   initials,
+  insentifBadge,
   loadKaprodiRecap,
   prodiLabel,
   validasiBadge,
@@ -126,6 +127,7 @@ export default function KaprodiAttendanceRecap({
           )}
           <p className="page-subtitle">
             Kehadiran tim pengajar yang dicatat instruktur per mata kuliah dan kelas{prodiLabel(data?.prodi?.nama)}.
+            Setiap pertemuan perlu divalidasi kaprodi sebelum masuk insentif.
           </p>
         </div>
         <div className="page-actions">
@@ -178,7 +180,9 @@ export default function KaprodiAttendanceRecap({
                   <Icon name="attendance" size={14} /> Pertemuan Tercatat
                 </span>
                 <span className="ops-stat-value">{summary?.pertemuan || 0}</span>
-                <span className="ops-stat-note">sesi absensi instruktur</span>
+                <span className="ops-stat-note">
+                  {summary?.siapInsentif || 0} siap insentif · {summary?.kaprodiValidated || 0} disetujui kaprodi
+                </span>
               </div>
               <div className="ops-stat">
                 <span className="ops-stat-label">
@@ -240,7 +244,7 @@ export default function KaprodiAttendanceRecap({
                     <option value="">Semua mata kuliah</option>
                     {(data.courses || []).map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.kode} — {c.nama}
+                        {c.kode} - {c.nama}
                       </option>
                     ))}
                   </select>
@@ -303,22 +307,20 @@ export default function KaprodiAttendanceRecap({
 }
 
 function CourseCard({ course, detailQuery = "" }: { course: RecapCourse; detailQuery?: string }) {
-  const validasi = validasiBadge(course.total, course.validated);
   return (
     <Link
       href={`/attendance/rekap/${course.id}${detailQuery}`}
       className="krec-course-card"
-      aria-label={`Lihat rekap ${course.kode} — ${course.nama}`}
+      aria-label={`Lihat rekap ${course.kode} - ${course.nama}`}
     >
       <div className="krec-card-top">
         <span className="krec-card-kode">{course.kode}</span>
-        <span className={`badge ${validasi.className}`}>{validasi.label}</span>
       </div>
       <h3 className="krec-card-title">{course.nama}</h3>
 
       <div className="krec-person krec-card-person">
         <span className="krec-avatar" aria-hidden="true">
-          {initials(course.instruktur?.nama || "—")}
+          {initials(course.instruktur?.nama || "-")}
         </span>
         <span>
           <strong>{course.instruktur?.nama || "Belum ada instruktur"}</strong>

@@ -36,7 +36,7 @@ function applicantName(a: any) {
 }
 
 function applicantEmail(a: any) {
-  return a.pelamar?.email || a.emailKontak || "—";
+  return a.pelamar?.email || a.emailKontak || "-";
 }
 
 function applicantTypeLabel(a: any) {
@@ -44,7 +44,7 @@ function applicantTypeLabel(a: any) {
 }
 
 function fmtDate(value?: string | null) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Date(value).toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "short",
@@ -133,7 +133,7 @@ function ApplicationGroup({
                     {a.noWhatsapp && <span className="num">WA {a.noWhatsapp}</span>}
                   </div>
                 </td>
-                <td className="num">{a.nim || "—"}</td>
+                <td className="num">{a.nim || "-"}</td>
                 <td>
                   <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
                 </td>
@@ -144,21 +144,21 @@ function ApplicationGroup({
                         <Icon name="external" size={12} /> Surat lamaran
                       </a>
                     ) : (
-                      <span className="app-file-missing">Surat lamaran —</span>
+                      <span className="app-file-missing">Surat lamaran -</span>
                     )}
                     {a.cvUrl ? (
                       <a className="app-file-link" href={fileUrl(a.cvUrl)} target="_blank" rel="noreferrer">
                         <Icon name="external" size={12} /> CV
                       </a>
                     ) : (
-                      <span className="app-file-missing">CV —</span>
+                      <span className="app-file-missing">CV -</span>
                     )}
                     {a.transkripUrl ? (
                       <a className="app-file-link" href={fileUrl(a.transkripUrl)} target="_blank" rel="noreferrer">
                         <Icon name="external" size={12} /> Transkrip nilai
                       </a>
                     ) : (
-                      <span className="app-file-missing">Transkrip —</span>
+                      <span className="app-file-missing">Transkrip -</span>
                     )}
                   </div>
                 </td>
@@ -199,7 +199,7 @@ export default function RecruitmentPage() {
   const [mine, setMine] = useState<any[]>([]);
   const [me, setMe] = useState<any>(null);
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
-  const [tab, setTab] = useState<"periods" | "apply" | "mine" | "manage">("periods");
+  const [tab, setTab] = useState<"periods" | "apply" | "mine" | "manage" | "applications">("periods");
   const [periodForm, setPeriodForm] = useState<any>(EMPTY_PERIOD);
   const [applyForm, setApplyForm] = useState<any>(EMPTY_APPLY);
   const [statusApp, setStatusApp] = useState<any>(null);
@@ -254,13 +254,13 @@ export default function RecruitmentPage() {
     return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
 
-  // Tautan langsung dari dasbor koordinator: /recruitment?tab=kelola
+  // Tautan langsung: ?tab=kelola membuka menu lowongan, ?tab=lamaran membuka antrean lamaran.
   useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
     if (isCoord) {
-      setTab("manage");
+      setTab(requested === "lamaran" || requested === "applications" ? "applications" : "manage");
       return;
     }
-    const requested = new URLSearchParams(window.location.search).get("tab");
     if (requested === "kelola" || requested === "manage") setTab("manage");
     else if (requested === "lama" || requested === "mine") setTab("mine");
     else if (requested === "lamar" || requested === "apply") setTab("apply");
@@ -447,7 +447,7 @@ export default function RecruitmentPage() {
   async function closePeriod(p: any) {
     const ok = await confirm({
       title: "Tutup periode rekrutmen",
-      message: `Tutup periode ${p.posisi} — ${p.mataKuliah}? Lamaran yang masih diproses tetap dapat dikaji.`,
+      message: `Tutup periode ${p.posisi} - ${p.mataKuliah}? Lamaran yang masih diproses tetap dapat dikaji.`,
       confirmLabel: "Tutup periode",
     });
     if (!ok) return;
@@ -538,9 +538,25 @@ export default function RecruitmentPage() {
 
       <div className="chip-row" style={{ marginBottom: 16 }}>
         {isCoord ? (
-          <button key="manage" type="button" className={`chip ${tab === "manage" ? "is-active" : ""}`} onClick={() => setTab("manage")}>
-            Kelola
-          </button>
+          <>
+            <button
+              key="manage"
+              type="button"
+              className={`chip ${tab === "manage" ? "is-active" : ""}`}
+              onClick={() => setTab("manage")}
+            >
+              Kelola Buka Rekrutmen
+            </button>
+            <button
+              key="applications"
+              type="button"
+              className={`chip ${tab === "applications" ? "is-active" : ""}`}
+              onClick={() => setTab("applications")}
+            >
+              Kelola Lamaran
+              <span className="chip-count">{applications.length}</span>
+            </button>
+          </>
         ) : (
           [
             ["periods", "Periode"],
@@ -566,7 +582,7 @@ export default function RecruitmentPage() {
               <div className="empty">
                 <Icon name="recruitment" size={24} />
                 <p className="empty-title">Belum ada periode rekrutmen</p>
-                <p className="empty-text">Koordinator dapat membuka periode baru dari tab Kelola.</p>
+                <p className="empty-text">Koordinator dapat membuka periode baru dari menu Kelola Buka Rekrutmen.</p>
               </div>
             </div>
           ) : (
@@ -639,7 +655,7 @@ export default function RecruitmentPage() {
                     <option value="">Pilih periode</option>
                     {openPeriods.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.posisi} — {p.mataKuliah}
+                        {p.posisi} - {p.mataKuliah}
                       </option>
                     ))}
                   </select>
@@ -667,7 +683,7 @@ export default function RecruitmentPage() {
                   <input id="rec-cv" className="input" type="file" accept="application/pdf" onChange={(e) => onFile("cvUrl", e)} disabled={uploading === "cvUrl"} />
                   {applyForm.cvUrl && (
                     <a href={fileUrl(applyForm.cvUrl)} target="_blank" rel="noreferrer" className="field-hint">
-                      CV terunggah — buka berkas
+                      CV terunggah - buka berkas
                     </a>
                   )}
                 </div>
@@ -676,7 +692,7 @@ export default function RecruitmentPage() {
                   <input id="rec-transkrip" className="input" type="file" accept="application/pdf" onChange={(e) => onFile("transkripUrl", e)} disabled={uploading === "transkripUrl"} />
                   {applyForm.transkripUrl && (
                     <a href={fileUrl(applyForm.transkripUrl)} target="_blank" rel="noreferrer" className="field-hint">
-                      Transkrip terunggah — buka berkas
+                      Transkrip terunggah - buka berkas
                     </a>
                   )}
                 </div>
@@ -722,7 +738,7 @@ export default function RecruitmentPage() {
                     <td>
                       <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>{STATUS_LABEL[a.status] || a.status}</span>
                     </td>
-                    <td style={{ fontSize: 15 }}>{a.catatanPenilaian || "—"}</td>
+                    <td style={{ fontSize: 15 }}>{a.catatanPenilaian || "-"}</td>
                     <td className="num" style={{ fontSize: 14.5 }}>
                       {new Date(a.createdAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}
                     </td>
@@ -768,7 +784,7 @@ export default function RecruitmentPage() {
                     <option value="">Pilih mata kuliah…</option>
                     {courseOptions.map((c) => (
                       <option key={c.id} value={c.nama}>
-                        {c.kode ? `${c.kode} — ${c.nama}` : c.nama}
+                        {c.kode ? `${c.kode} - ${c.nama}` : c.nama}
                       </option>
                     ))}
                   </select>
@@ -863,6 +879,107 @@ export default function RecruitmentPage() {
             </div>
           </div>
 
+          {editPeriodOpen && editPeriodId && (
+            <Modal
+              open
+              onClose={() => setEditPeriodOpen(false)}
+              title="Edit Periode Rekrutmen"
+              eyebrow="Lowongan"
+              subtitle="Ubah data lowongan rekrutmen yang sudah dibuka."
+              footer={
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={() => setEditPeriodOpen(false)}>
+                    Batal
+                  </button>
+                  <button type="button" className="btn" onClick={saveEditPeriod}>
+                    Simpan perubahan
+                  </button>
+                </>
+              }
+            >
+              <div className="ui-modal-section">
+                <span className="ui-modal-section-title">Data Lowongan</span>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-tipe">Jenis rekrutmen</label>
+                  <select
+                    id="ep-tipe"
+                    data-autofocus
+                    className="ui-modal-input"
+                    value={editPeriodForm.tipe}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tipe: e.target.value })}
+                  >
+                    <option value="ASISTEN_DOSEN">Asisten Dosen</option>
+                    <option value="INSTRUKTUR">Instruktur</option>
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-mk">Mata kuliah</label>
+                  <select
+                    id="ep-mk"
+                    className="ui-modal-input"
+                    value={editPeriodForm.mataKuliah}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, mataKuliah: e.target.value })}
+                  >
+                    <option value="">Pilih mata kuliah…</option>
+                    {courseOptions.map((c) => (
+                      <option key={c.id} value={c.nama}>
+                        {c.kode ? `${c.kode} - ${c.nama}` : c.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-kuota">Kuota</label>
+                  <input
+                    id="ep-kuota"
+                    className="ui-modal-input"
+                    type="number"
+                    min={1}
+                    value={editPeriodForm.kuota}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, kuota: e.target.value })}
+                  />
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-tenggat">Tenggat</label>
+                  <input
+                    id="ep-tenggat"
+                    className="ui-modal-input"
+                    type="date"
+                    value={editPeriodForm.tenggat}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tenggat: e.target.value })}
+                  />
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-status">Status</label>
+                  <select
+                    id="ep-status"
+                    className="ui-modal-input"
+                    value={editPeriodForm.status}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, status: e.target.value })}
+                  >
+                    <option value="DIBUKA">Dibuka</option>
+                    <option value="DITUTUP">Ditutup</option>
+                  </select>
+                </div>
+                <div className="ui-modal-field">
+                  <label className="ui-modal-label" htmlFor="ep-syarat">Persyaratan</label>
+                  <textarea
+                    id="ep-syarat"
+                    className="ui-modal-input"
+                    rows={2}
+                    placeholder="Mahasiswa aktif semester 3 ke atas, IPK minimal 3.0."
+                    value={editPeriodForm.persyaratan}
+                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, persyaratan: e.target.value })}
+                  />
+                </div>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+
+      {tab === "applications" && isCoord && (
+        <>
           <div className="card card-flush">
             <div className="card-head rec-manage-head">
               <div>
@@ -987,7 +1104,7 @@ export default function RecruitmentPage() {
               <dl className="app-detail-grid">
                 <div>
                   <dt>NIM</dt>
-                  <dd>{detailApp.nim || "—"}</dd>
+                  <dd>{detailApp.nim || "-"}</dd>
                 </div>
                 <div>
                   <dt>Jenis pelamar</dt>
@@ -995,11 +1112,11 @@ export default function RecruitmentPage() {
                 </div>
                 <div>
                   <dt>Gelar</dt>
-                  <dd>{detailApp.gelar || "—"}</dd>
+                  <dd>{detailApp.gelar || "-"}</dd>
                 </div>
                 <div>
                   <dt>WhatsApp</dt>
-                  <dd>{detailApp.noWhatsapp || "—"}</dd>
+                  <dd>{detailApp.noWhatsapp || "-"}</dd>
                 </div>
                 <div>
                   <dt>Posisi</dt>
@@ -1015,11 +1132,11 @@ export default function RecruitmentPage() {
                 </div>
                 <div>
                   <dt>Nilai / IPK</dt>
-                  <dd>{detailApp.nilai ?? "—"}</dd>
+                  <dd>{detailApp.nilai ?? "-"}</dd>
                 </div>
                 <div>
                   <dt>Ketersediaan</dt>
-                  <dd>{detailApp.ketersediaan || "—"}</dd>
+                  <dd>{detailApp.ketersediaan || "-"}</dd>
                 </div>
                 <div>
                   <dt>Tanggal daftar</dt>
@@ -1027,7 +1144,7 @@ export default function RecruitmentPage() {
                 </div>
                 <div>
                   <dt>Catatan penilaian</dt>
-                  <dd>{detailApp.catatanPenilaian || "—"}</dd>
+                  <dd>{detailApp.catatanPenilaian || "-"}</dd>
                 </div>
               </dl>
               <div className="ui-modal-section">
@@ -1042,21 +1159,21 @@ export default function RecruitmentPage() {
                       <Icon name="external" size={12} /> Surat lamaran
                     </a>
                   ) : (
-                    <span className="app-file-missing">Surat lamaran —</span>
+                    <span className="app-file-missing">Surat lamaran -</span>
                   )}
                   {detailApp.cvUrl ? (
                     <a className="app-file-link" href={fileUrl(detailApp.cvUrl)} target="_blank" rel="noreferrer">
                       <Icon name="external" size={12} /> CV
                     </a>
                   ) : (
-                    <span className="app-file-missing">CV —</span>
+                    <span className="app-file-missing">CV -</span>
                   )}
                   {detailApp.transkripUrl ? (
                     <a className="app-file-link" href={fileUrl(detailApp.transkripUrl)} target="_blank" rel="noreferrer">
                       <Icon name="external" size={12} /> Transkrip nilai
                     </a>
                   ) : (
-                    <span className="app-file-missing">Transkrip —</span>
+                    <span className="app-file-missing">Transkrip -</span>
                   )}
                 </div>
               </div>
@@ -1088,7 +1205,7 @@ export default function RecruitmentPage() {
               <dl className="app-detail-grid">
                 <div>
                   <dt>NIM</dt>
-                  <dd>{statusApp.nim || "—"}</dd>
+                  <dd>{statusApp.nim || "-"}</dd>
                 </div>
                 <div>
                   <dt>Kontak</dt>
@@ -1137,102 +1254,6 @@ export default function RecruitmentPage() {
                     placeholder="Ringkasan hasil seleksi"
                   />
                   <p className="ui-modal-hint">Status Diterima otomatis menambahkan sub-peran asisten/instruktur.</p>
-                </div>
-              </div>
-            </Modal>
-          )}
-          {editPeriodOpen && editPeriodId && (
-            <Modal
-              open
-              onClose={() => setEditPeriodOpen(false)}
-              title="Edit Periode Rekrutmen"
-              eyebrow="Lowongan"
-              subtitle="Ubah data lowongan rekrutmen yang sudah dibuka."
-              footer={
-                <>
-                  <button type="button" className="btn btn-secondary" onClick={() => setEditPeriodOpen(false)}>
-                    Batal
-                  </button>
-                  <button type="button" className="btn" onClick={saveEditPeriod}>
-                    Simpan perubahan
-                  </button>
-                </>
-              }
-            >
-              <div className="ui-modal-section">
-                <span className="ui-modal-section-title">Data Lowongan</span>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-tipe">Jenis rekrutmen</label>
-                  <select
-                    id="ep-tipe"
-                    data-autofocus
-                    className="ui-modal-input"
-                    value={editPeriodForm.tipe}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tipe: e.target.value })}
-                  >
-                    <option value="ASISTEN_DOSEN">Asisten Dosen</option>
-                    <option value="INSTRUKTUR">Instruktur</option>
-                  </select>
-                </div>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-mk">Mata kuliah</label>
-                  <select
-                    id="ep-mk"
-                    className="ui-modal-input"
-                    value={editPeriodForm.mataKuliah}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, mataKuliah: e.target.value })}
-                  >
-                    <option value="">Pilih mata kuliah…</option>
-                    {courseOptions.map((c) => (
-                      <option key={c.id} value={c.nama}>
-                        {c.kode ? `${c.kode} — ${c.nama}` : c.nama}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-kuota">Kuota</label>
-                  <input
-                    id="ep-kuota"
-                    className="ui-modal-input"
-                    type="number"
-                    min={1}
-                    value={editPeriodForm.kuota}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, kuota: e.target.value })}
-                  />
-                </div>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-tenggat">Tenggat</label>
-                  <input
-                    id="ep-tenggat"
-                    className="ui-modal-input"
-                    type="date"
-                    value={editPeriodForm.tenggat}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, tenggat: e.target.value })}
-                  />
-                </div>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-status">Status</label>
-                  <select
-                    id="ep-status"
-                    className="ui-modal-input"
-                    value={editPeriodForm.status}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, status: e.target.value })}
-                  >
-                    <option value="DIBUKA">Dibuka</option>
-                    <option value="DITUTUP">Ditutup</option>
-                  </select>
-                </div>
-                <div className="ui-modal-field">
-                  <label className="ui-modal-label" htmlFor="ep-syarat">Persyaratan</label>
-                  <textarea
-                    id="ep-syarat"
-                    className="ui-modal-input"
-                    rows={2}
-                    placeholder="Mahasiswa aktif semester 3 ke atas, IPK minimal 3.0."
-                    value={editPeriodForm.persyaratan}
-                    onChange={(e) => setEditPeriodForm({ ...editPeriodForm, persyaratan: e.target.value })}
-                  />
                 </div>
               </div>
             </Modal>

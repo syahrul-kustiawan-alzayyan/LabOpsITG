@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, fileUrl, uploadPublicFile } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal } from "@/components/Modal";
 import { PublicShell } from "@/components/PublicShell";
 
 type OpenPeriod = {
@@ -85,6 +86,8 @@ export default function RekrutmenInfoPage() {
   const [statusResults, setStatusResults] = useState<any[]>([]);
   const [statusError, setStatusError] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusSearched, setStatusSearched] = useState(false);
 
   useEffect(() => {
     loadPeriods();
@@ -178,6 +181,7 @@ export default function RekrutmenInfoPage() {
     e.preventDefault();
     setStatusError("");
     setStatusResults([]);
+    setStatusSearched(false);
     setStatusLoading(true);
     try {
       const q = new URLSearchParams({ email: statusIdentitas });
@@ -187,6 +191,7 @@ export default function RekrutmenInfoPage() {
       setStatusError(err.message);
     } finally {
       setStatusLoading(false);
+      setStatusSearched(true);
     }
   }
 
@@ -210,7 +215,7 @@ export default function RekrutmenInfoPage() {
         {uploading === key && <span className="field-hint">Mengunggah berkas…</span>}
         {value && (
           <a href={fileUrl(value)} target="_blank" rel="noreferrer" className="field-hint">
-            Berkas terunggah — buka berkas
+            Berkas terunggah - buka berkas
           </a>
         )}
       </div>
@@ -237,6 +242,14 @@ export default function RekrutmenInfoPage() {
               untuk membuka formulir lamaran.
             </p>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setStatusOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <Icon name="search" size={15} /> Cek status lamaran
+          </button>
         </div>
 
         {successMsg && (
@@ -306,7 +319,7 @@ export default function RekrutmenInfoPage() {
               <div>
                 <span className="badge badge-success">Lowongan dipilih</span>
                 <h2 className="card-title" style={{ marginTop: 8 }}>
-                  {selectedPeriod.posisi} — {selectedPeriod.mataKuliah}
+                  {selectedPeriod.posisi} - {selectedPeriod.mataKuliah}
                 </h2>
                 <p className="card-note">
                   Tenggat {formatDate(selectedPeriod.tenggat)} · Kuota {selectedPeriod.kuota} orang
@@ -483,32 +496,35 @@ export default function RekrutmenInfoPage() {
           </div>
         )}
 
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2 className="card-title">Cek status lamaran</h2>
-              <p className="card-note">Masukkan email atau NIM yang Anda cantumkan saat mengirim lamaran.</p>
-            </div>
-            <Icon name="search" size={18} />
-          </div>
-
-          <form onSubmit={checkApplicationStatus} className="form-grid">
+        <Modal
+          open={statusOpen}
+          onClose={() => setStatusOpen(false)}
+          title="Cek status lamaran"
+          eyebrow="Rekrutmen"
+          subtitle="Masukkan email atau NIM yang Anda cantumkan saat mengirim lamaran."
+          size="md"
+          footer={
+            <button type="button" className="btn btn-secondary" onClick={() => setStatusOpen(false)}>
+              Tutup
+            </button>
+          }
+        >
+          <form onSubmit={checkApplicationStatus} className="status-check-form">
             <div className="field">
               <label htmlFor="lr-identitas">Email atau NIM</label>
               <input
                 id="lr-identitas"
                 className="input"
+                data-autofocus
                 placeholder="Email atau NIM pelamar"
                 value={statusIdentitas}
                 onChange={(e) => setStatusIdentitas(e.target.value)}
                 required
               />
             </div>
-            <div>
-              <button className="btn btn-secondary" type="submit" disabled={statusLoading}>
-                <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
-              </button>
-            </div>
+            <button className="btn" type="submit" disabled={statusLoading}>
+              <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
+            </button>
           </form>
 
           {statusError && (
@@ -517,8 +533,18 @@ export default function RekrutmenInfoPage() {
             </div>
           )}
 
+          {statusSearched && !statusError && statusResults.length === 0 && (
+            <div className="empty" style={{ padding: "18px 0 4px" }}>
+              <Icon name="search" size={20} />
+              <p className="empty-title">Lamaran tidak ditemukan</p>
+              <p className="empty-text">
+                Periksa kembali email atau NIM yang Anda gunakan saat mengirim lamaran.
+              </p>
+            </div>
+          )}
+
           {statusResults.length > 0 && (
-            <div className="status-result-list">
+            <div className="status-result-list" style={{ marginTop: 14 }}>
               {statusResults.map((a) => (
                 <div key={a.id} className="status-card">
                   <div className="status-card-head">
@@ -560,7 +586,7 @@ export default function RekrutmenInfoPage() {
               ))}
             </div>
           )}
-        </div>
+        </Modal>
       </section>
     </PublicShell>
   );

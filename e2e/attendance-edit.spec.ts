@@ -8,12 +8,11 @@ test.describe("Koreksi riwayat absensi", () => {
     await login(page, "instruktur");
     await page.goto("/attendance");
     await expect(page.locator("h1.page-title")).toContainText(/absensi instruktur/i);
-    await expect(page.locator("#instruktur-course")).toBeVisible();
+    await expect(page.locator(".class-card").first()).toBeVisible();
 
     const picked = await pickCourseWithSchedule(page);
     test.skip(!picked, "Tidak ada mata kuliah instruktur yang berjadwal hari ini.");
 
-    await expect(page.locator("#instruktur-kelas")).not.toHaveValue("");
     const materi = `E2E koreksi ${Date.now()}`;
     await page.locator("#instruktur-materi").fill(materi);
 
@@ -27,7 +26,7 @@ test.describe("Koreksi riwayat absensi", () => {
 
     // Tutup panel QR, lalu tampilkan kembali QR dari riwayat sesi.
     await page.getByRole("button", { name: /buat baru/i }).click();
-    const createdItem = page.locator(".notif").filter({ hasText: materi });
+    const createdItem = page.locator(".class-session").filter({ hasText: materi });
     await expect(createdItem).toBeVisible();
     await expect(createdItem.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     const showQr = createdItem.getByRole("button", { name: /tampilkan qr/i });
@@ -56,16 +55,19 @@ test.describe("Koreksi riwayat absensi", () => {
     await editLink.click();
     await expect(page).toHaveURL(/\/attendance/);
 
-    const item = page.locator(".notif").filter({ hasText: materi });
-    await expect(item).toBeVisible();
-    await expect(item).toContainText("Menunggu KM");
-    await expect(item.getByText(/edit absensi/i).first()).toBeVisible();
+    // Tautan Edit dari dasbor langsung membuka editor sesi, sehingga materi
+    // berada di textarea dan bukan lagi teks kartu riwayat.
+    const editPanel = page.locator(".class-session-editor").first();
+    await expect(editPanel).toBeVisible();
+    await expect(editPanel.locator("textarea")).toHaveValue(materi);
+    await expect(editPanel).toContainText("Menunggu KM");
 
-    await expect(item.getByText(/edit absensi/i).first()).toBeVisible();
-    await item.locator(".team-member-row select").first().selectOption("TIDAK_HADIR");
-    await page.getByRole("button", { name: /simpan perubahan/i }).click();
+    await editPanel.locator(".team-member-row select").first().selectOption("TIDAK_HADIR");
+    await editPanel.getByRole("button", { name: /simpan perubahan/i }).click();
     await expect(page.locator(".alert-success").first()).toContainText(/diperbarui/i);
-    await expect(page.locator(".notif").filter({ hasText: materi })).toContainText(/tidak hadir/i);
+    await expect(
+      page.locator(".class-session").filter({ hasText: materi }).locator(".class-member.is-absent"),
+    ).toHaveCount(1);
 
     // KM memindai dan mengonfirmasi validasi lewat API dengan sesi login yang sama.
     const validate = await page.request.post(`${API_URL}/attendance/validate`, { data: { qrToken: created.qrToken } });
@@ -73,8 +75,9 @@ test.describe("Koreksi riwayat absensi", () => {
     const confirm = await page.request.post(`${API_URL}/attendance/validate/confirm`, { data: { qrToken: created.qrToken } });
     expect(confirm.ok()).toBeTruthy();
 
+    // Halaman kelas yang sama dimuat ulang agar status validasi KM terbaru tampil.
     await page.reload();
-    const validated = page.locator(".notif").filter({ hasText: materi });
+    const validated = page.locator(".class-session").filter({ hasText: materi });
     await expect(validated).toBeVisible();
     await expect(validated).toContainText("Tervalidasi KM");
     await expect(validated).toContainText("Hanya dapat dilihat");

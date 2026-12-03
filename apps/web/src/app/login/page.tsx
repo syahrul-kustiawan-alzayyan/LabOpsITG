@@ -89,7 +89,7 @@ export default function LoginPage() {
           </div>
           <h2>Satu tempat untuk seluruh operasional lab.</h2>
           <p>
-            SIOLIK memuat jadwal, peminjaman, kendala, absensi, dan inventaris dalam satu alur — bukan lagi
+            SIOLIK memuat jadwal, peminjaman, kendala, absensi, dan inventaris dalam satu alur - bukan lagi
             tersebar di grup chat dan spreadsheet.
           </p>
           <ul className="auth-points">
@@ -190,7 +190,7 @@ export default function LoginPage() {
 
             <details className="instruktur-accounts">
               <summary>
-                Akun instruktur ({INSTRUKTUR_ACCOUNTS.length}) — klik untuk isi otomatis
+                Akun instruktur ({INSTRUKTUR_ACCOUNTS.length}) - klik untuk isi otomatis
               </summary>
               <div className="credential-list">
                 {INSTRUKTUR_ACCOUNTS.map((a) => (

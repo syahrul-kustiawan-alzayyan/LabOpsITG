@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { StaffRoleTables, type CourseStaffItem } from "@/components/StaffRoleTables";
 
 type Course = {
   id: string;
@@ -13,6 +14,15 @@ type Course = {
   instrukturId: string | null;
   asistenIds: string[];
   kelas: string[];
+  dosen?: { nama: string } | null;
+  kelasDetail: Array<{
+    id: string;
+    kelas: string;
+    hari: number;
+    jamMulai: string;
+    jamSelesai: string;
+    labKode: string | null;
+  }>;
   jadwalHariIni: Array<{
     kelas: string;
     jamMulai: string;
@@ -24,6 +34,7 @@ type Course = {
     id: string;
     nama: string;
     email: string;
+    nim?: string | null;
     subRoles: string[];
     peran: string;
   }>;
@@ -95,16 +106,35 @@ export default function MatakuliahSayaPage() {
     load();
   }, [load]);
 
-  const isInstruktur = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role);
+  const isInstruktur = me && me.role === "INSTRUKTUR";
   const isAsdos = me && me.role === "ASISTEN_DOSEN";
   const myId = me?.id;
 
   // Mahasiswa (USER tanpa role INSTRUKTUR/ASISTEN_DOSEN) tidak boleh mengakses halaman ini
   useEffect(() => {
-    if (me && me.role === "USER" && !isInstruktur) {
+    if (me && me.role === "USER" && !isInstruktur && !isAsdos) {
       router.replace("/dashboard?denied=1");
     }
-  }, [me, isInstruktur, router]);
+  }, [me, isInstruktur, isAsdos, router]);
+
+  /** Hanya tampilkan mata kuliah yang relevan dengan peran login:
+   *  Instruktur hanya melihat mata kuliah yang diampunya langsung,
+   *  Asisten Dosen hanya melihat mata kuliah yang diassistennya.
+   */
+  const myCourses = useMemo(() => {
+    if (!courses) return [];
+    if (isInstruktur) {
+      return courses.filter((c) => c.instrukturId === myId);
+    }
+    if (isAsdos) {
+      return courses.filter(
+        (c) =>
+          c.team.some((member) => member.peran === "ASISTEN_DOSEN" && member.id === myId) ||
+          (c.asistenIds || []).includes(myId),
+      );
+    }
+    return courses;
+  }, [courses, isInstruktur, isAsdos, myId]);
 
   const sessionStats = useMemo(() => {
     const map = new Map<string, { total: number; hadir: number; validated: number; lastTanggal: string | null }>();
@@ -125,17 +155,48 @@ export default function MatakuliahSayaPage() {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return courses;
-    return courses.filter(
+    if (!q) return myCourses;
+    return myCourses.filter(
       (c) =>
         c.kode?.toLowerCase().includes(q) ||
         c.nama?.toLowerCase().includes(q) ||
-        c.kelas.some((k) => k.toLowerCase().includes(q)),
+        c.kelas.some((k) => k.toLowerCase().includes(q)) ||
+        c.team.some(
+          (member) =>
+            member.nama?.toLowerCase().includes(q) || (member.nim || "").toLowerCase().includes(q),
+        ),
     );
-  }, [courses, search]);
+  }, [myCourses, search]);
 
-  const asInstruktur = courses.filter((c) => c.instrukturId === myId).length;
-  const asAsisten = Math.max(0, courses.length - asInstruktur);
+  const courseStaffItems = useMemo<CourseStaffItem[]>(
+    () =>
+      visible.map((course) => {
+        const instruktur = course.team.find((member) => member.peran === "INSTRUKTUR" && member.nama);
+        return {
+          id: course.id,
+          kode: course.kode,
+          nama: course.nama,
+          status: "AKTIF",
+          instruktur: instruktur ? { id: instruktur.id, nama: instruktur.nama, nim: instruktur.nim } : null,
+          dosen: course.dosen || null,
+          kelas: (course.kelasDetail || []).map((kelas) => ({
+            id: kelas.id,
+            nama: kelas.kelas,
+            hari: kelas.hari,
+            jamMulai: kelas.jamMulai,
+            jamSelesai: kelas.jamSelesai,
+            lab: kelas.labKode,
+          })),
+          asisten: course.team
+            .filter((member) => member.peran === "ASISTEN_DOSEN" && member.nama)
+            .map((member) => ({ id: member.id, nama: member.nama, nim: member.nim })),
+        };
+      }),
+    [visible],
+  );
+
+  const asInstruktur = myCourses.filter((c) => c.instrukturId === myId).length;
+  const asAsisten = Math.max(0, myCourses.length - asInstruktur);
   const totalSesi = sessions.length;
   const totalHadir = sessions.reduce((sum, s) => sum + s.hadir, 0);
   const totalCatatan = sessions.reduce((sum, s) => sum + s.total, 0);
@@ -242,7 +303,7 @@ export default function MatakuliahSayaPage() {
         <div className="card-head">
           <div>
             <h2 className="card-title">Daftar mata kuliah</h2>
-            <p className="card-note">Baris dapat diperiksa untuk persiapan kelas dan absensi.</p>
+            <p className="card-note">Setiap mata kuliah tampil sekali dengan tim pengajar dan jadwal kelasnya.</p>
           </div>
         </div>
         <div className="instr-card-body">
@@ -269,91 +330,30 @@ export default function MatakuliahSayaPage() {
               </button>
             </div>
           ) : (
-            <div className="instr-table-wrap">
-              <table className="instr-table instr-table-teach">
-                <thead>
-                  <tr>
-                    <th>Mata kuliah</th>
-                    <th>Peran</th>
-                    <th>Jadwal hari ini</th>
-                    <th>Kelas</th>
-                    <th>Kehadiran</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((course) => {
-                    const stats = sessionStats.get(course.id);
-                    const hadirPct = stats?.total ? Math.round((stats.hadir / stats.total) * 100) : 0;
-                    const myTeam = course.team.find((t) => t.id === myId);
-                    const myRole = myTeam?.peran ?? (isInstruktur ? "INSTRUKTUR" : "ASISTEN_DOSEN");
-                    const peranLabel = myRole === "INSTRUKTUR" ? "Instruktur" : "Asisten dosen";
-                    return (
-                      <tr key={course.id}>
-                        <td>
-                          <div className="instr-row-title">
-                            {course.kode} · {course.nama}
-                          </div>
-                          <div className="instr-sub">
-                            Tim: {course.team.map((t) => `${t.nama} (${t.peran})${t.id === myId ? " · Anda" : ""}`).join(" · ") || "-"}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge ${myRole === "INSTRUKTUR" ? "badge-info" : "badge-muted"}`}>
-                            {peranLabel}
-                          </span>
-                        </td>
-                        <td>
-                          {course.jadwalHariIni.length === 0 ? (
-                            <span className="instr-sub">Tidak ada jadwal hari ini</span>
-                          ) : (
-                            <div className="instr-slot-list">
-                              {course.jadwalHariIni.map((j, idx) => (
-                                <span key={idx} className="instr-slot">
-                                  {j.kelas} · {j.jamMulai}–{j.jamSelesai}
-                                  {j.labKode ? ` · ${j.labKode}` : ""}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <div className="instr-chip-list">
-                            {course.kelas.map((k) => (
-                              <span key={k} className="badge badge-plain">
-                                {k}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge ${attendanceBadge(stats?.total || 0, hadirPct)}`}>
-                            {stats?.total ? `${hadirPct}%` : "Belum ada sesi"}
-                          </span>
-                          <div className="instr-sub">
-                            {stats?.total
-                              ? `${stats.hadir}/${stats.total} · ${fmtDateIndo(stats.lastTanggal)}`
-                              : "—"}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="instr-row-actions">
-                            {isInstruktur && (
-                              <Link href="/attendance" className="btn btn-secondary btn-sm">
-                                <Icon name="qr" size={13} /> Sesi
-                              </Link>
-                            )}
-                            <Link href="/schedules" className="btn btn-ghost btn-sm">
-                              <Icon name="calendar" size={13} /> Jadwal
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <StaffRoleTables
+              items={courseStaffItems}
+              renderCourseMeta={(item) => {
+                const course = visible.find((source) => source.id === item.id);
+                if (!course) return null;
+                const stats = sessionStats.get(course.id);
+                const hadirPct = stats?.total ? Math.round((stats.hadir / stats.total) * 100) : 0;
+                return (
+                  <>
+                    <span className={`badge ${attendanceBadge(stats?.total || 0, hadirPct)}`}>
+                      {stats?.total ? `${hadirPct}% hadir` : "Belum ada sesi"}
+                    </span>
+                    {isInstruktur && (
+                      <Link href="/attendance" className="btn btn-ghost btn-sm">
+                        <Icon name="qr" size={13} /> Sesi
+                      </Link>
+                    )}
+                    <Link href="/schedules" className="btn btn-ghost btn-sm">
+                      <Icon name="calendar" size={13} /> Jadwal
+                    </Link>
+                  </>
+                );
+              }}
+            />
           )}
         </div>
       </section>

@@ -197,7 +197,7 @@ export default function InventoryPage() {
   async function remove(item: any) {
     const ok = await confirm({
       title: "Hapus aset",
-      message: `Hapus ${item.kodeAset} — ${item.nama} dari inventaris?`,
+      message: `Hapus ${item.kodeAset} - ${item.nama} dari inventaris?`,
       confirmLabel: "Hapus aset",
     });
     if (!ok) return;
@@ -256,7 +256,7 @@ export default function InventoryPage() {
 
   return (
     <div>
-      {/* Header — konsisten dengan halaman lain */}
+      {/* Header - konsisten dengan halaman lain */}
       <div className="staff-section-head reveal">
         <div>
           <h2 className="staff-section-title">Inventaris Lab</h2>
@@ -282,7 +282,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Stat cards — overview */}
+      {/* Stat cards - overview */}
       <div className="mk-stats" style={{ marginBottom: 20 }}>
         <div className="mk-stat-card">
           <div className="mk-stat-icon bg-petrol-soft">
@@ -397,7 +397,7 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {/* Konten utama — grup per lokasi (lab) */}
+      {/* Konten utama - grup per lokasi (lab) */}
       {loading ? (
         <div style={{ padding: "0 28px" }}>
           {[0, 1, 2].map((i) => (
@@ -643,7 +643,7 @@ export default function InventoryPage() {
           onClose={() => setEditItem(null)}
           title="Edit Aset"
           eyebrow="Jumlah & penyimpanan"
-          subtitle={`${editItem.kodeAset} — ${editItem.nama}`}
+          subtitle={`${editItem.kodeAset} - ${editItem.nama}`}
           footer={
             <>
               <button type="button" className="btn btn-secondary" onClick={() => setEditItem(null)}>

@@ -391,23 +391,23 @@ export default function BugsPage() {
                           </div>
                           <div>
                             <div className="stat-label">Pesan error</div>
-                            <pre style={{ margin: 0, fontSize: 13.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 160, overflow: "auto" }}>{b.errorMessage || "—"}</pre>
+                            <pre style={{ margin: 0, fontSize: 13.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 160, overflow: "auto" }}>{b.errorMessage || "-"}</pre>
                           </div>
                           <div>
                             <div className="stat-label">Stack trace</div>
-                            <pre style={{ margin: 0, fontSize: 12.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 220, overflow: "auto" }}>{b.stackTrace || "—"}</pre>
+                            <pre style={{ margin: 0, fontSize: 12.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 220, overflow: "auto" }}>{b.stackTrace || "-"}</pre>
                           </div>
                           <div>
                             <div className="stat-label">Pelapor</div>
                             <div style={{ fontSize: 14 }}>{b.reportedByName || b.reporter?.nama || "Anonim"}</div>
-                            <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>{b.reporter?.email || "—"} · {b.reporter?.role || "—"}</div>
+                            <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>{b.reporter?.email || "-"} · {b.reporter?.role || "-"}</div>
                           </div>
                           {isAdmin && b.resolutionNote && (
                             <div>
                               <div className="stat-label">Catatan resolusi</div>
                               <pre style={{ margin: 0, fontSize: 13.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 160, overflow: "auto" }}>{b.resolutionNote}</pre>
                               <div style={{ marginTop: 8, fontSize: 13, color: "var(--ink-soft)" }}>
-                                Diselesaikan oleh {b.resolver?.nama || "—"} pada {fmtDateTime(b.resolvedAt)}
+                                Diselesaikan oleh {b.resolver?.nama || "-"} pada {fmtDateTime(b.resolvedAt)}
                               </div>
                             </div>
                           )}

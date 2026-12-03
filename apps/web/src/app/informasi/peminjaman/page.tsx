@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Modal } from "@/components/Modal";
 import { PublicShell } from "@/components/PublicShell";
 import { CopyCode } from "@/components/CopyCode";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
@@ -74,10 +75,11 @@ export default function PeminjamanInfoPage() {
   const [created, setCreated] = useState<{ kodePengajuan: string; keperluan: string; tanggal: string } | null>(null);
 
   const [statusEmail, setStatusEmail] = useState("");
-  const [statusResult, setStatusResult] = useState<BookingStatus | null>(null);
   const [statusResultAll, setStatusResultAll] = useState<BookingStatus[]>([]);
   const [statusError, setStatusError] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusSearched, setStatusSearched] = useState(false);
   const [minTanggal, setMinTanggal] = useState("");
 
   useEffect(() => {
@@ -136,7 +138,7 @@ export default function PeminjamanInfoPage() {
       );
       setCreated(res);
       setStatusEmail(form.emailPeminjam);
-      setStatusResult(null);
+      setStatusSearched(false);
       setStatusResultAll([]);
       setStatusError("");
       setForm({ ...EMPTY, labId: form.labId });
@@ -152,8 +154,8 @@ export default function PeminjamanInfoPage() {
   async function checkStatus(e: React.FormEvent) {
     e.preventDefault();
     setStatusError("");
-    setStatusResult(null);
     setStatusResultAll([]);
+    setStatusSearched(false);
     setStatusLoading(true);
     try {
       if (!statusEmail.trim()) {
@@ -166,12 +168,12 @@ export default function PeminjamanInfoPage() {
         false,
       );
       const results = Array.isArray(res) ? res : [res];
-      setStatusResult(results[0]);
       setStatusResultAll(results);
     } catch (err: any) {
       setStatusError(err.message);
     } finally {
       setStatusLoading(false);
+      setStatusSearched(true);
     }
   }
 
@@ -191,10 +193,18 @@ export default function PeminjamanInfoPage() {
               Peminjaman laboratorium
             </h1>
             <p className="section-note">
-              Ajukan pemakaian lab di luar jadwal praktikum. Tidak perlu masuk — cukup isi data dan
+              Ajukan pemakaian lab di luar jadwal praktikum. Tidak perlu masuk - cukup isi data dan
               gunakan email Anda untuk memantau status kapan saja.
             </p>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setStatusOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <Icon name="search" size={15} /> Cek status pengajuan
+          </button>
         </div>
 
         {created && (
@@ -240,7 +250,7 @@ export default function PeminjamanInfoPage() {
                   <option value="">Pilih laboratorium</option>
                   {labs.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.kode} — {labDisplayName(l.nama, l.kode)} ({labRoom(l.nama, l.lokasi)})
+                      {l.kode} - {labDisplayName(l.nama, l.kode)} ({labRoom(l.nama, l.lokasi)})
                     </option>
                   ))}
                 </select>
@@ -395,89 +405,6 @@ export default function PeminjamanInfoPage() {
 
           <div>
             <div className="card">
-              <div className="card-head">
-                <div>
-                  <h2 className="card-title">Cek status pengajuan</h2>
-                  <p className="card-note">Masukkan email yang Anda gunakan saat mengajukan.</p>
-                </div>
-                <Icon name="search" size={18} />
-              </div>
-
-              <form onSubmit={checkStatus} className="form-grid">
-                <div className="field">
-                  <label htmlFor="s-email">Email</label>
-                  <input
-                    id="s-email"
-                    className="input"
-                    type="email"
-                    value={statusEmail}
-                    onChange={(e) => setStatusEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <button className="btn btn-secondary" type="submit" disabled={statusLoading}>
-                    <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
-                  </button>
-                </div>
-              </form>
-
-              {statusError && (
-                <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
-                  {statusError}
-                </div>
-              )}
-
-              {statusResultAll && statusResultAll.length > 0 && (
-                <div className="status-result">
-                  {statusResultAll.length > 1 && (
-                    <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
-                      Ditemukan {statusResultAll.length} pengajuan untuk email Anda:
-                    </p>
-                  )}
-                  {statusResultAll.map((r) => (
-                    <div key={r.kodePengajuan} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, marginBottom: 10, background: "var(--surface)" }}>
-                      <div className="status-result-head" style={{ marginBottom: 10 }}>
-                        <code className="code-value">{r.kodePengajuan}</code>
-                        <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
-                          {STATUS_LABEL[r.status] || r.status}
-                        </span>
-                      </div>
-                      <dl className="status-list">
-                        <div>
-                          <dt>Laboratorium</dt>
-                          <dd>{r.lab ? `${r.lab.kode} — ${labDisplayName(r.lab.nama, r.lab.kode)}` : "-"}</dd>
-                        </div>
-                        <div>
-                          <dt>Jadwal</dt>
-                          <dd>
-                            {fmtDate(r.tanggal)} · {r.jamMulai}–{r.jamSelesai}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Keperluan</dt>
-                          <dd>{r.keperluan}</dd>
-                        </div>
-                        <div>
-                          <dt>Peserta</dt>
-                          <dd>{r.jumlahPeserta || "-"} orang</dd>
-                        </div>
-                      </dl>
-                      {r.alasanKeputusan && (
-                        <div className="alert alert-danger" style={{ marginTop: 10 }}>
-                          Catatan koordinator: {r.alasanKeputusan}
-                        </div>
-                      )}
-                      <p className="field-hint" style={{ marginTop: 10 }}>
-                        Status terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="card">
               <h2 className="card-title">Sebelum mengajukan</h2>
               <p className="section-note" style={{ margin: "6px 0 12px" }}>
                 Periksa jadwal laboratorium agar pengajuan tidak bertabrakan dengan kegiatan praktikum.
@@ -486,8 +413,102 @@ export default function PeminjamanInfoPage() {
                 <Icon name="calendar" size={15} /> Lihat jadwal laboratorium
               </Link>
             </div>
+
           </div>
         </div>
+
+        <Modal
+          open={statusOpen}
+          onClose={() => setStatusOpen(false)}
+          title="Cek status pengajuan"
+          eyebrow="Peminjaman"
+          subtitle="Masukkan email yang Anda gunakan saat mengajukan peminjaman."
+          size="md"
+          footer={
+            <button type="button" className="btn btn-secondary" onClick={() => setStatusOpen(false)}>
+              Tutup
+            </button>
+          }
+        >
+          <form onSubmit={checkStatus} className="status-check-form">
+            <div className="field">
+              <label htmlFor="s-email">Email</label>
+              <input
+                id="s-email"
+                className="input"
+                type="email"
+                data-autofocus
+                placeholder="Email pemohon"
+                value={statusEmail}
+                onChange={(e) => setStatusEmail(e.target.value)}
+                required
+              />
+            </div>
+            <button className="btn" type="submit" disabled={statusLoading}>
+              <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
+            </button>
+          </form>
+
+          {statusError && (
+            <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
+              {statusError}
+            </div>
+          )}
+
+          {statusSearched && !statusError && statusResultAll.length === 0 && (
+            <div className="empty" style={{ padding: "18px 0 4px" }}>
+              <Icon name="search" size={20} />
+              <p className="empty-title">Pengajuan tidak ditemukan</p>
+              <p className="empty-text">Periksa kembali email yang Anda gunakan saat mengajukan peminjaman.</p>
+            </div>
+          )}
+
+          {statusResultAll.length > 0 && (
+            <div className="status-result-list" style={{ marginTop: 14 }}>
+              {statusResultAll.length > 1 && (
+                <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
+                  Ditemukan {statusResultAll.length} pengajuan untuk email Anda:
+                </p>
+              )}
+              {statusResultAll.map((r) => (
+                <div key={r.kodePengajuan} className="status-card">
+                  <div className="status-card-head">
+                    <code className="code-value">{r.kodePengajuan}</code>
+                    <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[r.status] || r.status}
+                    </span>
+                  </div>
+                  <dl className="status-list">
+                    <div>
+                      <dt>Laboratorium</dt>
+                      <dd>{r.lab ? `${r.lab.kode} - ${labDisplayName(r.lab.nama, r.lab.kode)}` : "-"}</dd>
+                    </div>
+                    <div>
+                      <dt>Jadwal</dt>
+                      <dd>{fmtDate(r.tanggal)} · {r.jamMulai}–{r.jamSelesai}</dd>
+                    </div>
+                    <div>
+                      <dt>Keperluan</dt>
+                      <dd>{r.keperluan}</dd>
+                    </div>
+                    <div>
+                      <dt>Peserta</dt>
+                      <dd>{r.jumlahPeserta || "-"} orang</dd>
+                    </div>
+                  </dl>
+                  {r.alasanKeputusan && (
+                    <div className="alert alert-danger" style={{ marginTop: 10 }}>
+                      Catatan koordinator: {r.alasanKeputusan}
+                    </div>
+                  )}
+                  <p className="field-hint" style={{ marginTop: 10 }}>
+                    Status terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
 
         <div className="feature-grid cols-4" style={{ marginTop: 22, marginBottom: 18 }}>
           {STEPS.map((step) => (

@@ -6,7 +6,7 @@ test.describe("Tema SIOLIK", () => {
     await page.goto("/");
 
     await expect(page.getByText("SIOLIK").first()).toBeVisible();
-    await expect(page.locator('img[src*="siolik-full"]')).toBeVisible();
+    await expect(page.locator('img[src*="siolik-full"]')).toHaveCount(0);
     await expect(page.locator('img[src*="siolik-icon"]')).toBeVisible();
     await expect(page.getByText("LabOps", { exact: true })).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
@@ -31,12 +31,27 @@ test.describe("Tema SIOLIK", () => {
     expect(data.icons.some((icon: any) => icon.purpose === "maskable")).toBeTruthy();
   });
 
-  test("rail aplikasi menampilkan brand SIOLIK", async ({ page }) => {
+  test("rail aplikasi memakai ikon saat sempit dan logo penuh saat lebar", async ({ page }) => {
     await login(page, "admin");
 
-    await expect(page.locator(".rail-brand")).toContainText("SIOLIK");
-    await expect(page.locator(".rail-brand img")).toBeVisible();
-    await expect(page.locator(".rail-brand")).toHaveAttribute("aria-label", "SIOLIK — Beranda");
+    await expect(page.locator(".rail-brand")).toHaveAttribute("aria-label", "SIOLIK - Beranda");
+    await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-icon/);
+    await expect(page.locator(".rail-brand-name")).toHaveCount(0);
+    await expect(page.locator(".topbar-brand img")).toBeVisible();
+
+    await page.getByRole("button", { name: "Lebarkan navigasi" }).click();
+    await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-full-wide/);
+    await page.waitForFunction(() => {
+      const img = document.querySelector(".rail-brand img") as HTMLImageElement | null;
+      return !!img?.complete && img.naturalWidth > 0;
+    });
+    const logo = await page.locator(".rail-brand img").evaluate((img: HTMLImageElement) => ({
+      ratio: img.naturalWidth / img.naturalHeight,
+      height: img.getBoundingClientRect().height,
+    }));
+    expect(logo.ratio).toBeGreaterThan(3);
+    expect(logo.height).toBeGreaterThan(45);
+    await expect(page.locator(".rail-brand")).not.toContainText("SIOLIK");
     await logout(page);
   });
 

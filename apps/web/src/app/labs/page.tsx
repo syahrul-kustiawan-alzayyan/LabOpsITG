@@ -281,7 +281,7 @@ export default function LabsPage() {
                   {lab.foto ? (
                     <img
                       src={fileUrl(lab.foto)}
-                      alt={`Foto ${namaLab} — ${ruangLab}`}
+                      alt={`Foto ${namaLab} - ${ruangLab}`}
                       className="lab-card-image"
                     />
                   ) : (

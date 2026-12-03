@@ -176,7 +176,7 @@ export default function AuditPage() {
                       </td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{l.actor?.nama || "Sistem"}</div>
-                        <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{l.actor?.email || "—"}</div>
+                        <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{l.actor?.email || "-"}</div>
                       </td>
                       <td>
                         <span className="badge badge-plain">{ACTION_LABEL[l.action] || l.action}</span>
@@ -202,7 +202,7 @@ export default function AuditPage() {
                                 Nilai sebelumnya
                               </div>
                               <pre style={{ margin: 0, fontSize: 13.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 180, overflow: "auto" }}>
-                                {l.oldValue ? JSON.stringify(l.oldValue, null, 2) : "—"}
+                                {l.oldValue ? JSON.stringify(l.oldValue, null, 2) : "-"}
                               </pre>
                             </div>
                             <div>
@@ -210,7 +210,7 @@ export default function AuditPage() {
                                 Nilai sesudahnya
                               </div>
                               <pre style={{ margin: 0, fontSize: 13.5, background: "var(--surface-2)", padding: 8, borderRadius: 5, maxHeight: 180, overflow: "auto" }}>
-                                {l.newValue ? JSON.stringify(l.newValue, null, 2) : "—"}
+                                {l.newValue ? JSON.stringify(l.newValue, null, 2) : "-"}
                               </pre>
                             </div>
                           </div>

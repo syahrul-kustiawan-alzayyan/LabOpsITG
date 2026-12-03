@@ -265,7 +265,7 @@ export default function BookingsPage() {
                   <option value="">Pilih lab</option>
                   {labs.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.kode} — {l.nama}
+                      {l.kode} - {l.nama}
                     </option>
                   ))}
                 </select>
@@ -473,10 +473,10 @@ export default function BookingsPage() {
               </div>
             )}
             <div>
-              <strong>Peserta:</strong> {detail.jumlahPeserta || "—"}
+              <strong>Peserta:</strong> {detail.jumlahPeserta || "-"}
             </div>
             <div>
-              <strong>Kebutuhan khusus:</strong> {detail.kebutuhanKhusus || "—"}
+              <strong>Kebutuhan khusus:</strong> {detail.kebutuhanKhusus || "-"}
             </div>
             <div>
               <strong>Diproses oleh:</strong> {detail.pemroses?.nama || "belum diproses"}

@@ -3,16 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { RoleBadge } from "@/components/RoleBadge";
 
 const STATUS_BADGE: Record<string, string> = {
   HADIR: "badge-success",
   TIDAK_HADIR: "badge-danger",
-};
-
-const PERAN_LABEL: Record<string, string> = {
-  INSTRUKTUR: "Instruktur",
-  ASISTEN_DOSEN: "Asisten dosen",
-  LAINNYA: "Lainnya",
 };
 
 function initials(name: string) {
@@ -192,7 +187,7 @@ export default function ValidateAttendancePage() {
               </div>
               <div className="validate-field">
                 <span className="validate-label">Kode</span>
-                <span className="validate-value">{result.sesi.kode ?? "—"}</span>
+                <span className="validate-value">{result.sesi.kode ?? "-"}</span>
               </div>
               <div className="validate-field">
                 <span className="validate-label">Kelas</span>
@@ -200,7 +195,7 @@ export default function ValidateAttendancePage() {
               </div>
               <div className="validate-field">
                 <span className="validate-label">Pertemuan ke-</span>
-                <span className="validate-value">{result.pertemuanKe ?? "—"}</span>
+                <span className="validate-value">{result.pertemuanKe ?? "-"}</span>
               </div>
               {result.materi && (
                 <div className="validate-field" style={{ gridColumn: "1 / -1" }}>
@@ -273,14 +268,14 @@ export default function ValidateAttendancePage() {
                           </div>
                         </td>
                         <td>
-                          <span className="badge badge-muted">{PERAN_LABEL[m.peran] || m.peran}</span>
+                          <RoleBadge peran={m.peran} />
                         </td>
                         <td>
-                          <span className="badge badge-plain">{m.pertemuanKe ?? "—"}</span>
+                          <span className="badge badge-plain">{m.pertemuanKe ?? "-"}</span>
                         </td>
                         <td>
                           <span className="badge badge-muted" style={{ fontSize: 11.5, maxWidth: 120, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {m.materi ?? "—"}
+                            {m.materi ?? "-"}
                           </span>
                         </td>
                         <td>
@@ -294,7 +289,7 @@ export default function ValidateAttendancePage() {
                               ✓
                             </span>
                           ) : (
-                            <span className="badge badge-muted">—</span>
+                            <span className="badge badge-muted">-</span>
                           )}
                         </td>
                       </tr>

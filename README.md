@@ -8,7 +8,7 @@ Monorepo pnpm + Turborepo: Next.js (web) dan NestJS (API) dengan PostgreSQL/Pris
 - **Jadwal lab** — peta lab × jam, filter per lab/hari/semester, pencegahan konflik sesi.
 - **Peminjaman** — pengajuan, pengecekan slot otomatis, persetujuan koordinator, penolakan dengan alasan, pembatalan, penyelesaian. Pengajuan juga bisa dilakukan tanpa akun lewat halaman publik.
 - **Kendala** — tiket bernomor, penanggung jawab, riwayat status, tenggat SLA per urgensi, lampiran foto. Pelaporan juga tersedia tanpa akun.
-- **Absensi** — token QR per sesi (berlaku 15 menit), QR statis lab sebagai cadangan, peserta kelas terdaftar, rekap dan koreksi sebelum divalidasi KM.
+- **Absensi** — token QR per sesi (berlaku 15 menit), QR statis lab sebagai cadangan, peserta kelas terdaftar, rekap dan koreksi sebelum divalidasi KM, serta persetujuan kaprodi per pertemuan sebelum masuk insentif.
 - **Inventaris** — aset per lab, kondisi, mutasi antar-lab, keterkaitan dengan tiket kendala.
 - **Rekrutmen** — periode, lamaran dengan berkas PDF, tahapan seleksi, keputusan otomatis menambah instruktur/asisten dosen ke mata kuliah.
 - **Laporan & Prodi** — ringkasan status, laporan mingguan, dasbor pimpinan, dasbor prodi, ekspor CSV.
@@ -272,6 +272,8 @@ Endpoint di bawah `/public/*` tidak memakai guard.
 - `POST /attendance/instruktur/sessions/:sesiId/qr` — tampilkan ulang QR validasi
 - `POST /attendance/validate` — pindai QR validasi KM
 - `POST /attendance/validate/confirm`
+- `POST /attendance/kaprodi/validate` `{ attendanceId, validated }` — setujui atau batalkan validasi kaprodi per baris pertemuan
+- `POST /attendance/kaprodi/validate-session` `{ sesiId, tanggal, pertemuanKe, validated }` — setujui atau batalkan seluruh pengajar eligible pada satu pertemuan
 - `GET  /attendance/recap/:sesiId`
 - `GET  /attendance/enrollments/:sesiId`
 - `POST /attendance/enrollments` `{ sesiId, userId }`

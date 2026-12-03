@@ -27,7 +27,7 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer",
+    default: "SIOLIK - Sistem Informasi Operasional Laboratorium Ilmu Komputer",
     template: "%s · SIOLIK Ilkom ITG",
   },
   description:
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   applicationName: "SIOLIK",
   authors: [{ name: "Laboratorium Ilmu Komputer ITG" }],
   openGraph: {
-    title: "SIOLIK — Sistem Informasi Operasional Laboratorium Ilmu Komputer",
+    title: "SIOLIK - Sistem Informasi Operasional Laboratorium Ilmu Komputer",
     description: "Jadwal, peminjaman, kendala, absensi, dan inventaris laboratorium dalam satu tempat.",
     type: "website",
     locale: "id_ID",

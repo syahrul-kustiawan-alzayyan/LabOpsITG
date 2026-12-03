@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { Icon, IconName } from "@/components/Icon";
+import { StaffRoleTables, type CourseStaffItem } from "@/components/StaffRoleTables";
 import { labDisplayName, labRoom } from "@/lib/lab-label";
 import { BarChart } from "@/components/charts/BarChart";
 import { ChartCard } from "@/components/charts/ChartCard";
@@ -41,8 +42,6 @@ function fmtShort(value?: string | null) {
   return new Date(value).toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
 }
 
-const HARI_NAMA = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-
 export default function KoordinatorPage() {
   const [me, setMe] = useState<any>(null);
   const [today, setToday] = useState<any>(null);
@@ -56,7 +55,6 @@ export default function KoordinatorPage() {
   const [issues, setIssues] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [schedules, setSchedules] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     let alive = true;
@@ -70,8 +68,7 @@ export default function KoordinatorPage() {
       const todayUrl = "/reports/today?" + params.toString();
       const dashUrl = "/reports/dashboard?" + params.toString();
       const coursesUrl = "/courses?" + params.toString();
-      const schedulesUrl = "/schedules?" + params.toString();
-      const [t, d, l, c, inv, p, apps, pendingBookings, issueList, schedList] = await Promise.all([
+      const [t, d, l, c, inv, p, apps, pendingBookings, issueList] = await Promise.all([
         api<any>(todayUrl),
         api<any>(dashUrl),
         api<any[]>("/labs?" + params.toString()),
@@ -81,7 +78,6 @@ export default function KoordinatorPage() {
         api<any[]>("/recruitment/applications?" + params.toString()).catch(() => []),
         api<any[]>("/bookings?" + params.toString() + "&status=DIAJUKAN&limit=5").catch(() => []),
         api<any[]>("/issues?limit=8&" + params.toString()).catch(() => []),
-        api<any[]>(schedulesUrl).catch(() => []),
       ]);
       if (!alive) return;
 
@@ -94,7 +90,6 @@ export default function KoordinatorPage() {
       setApplications(apps);
       setPending(pendingBookings);
       setIssues(issueList.filter((i) => !["SELESAI", "DITOLAK"].includes(i.status)));
-      setSchedules(schedList);
     } catch (e: any) {
       if (alive) setError(e?.message || "Tidak dapat memuat dasbor koordinator.");
     } finally {
@@ -165,46 +160,46 @@ export default function KoordinatorPage() {
     [rooms],
   );
 
-  /** Gabungkan instruktur/asisten dengan mata kuliah yang diampu dan sesi jadwal mereka. */
-  const staffWithSchedule = useMemo(() => {
-    const map = new Map<string, any>();
-
-    const addPerson = (id: string, nama: string, role: string, email?: string) => {
-      if (!id || !nama) return;
-      if (!map.has(id)) map.set(id, { id, nama, role, email, courses: new Set<string>(), sessions: [] as any[] });
-    };
-
-    // Dari schedules: pengampu + asisten
-    for (const s of schedules) {
-      if (s.pengampu?.id) {
-        addPerson(s.pengampu.id, s.pengampu.nama, "Instruktur", s.pengampu.email);
-        const p = map.get(s.pengampu.id);
-        if (s.course?.nama) p.courses.add(s.course.nama);
-        p.sessions.push(s);
-      }
-      for (const a of (s.asisten || [])) {
-        addPerson(a.id, a.nama, "Asisten Dosen", a.email);
-        const p = map.get(a.id);
-        if (s.course?.nama) p.courses.add(s.course.nama);
-        p.sessions.push(s);
-      }
-    }
-
-    // Dari courses: instruktur mata kuliah
-    for (const c of courses) {
-      if (c.instruktur?.id) {
-        addPerson(c.instruktur.id, c.instruktur.nama, "Instruktur", c.instruktur.email);
-        const p = map.get(c.instruktur.id);
-        if (c.nama) p.courses.add(c.nama);
-      }
-    }
-
-    return Array.from(map.values()).map((p) => ({
-      ...p,
-      courses: Array.from(p.courses),
-      sessionCount: p.sessions.length,
-    })).sort((a, b) => a.nama.localeCompare(b.nama));
-  }, [schedules, courses]);
+  /** Satu kartu per mata kuliah agar tim pengajar tidak berulang per orang. */
+  const courseStaffItems = useMemo<CourseStaffItem[]>(
+    () =>
+      courses.map((course) => ({
+        id: course.id,
+        kode: course.kode,
+        nama: course.nama,
+        status: course.status,
+        instruktur: course.instruktur
+          ? { id: course.instruktur.id, nama: course.instruktur.nama, nim: course.instruktur.nim ?? null }
+          : null,
+        dosen: course.dosen ? { nama: course.dosen.nama } : null,
+        kelas: (course.kelas || []).map((kelas: any) => ({
+          id: kelas.id,
+          nama: kelas.kelas || kelas.nama || "-",
+          hari: kelas.hari ?? null,
+          jamMulai: kelas.jamMulai ?? null,
+          jamSelesai: kelas.jamSelesai ?? null,
+          lab: kelas.lab?.kode || "",
+        })),
+        asisten: (course.asisten || []).map((asisten: any) => ({
+          id: asisten.id,
+          nama: asisten.nama,
+          nim: asisten.nim ?? null,
+        })),
+      })),
+    [courses],
+  );
+  const instructorCount = useMemo(
+    () => new Set(courses.filter((course) => course.instruktur?.id).map((course) => course.instruktur.id)).size,
+    [courses],
+  );
+  const asistenCount = useMemo(
+    () => new Set(courses.flatMap((course) => (course.asisten || []).map((asisten: any) => asisten.id))).size,
+    [courses],
+  );
+  const totalCourseSessions = useMemo(
+    () => courses.reduce((total, course) => total + (course.kelas?.length || 0), 0),
+    [courses],
+  );
 
   const greeting = me?.nama ? me.nama.split(" ")[0] : "Rekan";
   const sessionsToday = today?.sessions || [];
@@ -496,7 +491,7 @@ export default function KoordinatorPage() {
         </div>
       </div>
 
-      <div className="coord-split" style={{ marginTop: 16 }}>
+      <div style={{ marginTop: 16 }}>
         <div className="card">
           <div className="card-head">
             <div>
@@ -545,34 +540,39 @@ export default function KoordinatorPage() {
             <div>
               <h2 className="card-title">Tenaga Pengajar &amp; Jadwal</h2>
               <p className="card-note">
-                Instruktur & asisten dosen, mata kuliah yang diampu, dan sesi jadwal praktikum.
+                Setiap mata kuliah tampil sekali dengan instruktur, kelas, jadwal, dan asisten dosennya.
               </p>
             </div>
-            <Link href="/schedules" className="btn btn-secondary btn-sm">
-              Kelola Jadwal <Icon name="chevron" size={13} />
-            </Link>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link href="/staff" className="btn btn-secondary btn-sm">
+                Lihat Semua <Icon name="chevron" size={13} />
+              </Link>
+              <Link href="/schedules" className="btn btn-secondary btn-sm">
+                Kelola Jadwal <Icon name="chevron" size={13} />
+              </Link>
+            </div>
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Instruktur</span>
               <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
-                {staffWithSchedule.filter((s) => s.role === "Instruktur").length}
+                {instructorCount}
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Asisten Dosen</span>
               <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
-                {staffWithSchedule.filter((s) => s.role === "Asisten Dosen").length}
+                {asistenCount}
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 110 }}>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--ink-soft)" }}>Total Sesi</span>
               <span style={{ fontFamily: "var(--font-mono)", fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
-                {staffWithSchedule.reduce((sum, s) => sum + s.sessionCount, 0)}
+                {totalCourseSessions}
               </span>
             </div>
           </div>
-          {staffWithSchedule.length === 0 ? (
+          {courseStaffItems.length === 0 ? (
             <div className="empty" style={{ padding: "24px 0" }}>
               <Icon name="users" size={20} />
               <p className="empty-title">Belum ada tenaga pengajar</p>
@@ -587,46 +587,7 @@ export default function KoordinatorPage() {
               </div>
             </div>
           ) : (
-            <div className="room-list">
-              {staffWithSchedule.slice(0, 5).map((p) => {
-                const roleBadge = p.role === "Instruktur" ? "badge-info" : "badge-muted";
-                const upcoming = p.sessions.slice(0, 3);
-                return (
-                  <div className="room-row" key={p.id}>
-                    <div>
-                      <div className="room-name">
-                        <span style={{ fontWeight: 600, color: "var(--ink)" }}>{p.nama}</span>
-                        <span className={`badge ${roleBadge} ${p.role === "Instruktur" ? "badge-info" : "badge-muted"}`} style={{ marginLeft: 8, fontSize: 10.5 }}>
-                          {p.role}
-                        </span>
-                      </div>
-                      <div className="room-sub">
-                        {p.courses.length > 0
-                          ? `Mengampu: ${p.courses.slice(0, 2).join(p.courses.length > 2 ? ", …" : "")}`
-                          : "Belum ada mata kuliah"}
-                        {p.sessionCount > 0 ? ` · ${p.sessionCount} sesi jadwal` : ""}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      {upcoming.map((s) => (
-                        <span
-                          key={s.id}
-                          className="badge badge-muted"
-                          style={{ fontSize: 10.5, whiteSpace: "nowrap" }}
-                        >
-                          {HARI_NAMA[s.hari ?? 0]} {s.jamMulai}–{s.jamSelesai}
-                        </span>
-                      ))}
-                      {p.sessionCount > 3 && (
-                        <span className="badge badge-muted" style={{ fontSize: 10.5 }}>
-                          +{p.sessionCount - 3} lainnya
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <StaffRoleTables items={courseStaffItems} maxRowsPerRole={5} />
           )}
         </div>
       </div>

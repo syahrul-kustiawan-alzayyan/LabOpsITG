@@ -287,6 +287,7 @@ export class InsentifService {
       qrTokenScanned: TEAM_MARK,
       status: "HADIR",
       validatedBy: { not: null },
+      kaprodiValidatedAt: { not: null },
       prodiId: { in: scope.prodiIds },
       periodeId: common.periodeId,
     };
@@ -387,6 +388,7 @@ export class InsentifService {
         jamSelesai: a.sesi.jamSelesai,
         materi: a.materi,
         validatedAt: a.validatedAt,
+        kaprodiValidatedAt: a.kaprodiValidatedAt,
       });
     }
 

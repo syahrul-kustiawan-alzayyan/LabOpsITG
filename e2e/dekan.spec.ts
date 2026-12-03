@@ -61,6 +61,10 @@ test.describe("Dasbor dekan", () => {
     await card.click();
     await expect(page).toHaveURL(/\/attendance\/rekap\//);
     await expect(page.locator(".krec-class-card").first()).toBeVisible();
+    await page.locator(".krec-class-card").first().click();
+    await expect(page.locator(".ui-modal")).toBeVisible();
+    await expect(page.locator(".ui-modal-sub")).toContainText("seluruh");
+    await expect(page.getByRole("button", { name: /validasi pertemuan/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /kembali ke dasbor dekan/i })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
@@ -68,11 +72,11 @@ test.describe("Dasbor dekan", () => {
     await page.goto("/courses");
     await expect(page).toHaveURL(/\/courses$/);
     const prodiSelect = page.locator("select").filter({ hasText: "Semua prodi" });
-    await prodiSelect.selectOption({ label: "TIF — Teknik Informatika" });
+    await prodiSelect.selectOption({ label: "TIF - Teknik Informatika" });
     let courseCodes = (await page.locator(".course-kode-badge").allInnerTexts()).map((s) => s.trim());
     expect(courseCodes).toContain("GK");
     expect(courseCodes).not.toContain("TLKD");
-    await prodiSelect.selectOption({ label: "SIS — Sistem Informasi" });
+    await prodiSelect.selectOption({ label: "SIS - Sistem Informasi" });
     courseCodes = (await page.locator(".course-kode-badge").allInnerTexts()).map((s) => s.trim());
     expect(courseCodes).toContain("TLKD");
     expect(courseCodes).not.toContain("GK");

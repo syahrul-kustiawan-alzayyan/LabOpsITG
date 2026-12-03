@@ -64,10 +64,10 @@ export default function KendalaInfoPage() {
 
   const [statusNomor, setStatusNomor] = useState("");
   const [statusIdentitas, setStatusIdentitas] = useState("");
-  const [statusResult, setStatusResult] = useState<any>(null);
   const [statusResultAll, setStatusResultAll] = useState<any[]>([]);
   const [statusError, setStatusError] = useState("");
   const [statusOpen, setStatusOpen] = useState(false);
+  const [statusSearched, setStatusSearched] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
 
   useEffect(() => {
@@ -120,8 +120,8 @@ export default function KendalaInfoPage() {
   async function checkStatus(e: React.FormEvent) {
     e.preventDefault();
     setStatusError("");
-    setStatusResult(null);
     setStatusOpen(false);
+    setStatusSearched(false);
     setStatusLoading(true);
     try {
       const q = new URLSearchParams();
@@ -141,7 +141,6 @@ export default function KendalaInfoPage() {
       );
       // API sekarang mengembalikan array; ambil hasil terbaru jika satu, atau semua
       const results = Array.isArray(res) ? res : [res];
-      setStatusResult(results[0]);
       setStatusResultAll(results);
       setStatusOpen(true);
     } catch (err: any) {
@@ -149,6 +148,7 @@ export default function KendalaInfoPage() {
       setStatusOpen(true);
     } finally {
       setStatusLoading(false);
+      setStatusSearched(true);
     }
   }
 
@@ -169,10 +169,18 @@ export default function KendalaInfoPage() {
             </h1>
             <p className="section-note">
               Laporkan kerusakan perangkat, gangguan jaringan, atau masalah fasilitas. Tidak perlu
-              masuk — isi deskripsi dan minimal salah satu kontak (email atau NIM) kami catat untuk
+              masuk - isi deskripsi dan minimal salah satu kontak (email atau NIM) kami catat untuk
               verifikasi status nanti.
             </p>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setStatusOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <Icon name="search" size={15} /> Cek status kendala
+          </button>
         </div>
 
         {created && (
@@ -223,7 +231,7 @@ export default function KendalaInfoPage() {
                     <option value="">Pilih laboratorium</option>
                     {labs.map((l) => (
                       <option key={l.id} value={l.id}>
-                        {l.kode} — {labDisplayName(l.nama, l.kode)}
+                        {l.kode} - {labDisplayName(l.nama, l.kode)}
                       </option>
                     ))}
                   </select>
@@ -374,118 +382,112 @@ export default function KendalaInfoPage() {
             <div className="card">
               <h2 className="card-title">Setelah mengirim</h2>
               <p className="section-note" style={{ margin: "6px 0 12px" }}>
-                Nomor tiket ditampilkan sebagai referensi. Tidak perlu membuat akun atau memeriksa
-                status secara berkala.
+                Nomor tiket ditampilkan sebagai referensi. Simpan nomor tersebut bila ingin memeriksa
+                status lewat tombol cek status kendala.
               </p>
               <Link href="/informasi/peminjaman" className="btn btn-secondary btn-sm">
                 <Icon name="booking" size={15} /> Ajukan peminjaman
               </Link>
             </div>
-
-            <div className="card">
-              <div className="card-head">
-                <div>
-                  <h2 className="card-title">Cek status tiket kendala</h2>
-                  <p className="card-note">Masukkan email atau NIM yang dicantumkan saat melaporkan. Nomor tiket opsional jika Anda sudah mengetahuinya.</p>
-                </div>
-                <Icon name="search" size={18} />
-              </div>
-
-              <form onSubmit={checkStatus} className="form-grid">
-                <div className="field">
-                  <label htmlFor="ks-nomor">Nomor tiket (opsional)</label>
-                  <input
-                    id="ks-nomor"
-                    className="input"
-                    placeholder="KDL-XXXXXX-XXXXXX"
-                    value={statusNomor}
-                    onChange={(e) => setStatusNomor(e.target.value.toUpperCase())}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="ks-identitas">Email atau NIM</label>
-                  <input
-                    id="ks-identitas"
-                    className="input"
-                    placeholder="Email atau NIM yang dicantumkan saat pelaporan"
-                    value={statusIdentitas}
-                    onChange={(e) => setStatusIdentitas(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <button className="btn btn-secondary" type="submit" disabled={statusLoading}>
-                    <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
-                  </button>
-                </div>
-              </form>
-
-              {statusOpen && (
-                <Modal
-                  open
-                  onClose={() => setStatusOpen(false)}
-                  title="Hasil pengecekan status"
-                  eyebrow="Status tiket kendala"
-                  subtitle={
-                    statusError
-                      ? "Periksa kembali data yang Anda masukkan."
-                      : statusResultAll.length > 1
-                        ? `Ditemukan ${statusResultAll.length} tiket untuk identitas Anda.`
-                        : "Berikut status tiket yang ditemukan."
-                  }
-                  size="lg"
-                  footer={
-                    <button type="button" className="btn" onClick={() => setStatusOpen(false)}>
-                      Tutup
-                    </button>
-                  }
-                >
-                  {statusError ? (
-                    <div className="alert alert-danger" role="status">
-                      {statusError}
-                    </div>
-                  ) : statusResultAll.length === 0 ? (
-                    <p className="ui-modal-hint">Tidak ada tiket yang cocok dengan data tersebut.</p>
-                  ) : (
-                    <div className="status-result">
-                      {statusResultAll.map((r) => (
-                        <div key={r.nomorTiket} className="ui-modal-result-card">
-                          <div className="status-result-head" style={{ marginBottom: 10 }}>
-                            <code className="code-value">{r.nomorTiket}</code>
-                            <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
-                              {STATUS_LABEL[r.status] || r.status}
-                            </span>
-                          </div>
-                          <dl className="status-list">
-                            <div>
-                              <dt>Kategori</dt>
-                              <dd>{r.kategori}</dd>
-                            </div>
-                            <div>
-                              <dt>Laboratorium</dt>
-                              <dd>{r.lab ? `${r.lab.kode} — ${r.lab.nama}` : "-"}</dd>
-                            </div>
-                            <div>
-                              <dt>Pelapor</dt>
-                              <dd>{r.namaPelapor || "-"} {r.nim ? `(NIM ${r.nim})` : ""} {r.email ? `· ${r.email}` : ""}</dd>
-                            </div>
-                            <div>
-                              <dt>Deskripsi</dt>
-                              <dd>{r.deskripsi}</dd>
-                            </div>
-                          </dl>
-                          <p className="field-hint" style={{ marginTop: 10 }}>
-                            Terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </Modal>
-              )}
-            </div>
           </div>
         </div>
+
+        <Modal
+          open={statusOpen}
+          onClose={() => setStatusOpen(false)}
+          title="Cek status tiket kendala"
+          eyebrow="Kendala laboratorium"
+          subtitle="Masukkan email atau NIM yang dicantumkan saat melaporkan. Nomor tiket opsional jika Anda sudah mengetahuinya."
+          size="lg"
+          footer={
+            <button type="button" className="btn btn-secondary" onClick={() => setStatusOpen(false)}>
+              Tutup
+            </button>
+          }
+        >
+          <form onSubmit={checkStatus} className="status-check-form">
+            <div className="field">
+              <label htmlFor="ks-nomor">Nomor tiket (opsional)</label>
+              <input
+                id="ks-nomor"
+                className="input"
+                placeholder="KDL-XXXXXX-XXXXXX"
+                value={statusNomor}
+                onChange={(e) => setStatusNomor(e.target.value.toUpperCase())}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="ks-identitas">Email atau NIM</label>
+              <input
+                id="ks-identitas"
+                className="input"
+                data-autofocus
+                placeholder="Email atau NIM yang dicantumkan saat pelaporan"
+                value={statusIdentitas}
+                onChange={(e) => setStatusIdentitas(e.target.value)}
+                required
+              />
+            </div>
+            <button className="btn" type="submit" disabled={statusLoading}>
+              <Icon name="search" size={15} /> {statusLoading ? "Mencari…" : "Cek status"}
+            </button>
+          </form>
+
+          {statusError && (
+            <div className="alert alert-danger" role="status" style={{ marginTop: 12 }}>
+              {statusError}
+            </div>
+          )}
+
+          {statusSearched && !statusError && statusResultAll.length === 0 && (
+            <div className="empty" style={{ padding: "18px 0 4px" }}>
+              <Icon name="search" size={20} />
+              <p className="empty-title">Tiket tidak ditemukan</p>
+              <p className="empty-text">Periksa kembali nomor tiket, email, atau NIM yang Anda masukkan.</p>
+            </div>
+          )}
+
+          {statusResultAll.length > 0 && (
+            <div className="status-result-list" style={{ marginTop: 14 }}>
+              {statusResultAll.length > 1 && (
+                <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 10 }}>
+                  Ditemukan {statusResultAll.length} tiket untuk identitas Anda:
+                </p>
+              )}
+              {statusResultAll.map((r) => (
+                <div key={r.nomorTiket} className="status-card">
+                  <div className="status-card-head">
+                    <code className="code-value">{r.nomorTiket}</code>
+                    <span className={`badge ${STATUS_BADGE[r.status] || "badge-muted"}`}>
+                      {STATUS_LABEL[r.status] || r.status}
+                    </span>
+                  </div>
+                  <dl className="status-list">
+                    <div>
+                      <dt>Kategori</dt>
+                      <dd>{r.kategori}</dd>
+                    </div>
+                    <div>
+                      <dt>Laboratorium</dt>
+                      <dd>{r.lab ? `${r.lab.kode} - ${r.lab.nama}` : "-"}</dd>
+                    </div>
+                    <div>
+                      <dt>Pelapor</dt>
+                      <dd>{r.namaPelapor || "-"} {r.nim ? `(NIM ${r.nim})` : ""} {r.email ? `· ${r.email}` : ""}</dd>
+                    </div>
+                    <div>
+                      <dt>Deskripsi</dt>
+                      <dd>{r.deskripsi}</dd>
+                    </div>
+                  </dl>
+                  <p className="field-hint" style={{ marginTop: 10 }}>
+                    Terakhir diperbarui {new Date(r.updatedAt).toLocaleString("id-ID")}.
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
 
         <div className="info-grid" style={{ marginTop: 22 }}>
           <article className="info-card">

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { BrandIcon } from "./Brand";
+import { BrandFullRail, BrandIcon } from "./Brand";
 import { Icon, IconName } from "./Icon";
 
 type NavItem = {
@@ -26,27 +26,24 @@ type NavItem = {
 const NAV: NavItem[] = [
   // --- Operasi Laboratorium ---
   { href: "/dashboard", label: "Dasbor", icon: "terminal", roles: ["ADMIN_SYSTEM", "USER", "LEADER"], group: "Operasi Laboratorium" },
-  { href: "/koordinator", label: "Dasbor Koordinator", icon: "network", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasi Laboratorium" },
+  { href: "/koordinator", label: "Dasbor Koordinator", icon: "network", roles: ["ADMIN_SYSTEM", "COORDINATOR"], group: "Operasi Laboratorium", coordGroup: "Operasi Laboratorium" },
   { href: "/kaprodi", label: "Dasbor Kaprodi", icon: "database", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI"], group: "Operasi Laboratorium" },
   { href: "/dekan", label: "Dasbor Dekan", icon: "server", roles: ["DEKAN"], group: "Operasi Laboratorium" },
   { href: "/instruktur", label: "Dasbor Instruktur", icon: "code", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
-  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator" },
-  { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/schedules", label: "Jadwal", icon: "calendar", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Operasi Laboratorium" },
+  { href: "/courses", label: "Mata Kuliah", icon: "code", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI", "DEKAN"], group: "Manajemen Data", coordGroup: "Manajemen Pengajar" },
+  { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI"], group: "Manajemen Data", coordGroup: "Manajemen Pengajar", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/bookings", label: "Peminjaman", icon: "booking", roles: null, group: "Operasi Laboratorium", coordGroup: "Operasi Laboratorium", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/attendance", label: "Absensi", kaprodiLabel: "Rekap Absensi", dekanLabel: "Rekap Absensi", icon: "scan-line", roles: ["ADMIN_SYSTEM", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"], group: "Operasi Laboratorium" },
+  { href: "/issues", label: "Kendala", icon: "issue", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "KAPRODI"], group: "Operasi Laboratorium", coordGroup: "Operasi Laboratorium", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/instruktur/matakuliah", label: "Mata Kuliah Saya", icon: "book", roles: ["INSTRUKTUR", "ASISTEN_DOSEN"], group: "Operasi Laboratorium" },
-
-  // --- Manajemen Data ---
+  { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen Data", coordGroup: "Manajemen Pengajar", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/labs", label: "Lab", icon: "cpu", roles: null, group: "Manajemen Data", coordGroup: "Data Referensi", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
+  { href: "/inventory", label: "Inventaris", icon: "database", roles: null, group: "Manajemen Data", coordGroup: "Data Referensi", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
   { href: "/attendance/admin", label: "Admin Absensi", icon: "attendance", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Manajemen Data" },
-  { href: "/courses", label: "Mata Kuliah", icon: "code", roles: ["ADMIN_SYSTEM", "COORDINATOR", "KAPRODI", "DEKAN"], group: "Manajemen Data", coordGroup: "Menu Koordinator" },
-  { href: "/labs", label: "Lab", icon: "cpu", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/inventory", label: "Inventaris", icon: "database", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/staff", label: "Instruktur & Asisten", icon: "staff", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/recruitment", label: "Rekrutmen", icon: "recruitment", roles: null, group: "Manajemen Data", coordGroup: "Menu Koordinator", hiddenFor: ["INSTRUKTUR", "ASISTEN_DOSEN"] },
-  { href: "/insentif", label: "Insentif", icon: "binary", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI", "DEKAN", "INSTRUKTUR", "ASISTEN_DOSEN"], group: "Manajemen Data" },
+  { href: "/insentif", label: "Insentif", icon: "binary", roles: ["ADMIN_SYSTEM", "LEADER", "KAPRODI", "DEKAN"], group: "Manajemen Data" },
 
   // --- Wawasan & Sistem ---
-  { href: "/notifications", label: "Notifikasi", icon: "bell", roles: ["ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN", "KAPRODI", "DEKAN"], group: "Wawasan & Sistem", coordGroup: "Menu Koordinator" },
   { href: "/reports", label: "Laporan", icon: "network", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
   { href: "/prodi", label: "Prodi", icon: "network", roles: ["ADMIN_SYSTEM", "LEADER"], group: "Wawasan & Sistem" },
   { href: "/audit", label: "Jejak Audit", icon: "shield", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
@@ -54,7 +51,7 @@ const NAV: NavItem[] = [
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
 ];
 
-const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance", "/notifications"];
+const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance"];
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN_SYSTEM: "Admin sistem",
@@ -287,7 +284,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   // Kaprodi hanya melihat menu terkait prodi miliknya.
   const allowed = NAV.filter((n) => {
     if (role && n.hiddenFor?.includes(role)) return false;
-    if (role === "COORDINATOR") return n.href === "/koordinator" || n.coordGroup === "Menu Koordinator";
+    if (role === "COORDINATOR") return n.href === "/koordinator" || !!n.coordGroup;
     if (isDekan) return n.href === "/dekan" || (n.roles && n.roles.includes("DEKAN"));
     if (isKaprodi) return n.href === "/kaprodi" || (n.roles && n.roles.includes("KAPRODI"));
     if (!n.roles) return true;
@@ -299,12 +296,20 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const groupOf = (n: NavItem) => {
     if (role === "COORDINATOR" && n.coordGroup) return n.coordGroup;
     if (isDekan) return "Menu Dekan";
-    if (isKaprodi && n.roles && n.roles.includes("KAPRODI")) return "Menu Kaprodi";
+    if (isKaprodi) {
+      // Section khusus kaprodi, tidak mengikuti section koordinator
+      if (n.href === "/kaprodi" || n.href === "/schedules" || n.href === "/attendance" || n.href === "/issues") return "Dasbor & Operasi";
+      if (n.href === "/courses" || n.href === "/staff") return "Manajemen Pengajar";
+      if (n.href === "/insentif") return "Keuangan";
+      return "Menu Kaprodi";
+    }
     if (isInstruktur) return "Menu Instruktur";
     return n.group;
   };
   const groups = Array.from(new Set(allowed.map(groupOf)));
   const current = NAV.find((n) => n.href === pathname);
+  // Halaman notifikasi tetap dapat dibuka dari tombol lonceng, walau tidak lagi ada di sidebar.
+  const pageTitle = current?.label || (pathname.startsWith("/notifications") ? "Notifikasi" : "SIOLIK");
   const homeHref =
     role === "COORDINATOR"
       ? "/koordinator"
@@ -317,13 +322,13 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             : "/dashboard";
   const mobileHrefs =
     role === "COORDINATOR"
-      ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment", "/notifications"]
+      ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment"]
       : isDekan
-        ? ["/dekan", "/courses", "/attendance", "/insentif", "/notifications"]
+        ? ["/dekan", "/courses", "/attendance", "/insentif"]
         : isKaprodi
-          ? ["/kaprodi", "/attendance", "/insentif", "/schedules", "/notifications"]
+          ? ["/kaprodi", "/attendance", "/insentif", "/schedules"]
           : isInstruktur
-          ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/insentif", "/schedules", "/notifications"]
+          ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/schedules"]
           : MOBILE;
   // Jika beberapa menu berbagi prefix (mis. /attendance dan /attendance/admin),
   // hanya menu dengan prefix terpanjang yang ditandai aktif.
@@ -338,16 +343,18 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
           href={homeHref}
           className="rail-brand"
           style={{ textDecoration: "none" }}
-          title="SIOLIK — Beranda"
-          aria-label="SIOLIK — Beranda"
+          title="SIOLIK - Beranda"
+          aria-label="SIOLIK - Beranda"
         >
-          <span className="rail-mark rail-mark-image" aria-hidden="true">
-            <BrandIcon size={30} priority />
-          </span>
-          <span className="rail-brand-text">
-            <span className="rail-brand-name">SIOLIK</span>
-            <span className="rail-brand-sub">Ilkom ITG</span>
-          </span>
+          {open ? (
+            <span className="rail-brand-full-wrap">
+              <BrandFullRail width={196} className="rail-brand-full" priority />
+            </span>
+          ) : (
+            <span className="rail-mark rail-mark-image" aria-hidden="true">
+              <BrandIcon size={30} priority />
+            </span>
+          )}
         </Link>
 
         {loaded && user && periods.length > 0 && (
@@ -427,7 +434,10 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
       <div className="main">
         <header className="topbar">
           <div className="topbar-context">
-            <span className="topbar-title">{current?.label || "SIOLIK"}</span>
+            <Link href={homeHref} className="topbar-brand" aria-label="SIOLIK - Beranda">
+              <BrandIcon size={26} priority />
+            </Link>
+            <span className="topbar-title">{pageTitle}</span>
             {today && <span className="topbar-date">{today}</span>}
           </div>
 

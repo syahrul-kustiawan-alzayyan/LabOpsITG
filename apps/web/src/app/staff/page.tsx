@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, fileUrl, uploadFile, withPeriode, getSelectedPeriodeId } from "@/lib/api";
 import { downloadCsv } from "@/lib/export";
 import { Icon } from "@/components/Icon";
-import { Pagination } from "@/components/Pagination";
 import { Modal } from "@/components/Modal";
+import { StaffRoleTables, type CourseStaffItem } from "@/components/StaffRoleTables";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -35,15 +35,6 @@ type SesiRow = {
 
 const UNASSIGNED = "__belum_ditugaskan__";
 
-function initials(nama: string) {
-  return nama
-    .split(" ")
-    .map((p) => p[0]?.toUpperCase())
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("");
-}
-
 export default function StaffPage() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -54,9 +45,6 @@ export default function StaffPage() {
   const [editSesi, setEditSesi] = useState<SesiRow | null>(null);
   const [pengampuId, setPengampuId] = useState("");
   const [asistenIds, setAsistenIds] = useState<string[]>([]);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
 
   /* Edit user (instruktur / asisten) popup */
@@ -66,6 +54,8 @@ export default function StaffPage() {
 
   const isCoord = !!me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
   const isInstruktur = !!me && !isCoord && (me.role === "INSTRUKTUR" || me.subRoles?.includes("INSTRUKTUR"));
+  const isKaprodi = !!me && me.role === "KAPRODI";
+  const canManage = isCoord || isKaprodi;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,15 +64,32 @@ export default function StaffPage() {
       const qs = new URLSearchParams(per as Record<string, string>).toString();
       const schedulesUrl = "/schedules" + (qs ? "?" + qs : "");
       const usersUrl = "/users?pageSize=100" + (qs ? "&" + qs : "");
-      const [meRes, schedRes] = await Promise.all([
-        api<{ user: any }>("/auth/me"),
-        api<any[]>(schedulesUrl).catch(() => []),
-      ]);
+      const meRes = await api<{ user: any }>("/auth/me");
       const meUser = meRes.user;
       let userRes: any[] = [];
-      if (["ADMIN_SYSTEM", "COORDINATOR"].includes(meUser?.role ?? "")) {
-        userRes = await api<any[]>(usersUrl).catch(() => []);
+      let schedRes: any[] = [];
+
+      if (meUser?.role === "KAPRODI" && meUser?.prodiId) {
+        // Kaprodi hanya melihat instruktur & asisten dari mata kuliah prodi miliknya.
+        const [courses, schedules, users] = await Promise.all([
+          api<any[]>(`/courses?prodiId=${meUser.prodiId}` + (qs ? "&" + qs : "")).catch(() => []),
+          api<any[]>(schedulesUrl).catch(() => []),
+          api<any[]>(usersUrl + `&prodiId=${meUser.prodiId}`).catch(() => []),
+        ]);
+        const courseIds = new Set(courses.map((c) => c.id));
+        schedRes = schedules.filter((s: any) => courseIds.has(s.course?.id));
+        userRes = users;
+      } else {
+        const [schedules, users] = await Promise.all([
+          api<any[]>(schedulesUrl).catch(() => []),
+          ["ADMIN_SYSTEM", "COORDINATOR"].includes(meUser?.role ?? "")
+            ? api<any[]>(usersUrl).catch(() => [])
+            : [],
+        ]);
+        schedRes = schedules;
+        userRes = users;
       }
+
       setMe(meUser);
       setSchedules(schedRes);
       setUsers(userRes);
@@ -140,13 +147,13 @@ export default function StaffPage() {
     return rows;
   }, [schedules]);
 
-  /** Kelompokkan per instruktur, lalu filter sesuai akses. */
+  /** Kelompokkan per mata kuliah, lalu filter sesuai akses. */
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const map = new Map<string, { id: string; nama: string; email: string; nim: string | null; rows: SesiRow[] }>();
+    const map = new Map<string, { id: string; nama: string; kode: string; rows: SesiRow[] }>();
 
     for (const r of flatRows) {
-      if (r.instrukturId === UNASSIGNED && !isCoord) continue;
+      if (r.instrukturId === UNASSIGNED && !canManage) continue;
       // Instruktur hanya melihat sesi yang menjadi pengajarnya (lewat mata kuliah)
       if (isInstruktur && r.instrukturId !== me?.id) continue;
       if (filterStaff && r.instrukturId !== filterStaff) continue;
@@ -163,9 +170,9 @@ export default function StaffPage() {
           r.asisten.some((a) => a.nama.toLowerCase().includes(q) || (a.nim || "").toLowerCase().includes(q));
         if (!hit) continue;
       }
-      const key = r.instrukturId;
+      const key = r.kode;
       if (!map.has(key)) {
-        map.set(key, { id: r.instrukturId, nama: r.instrukturNama, email: r.instrukturEmail, nim: r.instrukturNim, rows: [] });
+        map.set(key, { id: r.kode, nama: r.nama, kode: r.kode, rows: [] });
       }
       map.get(key)!.rows.push(r);
     }
@@ -174,11 +181,7 @@ export default function StaffPage() {
     for (const g of list) {
       g.rows.sort((a, b) => a.hari - b.hari || a.jamMulai.localeCompare(b.jamMulai));
     }
-    return list.sort((a, b) => {
-      if (a.id === UNASSIGNED) return 1;
-      if (b.id === UNASSIGNED) return -1;
-      return a.nama.localeCompare(b.nama);
-    });
+    return list.sort((a, b) => a.nama.localeCompare(b.nama));
   }, [flatRows, search, filterStaff, isCoord]);
 
   const instrukturOptions = useMemo(() => {
@@ -195,30 +198,41 @@ export default function StaffPage() {
   const totalSesi = flatRows.length;
   const totalAsisten = new Set(flatRows.flatMap((r) => r.asisten.map((a) => a.id))).size;
   const unassigned = flatRows.filter((r) => r.instrukturId === UNASSIGNED).length;
-  const columnCount = isCoord ? 6 : 5;
-  const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const visibleGroups = useMemo(
-    () => groups.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [groups, currentPage, pageSize]
+  const staffItems = useMemo<CourseStaffItem[]>(
+    () =>
+      groups.map((course) => {
+        const first = course.rows[0];
+        const asistenMap = new Map<string, Asisten>();
+        for (const row of course.rows) {
+          for (const asisten of row.asisten) asistenMap.set(asisten.id, asisten);
+        }
+        return {
+          id: course.id,
+          kode: course.kode,
+          nama: course.nama,
+          status: first?.status || null,
+          instruktur:
+            first && first.instrukturId !== UNASSIGNED
+              ? { id: first.instrukturId, nama: first.instrukturNama, nim: first.instrukturNim }
+              : null,
+          dosen: first?.dosenNama ? { nama: first.dosenNama } : null,
+          kelas: course.rows.map((row) => ({
+            id: row.id,
+            nama: row.kelas,
+            hari: row.hari,
+            jamMulai: row.jamMulai,
+            jamSelesai: row.jamSelesai,
+            lab: row.labKode,
+          })),
+          asisten: [...asistenMap.values()].map((asisten) => ({
+            id: asisten.id,
+            nama: asisten.nama,
+            nim: asisten.nim,
+          })),
+        };
+      }),
+    [groups],
   );
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, filterStaff]);
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  function toggleGroup(id: string) {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   function openEditSesi(s: SesiRow) {
     setEditSesi(s);
@@ -260,9 +274,7 @@ export default function StaffPage() {
     if (groups.length === 0) return;
     const rows = groups.flatMap((inst) =>
       inst.rows.map((r) => ({
-        "Instruktur": inst.nama,
-        "Email Instruktur": inst.email || "",
-        "NIM Instruktur": inst.nim || "",
+        "Instruktur": r.instrukturId === UNASSIGNED ? "" : r.instrukturNama,
         "Mata Kuliah": r.nama,
         "Kode MK": r.kode,
         "Kelas": r.kelas,
@@ -395,9 +407,9 @@ export default function StaffPage() {
       {/* Section: Tabel */}
       <div className="staff-section-head reveal reveal-3">
         <div>
-          <h2 className="staff-section-title">Instruktur &amp; Jadwal Praktikum</h2>
+          <h2 className="staff-section-title">Tim Pengajar &amp; Kelas per Mata Kuliah</h2>
           <p className="staff-section-note">
-            Satu baris per sesi jadwal, dikelompokkan menurut instruktur mata kuliah.
+            Setiap mata kuliah tampil sekali, lengkap dengan pengampu, jadwal kelas, dan asisten dosen beserta NIM.
           </p>
         </div>
         <div className="staff-filter-row">
@@ -413,7 +425,7 @@ export default function StaffPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {isCoord && (
+          {canManage && (
             <div className="staff-filter-field">
               <label className="staff-filter-label" htmlFor="staff-filter">
                 Instruktur
@@ -428,7 +440,7 @@ export default function StaffPage() {
               </select>
             </div>
           )}
-          {isCoord && (
+          {canManage && (
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -441,182 +453,83 @@ export default function StaffPage() {
         </div>
       </div>
 
-      <div className="card card-flush reveal reveal-4" style={{ marginBottom: 22 }}>
-        <div className="table-wrap" style={{ border: "none", borderRadius: 0, overflow: "visible" }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Mata kuliah</th>
-                <th>Kelas</th>
-                <th>Hari &amp; jam</th>
-                <th>Lab</th>
-                <th>Asisten dosen</th>
-                {isCoord && <th style={{ width: 90 }}>Aksi</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={columnCount} style={{ padding: 40 }}>
-                    <div className="skeleton" style={{ height: 40 }} />
-                  </td>
-                </tr>
-              ) : groups.length === 0 ? (
-                <tr>
-                  <td colSpan={columnCount}>
-                    <div className="staff-empty">
-                      <div className="staff-empty-icon">
-                        <Icon name="users" size={28} />
-                      </div>
-                      <p className="staff-empty-title">Belum ada data instruktur &amp; jadwal</p>
-                      <p className="staff-empty-text">
-                        Setujui lamaran rekrutmen dan buat jadwal praktikum agar muncul di sini.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                visibleGroups.map((inst) => (
-                  <Fragment key={inst.id}>
-                    {/* Instructor group header */}
-                    <tr className={`staff-inst-head ${inst.id === UNASSIGNED ? "is-unassigned" : ""}`}>
-                      <td colSpan={columnCount}>
-                        <div className="staff-inst-meta">
-                          <button
-                            type="button"
-                            className="staff-group-toggle"
-                            onClick={() => toggleGroup(inst.id)}
-                            aria-expanded={!collapsedGroups.has(inst.id)}
-                            aria-label={`${collapsedGroups.has(inst.id) ? "Buka" : "Ciutkan"} grup ${inst.nama}`}
-                          >
-                            <Icon name="chevron" size={14} />
-                          </button>
-                          <div className="staff-inst-avatar">{initials(inst.nama)}</div>
-                          <div className="staff-inst-info">
-                            <span className="staff-inst-name">{inst.nama}</span>
-                            {inst.email && <span className="staff-inst-email">{inst.email}</span>}
-                            {inst.nim && <span className="staff-inst-nim">NIM: {inst.nim}</span>}
-                          </div>
-                          {inst.id === UNASSIGNED && <span className="badge badge-warning">Perlu penugasan</span>}
-                          <span className="staff-inst-count">{inst.rows.length} sesi</span>
-                          {isCoord && inst.id !== UNASSIGNED && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() =>
-                                openEditUser({
-                                  id: inst.id,
-                                  nama: inst.nama,
-                                  email: inst.email,
-                                  nim: inst.nim,
-                                  subRoles: [],
-                                })
-                              }
-                            >
-                              Edit
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    {/* Session rows */}
-                    {!collapsedGroups.has(inst.id) && inst.rows.map((r) => (
-                      <tr key={r.id} className="staff-sesi-row">
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{r.nama}</div>
-                          <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2, fontFamily: "var(--font-mono)" }}>
-                            {r.kode}
-                          </div>
-                          {r.dosenNama && (
-                            <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                              <span style={{ fontWeight: 500, fontFamily: "var(--font-mono)" }}>Dosen:</span>{" "}
-                              {r.dosenNama}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <span className="badge badge-plain">{r.kelas}</span>
-                        </td>
-                        <td>
-                          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
-                            {r.jamMulai}-{r.jamSelesai}
-                          </div>
-                          <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 1 }}>{HARI[r.hari] ?? "-"}</div>
-                        </td>
-                        <td>
-                          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
-                            {r.labKode}
-                          </div>
-                          {r.labNama && (
-                            <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 1 }}>{r.labNama}</div>
-                          )}
-                        </td>
-                        <td>
-                          {r.asisten.length > 0 ? (
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                              {r.asisten.map((a) => (
-                                <Fragment key={a.id}>
-                                  <span className="staff-asisten">
-                                    {a.nama}
-                                    <span className="staff-asisten-nim">{a.nim || "—"}</span>
-                                  </span>
-                                  {isCoord && (
-                                    <button
-                                      type="button"
-                                      className="staff-asisten-edit"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openEditUser({
-                                          id: a.id,
-                                          nama: a.nama,
-                                          email: a.email,
-                                          nim: a.nim,
-                                          subRoles: ["ASISTEN_DOSEN"],
-                                        });
-                                      }}
-                                      aria-label={`Edit ${a.nama}`}
-                                    >
-                                      <Icon name="edit" size={13} />
-                                    </button>
-                                  )}
-                                </Fragment>
-                              ))}
-                            </div>
-                          ) : (
-                            <span style={{ color: "var(--ink-soft)", fontSize: 12.5 }}>Belum ada</span>
-                          )}
-                        </td>
-                        {isCoord && (
-                          <td>
-                            <button className="btn btn-secondary btn-sm" onClick={() => openEditSesi(r)}>
-                              Atur
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </Fragment>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        {groups.length > pageSize && (
-          <div className="staff-pagination">
-            <Pagination
-              total={groups.length}
-              page={currentPage}
-              pageSize={pageSize}
-              onChange={(nextPage, nextSize) => {
-                setPage(nextPage);
-                setPageSize(nextSize);
-              }}
-            />
+      <div className="reveal reveal-4" style={{ marginBottom: 22 }}>
+        {loading ? (
+          <div style={{ padding: 24 }}>
+            <div className="skeleton" style={{ height: 120 }} />
           </div>
+        ) : (
+          <StaffRoleTables
+            items={staffItems}
+            emptyTitle="Belum ada data instruktur & jadwal"
+            emptyText="Setujui lamaran rekrutmen dan buat jadwal praktikum agar muncul di sini."
+            renderInstructorAction={
+              canManage
+                ? (instruktur) => {
+                    const source = flatRows.find((row) => row.instrukturId === instruktur.id);
+                    return (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          openEditUser({
+                            id: instruktur.id,
+                            nama: instruktur.nama,
+                            email: source?.instrukturEmail || "",
+                            nim: instruktur.nim,
+                            subRoles: ["INSTRUKTUR"],
+                          })
+                        }
+                        aria-label={`Edit instruktur ${instruktur.nama}`}
+                      >
+                        <Icon name="edit" size={13} /> Edit
+                      </button>
+                    );
+                  }
+                : undefined
+            }
+            renderKelasAction={
+              canManage
+                ? (kelas) => {
+                    const row = flatRows.find((item) => item.id === kelas.id);
+                    return row ? (
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEditSesi(row)}>
+                        Atur
+                      </button>
+                    ) : null;
+                  }
+                : undefined
+            }
+            renderAsistenAction={
+              canManage
+                ? (asisten) => {
+                    const source = flatRows.flatMap((row) => row.asisten).find((item) => item.id === asisten.id);
+                    return (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          openEditUser({
+                            id: asisten.id,
+                            nama: asisten.nama,
+                            email: source?.email || "",
+                            nim: asisten.nim,
+                            subRoles: ["ASISTEN_DOSEN"],
+                          })
+                        }
+                        aria-label={`Edit ${asisten.nama}`}
+                      >
+                        <Icon name="edit" size={13} /> Edit
+                      </button>
+                    );
+                  }
+                : undefined
+            }
+          />
         )}
       </div>
 
-      {editSesi && isCoord && (
+      {editSesi && canManage && (
         <Modal
           open
           onClose={() => setEditSesi(null)}

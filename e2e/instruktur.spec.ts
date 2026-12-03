@@ -36,12 +36,26 @@ test.describe("Dasbor instruktur", () => {
     await expect(page.getByRole("heading", { name: "Mata kuliah saya" })).toBeVisible();
     await expect(page.locator(".ops-strip .ops-stat")).toHaveCount(4);
     await expect(page.locator(".instr-toolbar-count")).toContainText("Menampilkan");
-    await expect(page.locator(".instr-table-teach")).toBeVisible();
+    const tabInstruktur = page.getByRole("tab", { name: /^Instruktur/ });
+    const tabAsisten = page.getByRole("tab", { name: /^Asisten Dosen/ });
+
+    await expect(page.locator(".staff-role-table").first()).toBeVisible();
+    await expect(tabInstruktur).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Instruktur", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Asisten Dosen", exact: true })).toHaveCount(0);
+
+    // Menu tab menampilkan data per peran, bukan dua tabel sekaligus.
+    await tabAsisten.click();
+    await expect(tabAsisten).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Asisten Dosen", exact: true })).toBeVisible();
+    await expect(page.locator(".staff-person-nim-cell").first()).toBeVisible();
+    await tabInstruktur.click();
+    await expect(page.getByRole("heading", { name: "Instruktur", exact: true })).toBeVisible();
 
     await page.locator("#mk-search").fill("tidak-ada-mata-kuliah-ini");
     await expect(page.locator(".empty-title")).toHaveText("Tidak ada hasil");
     await page.getByRole("button", { name: "Hapus pencarian" }).click();
-    await expect(page.locator(".instr-table-teach")).toBeVisible();
+    await expect(page.locator(".staff-role-table").first()).toBeVisible();
 
     await assertNoHorizontalOverflow(page);
     await logout(page);

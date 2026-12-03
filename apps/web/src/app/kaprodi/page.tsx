@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { StaffRoleTables } from "@/components/StaffRoleTables";
 import { labDisplayName } from "@/lib/lab-label";
 import { loadKaprodiRecap, type RecapData } from "@/lib/kaprodi-recap";
 import { BarChart } from "@/components/charts/BarChart";
@@ -18,7 +19,6 @@ import {
   recapValidationProgress,
 } from "@/lib/dashboard-charts";
 
-const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 const STATUS_LABEL: Record<string, string> = {
   BARU: "Baru",
@@ -45,7 +45,6 @@ export default function KaprodiPage() {
   const [me, setMe] = useState<any>(null);
   const [prodi, setProdi] = useState<any>(null);
   const [courses, setCourses] = useState<any[]>([]);
-  const [staff, setStaff] = useState<any[]>([]);
   const [allIssues, setAllIssues] = useState<any[]>([]);
   const [recap, setRecap] = useState<RecapData | null>(null);
   const [labs, setLabs] = useState<any[]>([]);
@@ -80,10 +79,9 @@ export default function KaprodiPage() {
 
       const per = withPeriode({});
       const coursesUrl = `/courses?prodiId=${prodiId}` + (Object.keys(per).length ? "&" + new URLSearchParams(per as Record<string, string>).toString() : "");
-      const [p, cs, st, iss, rec, lb, tod, ds] = await Promise.all([
+      const [p, cs, iss, rec, lb, tod, ds] = await Promise.all([
         api<any>(`/prodi/${prodiId}`),
         api<any[]>(coursesUrl).catch(() => []),
-        api<any[]>(`/users?role=KAPRODI&prodiId=${prodiId}`).catch(() => []),
         api<any[]>("/issues").catch(() => []),
         loadKaprodiRecap().catch(() => null),
         api<any[]>("/labs").catch(() => []),
@@ -92,7 +90,6 @@ export default function KaprodiPage() {
       ]);
       setProdi(p);
       setCourses(cs);
-      setStaff(st);
       setAllIssues(iss);
       setRecap(rec);
       setLabs(lb);
@@ -148,8 +145,39 @@ export default function KaprodiPage() {
 
   const totalSks = courses.reduce((sum, c: any) => sum + (c.sks || 0), 0);
   const totalKelas = courses.reduce((sum, c: any) => sum + (c.kelas?.length || 0), 0);
-  const instructors = staff.filter((s: any) => s.role === "INSTRUKTUR");
-  const asistens = staff.filter((s: any) => s.role === "ASISTEN_DOSEN");
+  const instructors = useMemo(
+    () => new Set(courses.filter((c: any) => c.instruktur?.id).map((c: any) => c.instruktur.id)).size,
+    [courses],
+  );
+  const asistens = useMemo(
+    () => new Set(courses.flatMap((c: any) => (c.asisten || []).map((a: any) => a.id))).size,
+    [courses],
+  );
+
+  /** Data tim pengajar per mata kuliah untuk daftar minimalis. */
+  const courseStaffItems = useMemo(
+    () =>
+      courses.map((c: any) => ({
+        id: c.id,
+        kode: c.kode,
+        nama: c.nama,
+        status: c.status,
+        instruktur: c.instruktur
+          ? { id: c.instruktur.id, nama: c.instruktur.nama, nim: c.instruktur.nim ?? null }
+          : null,
+        dosen: c.dosen ? { nama: c.dosen.nama } : null,
+        kelas: (c.kelas || []).map((k: any) => ({
+          id: k.id,
+          nama: k.kelas || k.nama || "-",
+          hari: k.hari ?? null,
+          jamMulai: k.jamMulai ?? null,
+          jamSelesai: k.jamSelesai ?? null,
+          lab: k.lab?.kode || "",
+        })),
+        asisten: (c.asisten || []).map((a: any) => ({ id: a.id, nama: a.nama, nim: a.nim ?? null })),
+      })),
+    [courses],
+  );
 
   // Satu sumber angka: rekap tim pengajar (INSTRUKTUR_SESSION), bukan seluruh
   // catatan absensi dari endpoint /attendance.
@@ -185,7 +213,7 @@ export default function KaprodiPage() {
   const issueByLab = useMemo(() => {
     const map: Record<string, { open: number; total: number }> = {};
     for (const i of issues) {
-      const kode = i.lab?.kode || "—";
+      const kode = i.lab?.kode || "-";
       if (!map[kode]) map[kode] = { open: 0, total: 0 };
       map[kode].total += 1;
       if (!["SELESAI", "DITOLAK"].includes(i.status)) map[kode].open += 1;
@@ -261,8 +289,8 @@ export default function KaprodiPage() {
               <span className="ops-stat-label">
                 <Icon name="users" size={14} /> Instruktur & Asdos
               </span>
-              <span className="ops-stat-value">{instructors.length + asistens.length}</span>
-              <span className="ops-stat-note">{instructors.length} instruktur · {asistens.length} asdos</span>
+              <span className="ops-stat-value">{instructors + asistens}</span>
+              <span className="ops-stat-note">{instructors} instruktur · {asistens} asdos</span>
             </div>
             <div className={`ops-stat ${openIssues.length ? "is-alert" : ""}`}>
               <span className="ops-stat-label">
@@ -392,7 +420,7 @@ export default function KaprodiPage() {
             </div>
           </div>
 
-          <div className="split-narrow">
+          <div>
             <div className="card reveal reveal-2">
               <div className="card-head">
                 <div>
@@ -436,7 +464,7 @@ export default function KaprodiPage() {
                           <td>{c.nama}</td>
                           <td className="num">{c.sks}</td>
                           <td className="num">{c.kelas?.length || 0}</td>
-                          <td>{c.instruktur?.nama || "—"}</td>
+                          <td>{c.instruktur?.nama || "-"}</td>
                           <td className="num">{c.asisten?.length || 0}</td>
                           <td>
                             <span className={`badge ${c.status === "AKTIF" ? "badge-success" : "badge-muted"}`}>
@@ -451,55 +479,20 @@ export default function KaprodiPage() {
               </div>
             </div>
 
-            <div className="card reveal reveal-2">
-              <div className="card-head">
+            <div className="reveal reveal-2" style={{ marginTop: 16 }}>
+              <div className="card-head" style={{ marginBottom: 12 }}>
                 <div>
-                  <h2 className="card-title">Instruktur & Asisten Dosen</h2>
-                  <p className="card-note">Tim pengajar yang tergabung dalam prodi ini.</p>
+                  <h2 className="card-title">Tim Pengajar & Jadwal Kelas</h2>
+                  <p className="card-note">
+                    Instruktur dan asisten dosen di prodi {prodi?.nama}, diurutkan berdasarkan nama.
+                  </p>
                 </div>
               </div>
-              <div className="table-wrap" style={{ border: "none" }}>
-                <table className="table" style={{ minWidth: 520 }}>
-                  <thead>
-                    <tr>
-                      <th>Nama</th>
-                      <th>Email</th>
-                      <th>Peran</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {staff.length === 0 ? (
-                      <tr>
-                        <td colSpan={4}>
-                          <div className="empty" style={{ padding: 24 }}>
-                            <Icon name="staff" size={24} />
-                            <p className="empty-title">Belum ada pengajar</p>
-                            <p className="empty-text">Tidak ada instruktur atau asisten dosen pada prodi ini.</p>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      staff.map((s: any) => (
-                        <tr key={s.id}>
-                          <td>{s.nama}</td>
-                          <td className="num" style={{ fontSize: 13, color: "var(--ink-soft)" }}>{s.email}</td>
-                          <td>
-                            <span className={`badge ${s.role === "INSTRUKTUR" ? "badge-info" : "badge-plain"}`}>
-                              {s.role === "INSTRUKTUR" ? "Instruktur" : "Asisten Dosen"}
-                            </span>
-                          </td>
-                          <td>
-                            <span className={`badge ${s.status === "ACTIVE" ? "badge-success" : "badge-muted"}`}>
-                              {s.status === "ACTIVE" ? "Aktif" : "Nonaktif"}
-                            </span>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <StaffRoleTables
+                items={courseStaffItems}
+                emptyTitle="Belum ada mata kuliah"
+                emptyText="Tambahkan mata kuliah untuk prodi ini."
+              />
             </div>
           </div>
 

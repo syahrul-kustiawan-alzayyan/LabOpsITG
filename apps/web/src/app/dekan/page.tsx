@@ -471,7 +471,7 @@ export default function DekanPage() {
                               </td>
                               <td>Kelas {kelas.kelas}</td>
                               <td className="num">{fmtTanggal(sesi.tanggal)}</td>
-                              <td>{sesi.dicatatOleh || "—"}</td>
+                              <td>{sesi.dicatatOleh || "-"}</td>
                               <td>
                                 <span className={`badge ${validasi.className}`}>{validasi.label}</span>
                               </td>

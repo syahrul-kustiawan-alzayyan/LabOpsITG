@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { RoleBadge } from "@/components/RoleBadge";
 
 const STATUS_OPTIONS = [
   { value: "HADIR", label: "Hadir" },
@@ -12,11 +13,6 @@ const STATUS_OPTIONS = [
 const STATUS_BADGE: Record<string, string> = {
   HADIR: "badge-success",
   TIDAK_HADIR: "badge-danger",
-};
-
-const PERAN_LABEL: Record<string, string> = {
-  INSTRUKTUR: "Instruktur",
-  ASISTEN_DOSEN: "Asisten dosen",
 };
 
 function jakartaToday() {
@@ -241,7 +237,7 @@ export function TeamAttendance({ onSaved }: { onSaved?: () => void }) {
                       </span>
                       <div className="team-member-main">
                         <strong>{member.nama}</strong>
-                        <span>{PERAN_LABEL[member.peran] || member.peran}</span>
+                        <RoleBadge peran={member.peran} />
                       </div>
                       <div className="team-member-status">
                         {member.status && (

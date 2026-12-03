@@ -166,7 +166,7 @@ export default function SchedulesPage() {
                 <option value="">Pilih lab</option>
                 {labs.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.kode} — {l.nama}
+                    {l.kode} - {l.nama}
                   </option>
                 ))}
               </select>
@@ -247,7 +247,7 @@ export default function SchedulesPage() {
               <option value="">Semua lab</option>
               {labs.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.kode} — {l.nama}
+                  {l.kode} - {l.nama}
                 </option>
               ))}
             </select>
@@ -371,7 +371,7 @@ export default function SchedulesPage() {
                           </td>
                           <td>
                             {s.pengampu?.nama || (
-                              <span className="schedule-meta-none">—</span>
+                              <span className="schedule-meta-none">-</span>
                             )}
                           </td>
                           <td>
