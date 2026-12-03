@@ -639,7 +639,14 @@ export class AttendanceService {
         status: "AKTIF",
         OR: [{ instrukturId: actorId }, { asistenIds: { has: actorId } }],
       },
-      select: { id: true, kode: true, nama: true, asistenIds: true, instrukturId: true },
+      select: {
+        id: true,
+        kode: true,
+        nama: true,
+        asistenIds: true,
+        instrukturId: true,
+        dosen: { select: { nama: true } },
+      },
       orderBy: { kode: "asc" },
     });
     // Ambil daftar kelas unik dari jadwal aktif hari ini dan mendatang
@@ -653,6 +660,7 @@ export class AttendanceService {
         tanggalSelesai: { gte: today },
       },
       select: {
+        id: true,
         mataKuliahId: true,
         kelas: true,
         hari: true,
@@ -665,10 +673,23 @@ export class AttendanceService {
       orderBy: { jamMulai: "asc" },
     });
     const kelasByCourse = new Map<string, Set<string>>();
+    const kelasDetailByCourse = new Map<
+      string,
+      Array<{ id: string; kelas: string; hari: number; jamMulai: string; jamSelesai: string; labKode: string | null }>
+    >();
     const jadwalHariIniByCourse = new Map<string, Array<{ kelas: string; jamMulai: string; jamSelesai: string; labKode: string | null }>>();
     for (const s of schedules) {
       if (!kelasByCourse.has(s.mataKuliahId)) kelasByCourse.set(s.mataKuliahId, new Set());
       kelasByCourse.get(s.mataKuliahId)!.add(s.kelas);
+      if (!kelasDetailByCourse.has(s.mataKuliahId)) kelasDetailByCourse.set(s.mataKuliahId, []);
+      kelasDetailByCourse.get(s.mataKuliahId)!.push({
+        id: s.id,
+        kelas: s.kelas,
+        hari: s.hari,
+        jamMulai: s.jamMulai,
+        jamSelesai: s.jamSelesai,
+        labKode: s.lab?.kode ?? null,
+      });
       if (s.hari === todayDow && s.tanggalMulai <= today && s.tanggalSelesai >= today) {
         if (!jadwalHariIniByCourse.has(s.mataKuliahId)) jadwalHariIniByCourse.set(s.mataKuliahId, []);
         jadwalHariIniByCourse.get(s.mataKuliahId)!.push({
@@ -681,13 +702,13 @@ export class AttendanceService {
     }
     const results = await Promise.all(
       courses.map(async (c) => {
-        const userDetails: Record<string, { nama: string; email: string; subRoles: string[] }> = {};
+        const userDetails: Record<string, { nama: string; email: string; nim: string | null; subRoles: string[] }> = {};
         const allIds = new Set<string>([c.instrukturId, ...c.asistenIds]);
         for (const id of allIds) {
           if (!id) continue;
           const u = await this.prisma.user.findUnique({
             where: { id },
-            select: { nama: true, email: true, subRoles: true },
+            select: { nama: true, email: true, nim: true, subRoles: true },
           });
           if (u) userDetails[id] = u;
         }
@@ -697,7 +718,11 @@ export class AttendanceService {
           nama: c.nama,
           instrukturId: c.instrukturId,
           asistenIds: c.asistenIds,
+          dosen: c.dosen,
           kelas: [...(kelasByCourse.get(c.id) || [])].sort(),
+          kelasDetail: (kelasDetailByCourse.get(c.id) || []).sort(
+            (a, b) => a.hari - b.hari || a.jamMulai.localeCompare(b.jamMulai) || a.kelas.localeCompare(b.kelas),
+          ),
           jadwalHariIni: jadwalHariIniByCourse.get(c.id) || [],
           asistenCount: c.asistenIds.length,
           team: [
@@ -712,6 +737,7 @@ export class AttendanceService {
 
   /** Riwayat sesi absensi yang dibuat oleh instruktur atau asisten dosen (dikelompokkan per sesi + tanggal + pertemuan). */
   async instrukturSessions(actorId: string, limit = 20, periodeId?: string) {
+    const take = Math.min(MAX_LIMIT, Math.max(1, Number(limit) || 20));
     const where: any = {
       deletedAt: null,
       qrTokenScanned: "INSTRUKTUR_SESSION",
@@ -736,7 +762,7 @@ export class AttendanceService {
             lab: { select: { kode: true } },
           },
         },
-        user: { select: { id: true, nama: true, subRoles: true } },
+        user: { select: { id: true, nama: true, role: true, subRoles: true } },
       },
       orderBy: [{ tanggal: "desc" }, { pertemuanKe: "desc" }],
     });
@@ -761,7 +787,13 @@ export class AttendanceService {
           total: 0,
           hadir: 0,
           validated: 0,
-          members: [] as Array<{ id: string; nama: string; status: string; validated: boolean }>,
+          members: [] as Array<{
+            id: string;
+            nama: string;
+            peran: PeranPengajar;
+            status: string;
+            validated: boolean;
+          }>,
         });
       }
       const group = groups.get(key);
@@ -772,13 +804,14 @@ export class AttendanceService {
         id: row.user.id,
         attendanceId: row.id,
         nama: row.user.nama,
+        peran: peranPengajar(row.user),
         status: row.status,
         validated: !!row.validatedAt,
       });
       if (!group.materi && row.materi) group.materi = row.materi;
     }
 
-    return [...groups.values()].slice(0, limit).map((group) => ({
+    return [...groups.values()].slice(0, take).map((group) => ({
       ...group,
       // Data hanya boleh dikoreksi selama belum ada satu pun catatan yang divalidasi KM.
       canEdit: group.validated === 0,
@@ -1100,6 +1133,164 @@ export class AttendanceService {
   }
 
   /**
+   * Kaprodi menyetujui satu baris detail pertemuan untuk dihitung sebagai
+   * insentif. Validasi KM tetap menjadi prasyarat dan kaprodi dapat membatalkan
+   * persetujuan yang sudah diberikan.
+   */
+  async kaprodiValidate(
+    attendanceId: string,
+    validated: boolean,
+    actor: { sub: string; role?: string; prodiId?: string | null },
+  ) {
+    if (!attendanceId || !attendanceId.trim()) throw new BadRequestException("Catatan absensi tidak valid");
+    if (actor?.role !== "KAPRODI") throw new ForbiddenException("Hanya kaprodi yang dapat memvalidasi rekap");
+    if (!actor.prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan prodi");
+
+    const attendance = await this.prisma.attendance.findUnique({
+      where: { id: attendanceId },
+      select: {
+        id: true,
+        deletedAt: true,
+        status: true,
+        qrTokenScanned: true,
+        validatedAt: true,
+        prodiId: true,
+        kaprodiValidatedBy: true,
+        kaprodiValidatedAt: true,
+        sesi: { select: { course: { select: { prodiId: true } } } },
+      },
+    });
+    if (!attendance || attendance.deletedAt) throw new NotFoundException("Catatan absensi tidak ditemukan");
+
+    // Tolak data prodi lain tanpa membocorkan keberadaannya.
+    const prodiId = attendance.prodiId || attendance.sesi.course?.prodiId || null;
+    if (prodiId !== actor.prodiId) throw new NotFoundException("Catatan absensi tidak ditemukan");
+    if (attendance.qrTokenScanned !== "INSTRUKTUR_SESSION") {
+      throw new BadRequestException("Hanya catatan sesi instruktur yang dapat divalidasi kaprodi");
+    }
+    if (validated) {
+      if (attendance.status !== "HADIR") {
+        throw new BadRequestException("Hanya pertemuan dengan status hadir yang dapat divalidasi");
+      }
+      if (!attendance.validatedAt) {
+        throw new BadRequestException("Pertemuan belum divalidasi KM");
+      }
+    }
+
+    const now = new Date();
+    const oldValue = {
+      kaprodiValidatedBy: attendance.kaprodiValidatedBy,
+      kaprodiValidatedAt: attendance.kaprodiValidatedAt,
+    };
+    const newValue = {
+      kaprodiValidatedBy: validated ? actor.sub : null,
+      kaprodiValidatedAt: validated ? now : null,
+    };
+    await this.prisma.attendance.update({ where: { id: attendanceId }, data: newValue });
+    await this.audit.log({
+      actorId: actor.sub,
+      action: validated ? "KAPRODI_VALIDATE" : "KAPRODI_UNVALIDATE",
+      objectType: "Attendance",
+      objectId: attendanceId,
+      oldValue,
+      newValue,
+    });
+    return { ok: true, attendanceId, kaprodiValidated: validated, kaprodiValidatedAt: newValue.kaprodiValidatedAt };
+  }
+
+  /**
+   * Kaprodi menyetujui atau membatalkan satu pertemuan utuh. Satu pertemuan
+   * berisi beberapa baris (instruktur + asisten) sehingga satu aksi harus
+   * mencakup semua pengajar yang hadir dan sudah divalidasi KM.
+   */
+  async kaprodiValidateSession(
+    body: { sesiId?: string; tanggal?: string; pertemuanKe?: number | null; validated?: boolean },
+    actor: { sub: string; role?: string; prodiId?: string | null },
+  ) {
+    if (!body?.sesiId || !body.sesiId.trim()) throw new BadRequestException("Sesi pertemuan tidak valid");
+    if (!body?.tanggal) throw new BadRequestException("Tanggal pertemuan wajib diisi");
+    const day = startOfJakartaDay(body.tanggal);
+    if (Number.isNaN(day.getTime())) throw new BadRequestException("Tanggal pertemuan tidak valid");
+    if (actor?.role !== "KAPRODI") throw new ForbiddenException("Hanya kaprodi yang dapat memvalidasi rekap");
+    if (!actor.prodiId) throw new ForbiddenException("Akun kaprodi belum terhubung dengan prodi");
+
+    const sesi = await this.prisma.schedule.findUnique({
+      where: { id: body.sesiId },
+      select: { id: true, deletedAt: true, course: { select: { prodiId: true } } },
+    });
+    if (!sesi || sesi.deletedAt) throw new NotFoundException("Pertemuan tidak ditemukan");
+
+    // Tolak data prodi lain tanpa membocorkan keberadaannya.
+    const prodiId = sesi.course?.prodiId ?? null;
+    if (prodiId !== actor.prodiId) throw new NotFoundException("Pertemuan tidak ditemukan");
+
+    const pertemuanKe = body.pertemuanKe ?? null;
+    const rows = await this.prisma.attendance.findMany({
+      where: {
+        sesiId: body.sesiId,
+        tanggal: day,
+        pertemuanKe,
+        deletedAt: null,
+        qrTokenScanned: "INSTRUKTUR_SESSION",
+      },
+      select: { id: true, status: true, validatedAt: true, kaprodiValidatedAt: true },
+    });
+    if (rows.length === 0) throw new NotFoundException("Catatan pertemuan tidak ditemukan");
+
+    const validated = body.validated !== false;
+    const eligible = rows.filter((r) => r.status === "HADIR" && !!r.validatedAt);
+    if (validated && eligible.length === 0) {
+      throw new BadRequestException("Belum ada pengajar hadir yang divalidasi KM pada pertemuan ini");
+    }
+
+    const target = validated
+      ? eligible.filter((r) => !r.kaprodiValidatedAt)
+      : rows.filter((r) => !!r.kaprodiValidatedAt);
+
+    if (target.length > 0) {
+      const now = new Date();
+      await this.prisma.$transaction(
+        target.map((r) =>
+          this.prisma.attendance.update({
+            where: { id: r.id },
+            data: {
+              kaprodiValidatedBy: validated ? actor.sub : null,
+              kaprodiValidatedAt: validated ? now : null,
+            },
+          }),
+        ),
+      );
+      for (const row of target) {
+        await this.audit.log({
+          actorId: actor.sub,
+          action: validated ? "KAPRODI_VALIDATE" : "KAPRODI_UNVALIDATE",
+          objectType: "Attendance",
+          objectId: row.id,
+          oldValue: {
+            kaprodiValidatedAt: row.kaprodiValidatedAt,
+          },
+          newValue: {
+            sesiId: body.sesiId,
+            tanggal: day.toISOString().slice(0, 10),
+            pertemuanKe,
+            kaprodiValidatedAt: validated ? now : null,
+          },
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      sesiId: body.sesiId,
+      date: day.toISOString().slice(0, 10),
+      pertemuanKe,
+      validated,
+      updated: target.length,
+      eligible: eligible.length,
+    };
+  }
+
+  /**
    * Kaprodi: rekap kehadiran tim pengajar yang dicatat instruktur, dikelompokkan
    * per mata kuliah milik prodi. Hanya catatan sesi instruktur yang dihitung.
    */
@@ -1200,7 +1391,17 @@ export class AttendanceService {
       hadir: number;
       tidakHadir: number;
       validated: number;
-      members: Array<{ id: string; nama: string; peran: string; status: string; validated: boolean }>;
+      kaprodiValidated: number;
+      siapInsentif: number;
+      members: Array<{
+        id: string;
+        attendanceId: string;
+        nama: string;
+        peran: string;
+        status: string;
+        validated: boolean;
+        kaprodiValidated: boolean;
+      }>;
     };
     type RecapClass = {
       key: string;
@@ -1209,6 +1410,8 @@ export class AttendanceService {
       hadir: number;
       tidakHadir: number;
       validated: number;
+      kaprodiValidated: number;
+      siapInsentif: number;
       lastTanggal: string | null;
       sessions: Map<string, RecapSession>;
     };
@@ -1222,6 +1425,8 @@ export class AttendanceService {
       hadir: number;
       tidakHadir: number;
       validated: number;
+      kaprodiValidated: number;
+      siapInsentif: number;
       lastTanggal: string | null;
       classes: Map<string, RecapClass>;
     };
@@ -1233,6 +1438,8 @@ export class AttendanceService {
       hadir: 0,
       tidakHadir: 0,
       validated: 0,
+      kaprodiValidated: 0,
+      siapInsentif: 0,
       lastTanggal: null,
       sessions: new Map(),
     });
@@ -1256,6 +1463,8 @@ export class AttendanceService {
         hadir: 0,
         tidakHadir: 0,
         validated: 0,
+        kaprodiValidated: 0,
+        siapInsentif: 0,
         lastTanggal: null,
         classes,
       });
@@ -1293,24 +1502,32 @@ export class AttendanceService {
           hadir: 0,
           tidakHadir: 0,
           validated: 0,
+          kaprodiValidated: 0,
+          siapInsentif: 0,
           members: [],
         };
         classBucket.sessions.set(key, session);
       }
 
       const peran = peranPengajar(a.user);
+      const kaprodiValidated = !!a.kaprodiValidatedAt;
+      const siapInsentif = a.status === "HADIR" && !!a.validatedAt && kaprodiValidated;
       session.members.push({
         id: a.userId,
+        attendanceId: a.id,
         nama: a.user.nama,
         peran: peran === "INSTRUKTUR" ? "Instruktur" : "Asisten dosen",
         status: a.status,
         validated: !!a.validatedAt,
+        kaprodiValidated,
       });
       for (const bucket of [course, classBucket, session]) {
         bucket.total += 1;
         if (a.status === "HADIR") bucket.hadir += 1;
         if (a.status === "TIDAK_HADIR") bucket.tidakHadir += 1;
         if (a.validatedAt) bucket.validated += 1;
+        if (kaprodiValidated) bucket.kaprodiValidated += 1;
+        if (siapInsentif) bucket.siapInsentif += 1;
       }
       for (const bucket of [course, classBucket]) {
         if (tanggal && (!bucket.lastTanggal || tanggal > bucket.lastTanggal)) bucket.lastTanggal = tanggal;
@@ -1334,6 +1551,8 @@ export class AttendanceService {
             hadir: k.hadir,
             tidakHadir: k.tidakHadir,
             validated: k.validated,
+            kaprodiValidated: k.kaprodiValidated,
+            siapInsentif: k.siapInsentif,
             lastTanggal: k.lastTanggal,
             pertemuanCount: sessions.length,
             hadirRate: k.total ? Math.round((k.hadir / k.total) * 100) : 0,
@@ -1352,6 +1571,8 @@ export class AttendanceService {
         hadir: c.hadir,
         tidakHadir: c.tidakHadir,
         validated: c.validated,
+        kaprodiValidated: c.kaprodiValidated,
+        siapInsentif: c.siapInsentif,
         lastTanggal: c.lastTanggal,
         classes,
         kelasCount: classes.length,
@@ -1373,6 +1594,8 @@ export class AttendanceService {
         total: acc.total + c.total,
         hadir: acc.hadir + c.hadir,
         tidakHadir: acc.tidakHadir + c.tidakHadir,
+        kaprodiValidated: acc.kaprodiValidated + c.kaprodiValidated,
+        siapInsentif: acc.siapInsentif + c.siapInsentif,
       }),
       {
         mataKuliah: courseList.length,
@@ -1383,6 +1606,8 @@ export class AttendanceService {
         total: 0,
         hadir: 0,
         tidakHadir: 0,
+        kaprodiValidated: 0,
+        siapInsentif: 0,
       },
     );
 
@@ -1456,17 +1681,24 @@ export class AttendanceService {
     }
     const page = Math.max(1, Number(q.page) || 1);
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(q.limit) || 200));
-    return this.prisma.attendance.findMany({
-      where,
-      include: {
-        user: { select: { nama: true, email: true } },
-        sesi: { select: { id: true, mataKuliah: true, kelas: true, jamMulai: true, jamSelesai: true } },
-        lab: { select: { kode: true } },
-      },
-      orderBy: { scannedAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    return this.prisma.attendance
+      .findMany({
+        where,
+        include: {
+          user: { select: { nama: true, email: true, role: true, subRoles: true } },
+          sesi: { select: { id: true, mataKuliah: true, kelas: true, jamMulai: true, jamSelesai: true } },
+          lab: { select: { kode: true } },
+        },
+        orderBy: { scannedAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      })
+      .then((rows) =>
+        rows.map((row) => ({
+          ...row,
+          user: { ...row.user, peran: peranPengajar(row.user) },
+        })),
+      );
   }
 
   async recap(sesiId: string) {

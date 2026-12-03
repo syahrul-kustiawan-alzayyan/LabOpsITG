@@ -119,6 +119,31 @@ export class AttendanceController {
     );
   }
 
+  @Post("kaprodi/validate")
+  @Roles("KAPRODI")
+  kaprodiValidate(@Body() body: { attendanceId: string; validated: boolean }, @Req() req: Request) {
+    const user = (req as any).user;
+    return this.svc.kaprodiValidate(body.attendanceId, body.validated, {
+      sub: user.sub,
+      role: user.role,
+      prodiId: user.prodiId,
+    });
+  }
+
+  @Post("kaprodi/validate-session")
+  @Roles("KAPRODI")
+  kaprodiValidateSession(
+    @Body() body: { sesiId: string; tanggal: string; pertemuanKe?: number | null; validated?: boolean },
+    @Req() req: Request,
+  ) {
+    const user = (req as any).user;
+    return this.svc.kaprodiValidateSession(body, {
+      sub: user.sub,
+      role: user.role,
+      prodiId: user.prodiId,
+    });
+  }
+
   @Get("instruktur/courses")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN")
   instrukturCourses(@Req() req: Request) {
@@ -128,7 +153,11 @@ export class AttendanceController {
   @Get("instruktur/sessions")
   @Roles("ADMIN_SYSTEM", "COORDINATOR", "USER", "LEADER", "INSTRUKTUR", "ASISTEN_DOSEN")
   instrukturSessions(@Query() q: any, @Req() req: Request) {
-    return this.svc.instrukturSessions((req as any).user.sub, 20, q.periodeId);
+    return this.svc.instrukturSessions(
+      (req as any).user.sub,
+      Number(q.limit) || 20,
+      q.periodeId,
+    );
   }
 
   @Get("recap/:sesiId")

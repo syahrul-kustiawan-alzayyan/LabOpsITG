@@ -1,8 +1,10 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withPeriode } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Pagination } from "@/components/Pagination";
+import { RoleBadge } from "@/components/RoleBadge";
 import InstrukturSessionCreate from "@/components/InstrukturSessionCreate";
 import KaprodiAttendanceRecap from "@/components/KaprodiAttendanceRecap";
 import { useRouter } from "next/navigation";
@@ -26,17 +28,20 @@ export default function AttendancePage() {
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [pickUser, setPickUser] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
 
-  const isCoord = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me.role);
-  const isInstruktur = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me.role);
-  const isKaprodi = me && me.role === "KAPRODI";
-  const isDekan = me && me.role === "DEKAN";
+  const isCoord = me && ["ADMIN_SYSTEM", "COORDINATOR"].includes(me?.role);
+  const isInstruktur = me && ["INSTRUKTUR", "ASISTEN_DOSEN"].includes(me?.role);
+  const isKaprodi = me && me?.role === "KAPRODI";
+  const isDekan = me && me?.role === "DEKAN";
 
   // Mahasiswa (USER tanpa role INSTRUKTUR/ASISTEN_DOSEN) tidak boleh mengakses halaman ini.
   // Dekan memakai dasbor lintas prodi; halaman ini hanya dipakai sebagai rute detail rekap.
   useEffect(() => {
-    if (me && me.role === "USER" && !isInstruktur) {
+    if (me && me?.role === "USER" && !isInstruktur) {
       router.replace("/dashboard?denied=1");
     }
     if (isDekan) {
@@ -48,19 +53,24 @@ export default function AttendancePage() {
     setLoading(true);
     try {
       const m = await api<{ user: any }>("/auth/me");
-      setMe(m.user);
+      setMe(m?.user);
       // Kaprodi dan dekan memakai panel rekap tersendiri; tidak perlu riwayat scan umum.
-      if (["KAPRODI", "DEKAN"].includes(m.user.role)) {
+      if (m?.user?.role === "KAPRODI" || m?.user?.role === "DEKAN") {
         setLoading(false);
         return;
       }
-      const attUrl = "/attendance" + (Object.keys(withPeriode({})).length ? "?" + new URLSearchParams(withPeriode({}) as Record<string, string>).toString() : "");
+      const historyParams = withPeriode({ limit: "500" });
+      const attUrl =
+        "/attendance" +
+        (Object.keys(historyParams).length
+          ? "?" + new URLSearchParams(historyParams as Record<string, string>).toString()
+          : "");
       const history = await api<any[]>(attUrl);
       setList(history);
-      if (["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(m.user.role)) {
+      if (["ADMIN_SYSTEM", "COORDINATOR", "LEADER"].includes(m?.user?.role)) {
         api<any>("/reports/today").then(setToday).catch(() => {});
       }
-      if (["ADMIN_SYSTEM", "COORDINATOR"].includes(m.user.role)) {
+      if (["ADMIN_SYSTEM", "COORDINATOR"].includes(m?.user?.role)) {
         api<any[]>("/users?pageSize=100").then(setUsers).catch(() => {});
       }
     } catch (e: any) {
@@ -80,6 +90,35 @@ export default function AttendancePage() {
     window.addEventListener("labops:periode-changed", handler);
     return () => window.removeEventListener("labops:periode-changed", handler);
   }, [load]);
+
+  const historyTotalPages = Math.max(1, Math.ceil(list.length / historyPageSize));
+  const currentHistoryPage = Math.min(historyPage, historyTotalPages);
+  const visibleHistory = useMemo(
+    () =>
+      list.slice(
+        (currentHistoryPage - 1) * historyPageSize,
+        currentHistoryPage * historyPageSize,
+      ),
+    [list, currentHistoryPage, historyPageSize],
+  );
+
+  useEffect(() => {
+    if (historyPage > historyTotalPages) setHistoryPage(historyTotalPages);
+  }, [historyPage, historyTotalPages]);
+
+  const historyByCourse = useMemo(() => {
+    const map = new Map<string, { key: string; mataKuliah: string; kelas: string; lab: string | null; records: any[] }>();
+    for (const a of visibleHistory) {
+      const mk = a.sesi?.mataKuliah || "-";
+      const kl = a.sesi?.kelas || "-";
+      const key = `${mk}|${kl}`;
+      if (!map.has(key)) {
+        map.set(key, { key, mataKuliah: mk, kelas: kl, lab: a.lab?.kode ?? "-", records: [] });
+      }
+      map.get(key)!.records.push(a);
+    }
+    return Array.from(map.values()).sort((a, b) => a.mataKuliah.localeCompare(b.mataKuliah));
+  }, [visibleHistory]);
 
   async function scan(e: React.FormEvent) {
     e.preventDefault();
@@ -285,7 +324,7 @@ export default function AttendancePage() {
                 .filter((u) => !enrollments.some((e) => e.user?.id === u.id))
                 .map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.nama} — {u.email}
+                    {u.nama} - {u.email}
                   </option>
                 ))}
             </select>
@@ -334,64 +373,112 @@ export default function AttendancePage() {
         <h2 className="section-title" style={{ fontSize: 17 }}>
           Riwayat absensi
         </h2>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => setHistoryOpen(!historyOpen)}
+        >
+          <Icon name={historyOpen ? "close" : "attendance"} size={13} />
+          {historyOpen ? "Sembunyikan" : "Tampilkan"} riwayat
+        </button>
         <span className="badge badge-plain">{list.length} catatan</span>
       </div>
 
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Pengguna</th>
-              <th>Sesi</th>
-              <th>Lab</th>
-              <th>Waktu</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={5}>
-                  <div className="skeleton" style={{ height: 28 }} />
-                </td>
-              </tr>
-            ) : list.length === 0 ? (
-              <tr>
-                <td colSpan={5}>
-                  <div className="empty">
-                    <Icon name="attendance" size={24} />
-                    <p className="empty-title">Belum ada absensi</p>
-                    <p className="empty-text">Catatan kehadiran akan muncul setelah QR sesi dipindai.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              list.map((a) => (
-                <tr key={a.id}>
-                  <td>{a.user?.nama}</td>
-                  <td>
-                    {a.sesi?.mataKuliah} <span style={{ opacity: 0.65 }}>({a.sesi?.kelas})</span>
-                  </td>
-                  <td className="num">{a.lab?.kode}</td>
-                  <td className="num">
-                    {new Date(a.scannedAt).toLocaleString("id-ID", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </td>
-                  <td>
-                    <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>
-                      {a.status.replace("_", " ").toLowerCase()}
-                    </span>
+      {historyOpen && (
+        <>
+          <div className="table-wrap">
+          {loading ? (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Mata kuliah</th>
+                  <th>Kelas</th>
+                  <th>Lab</th>
+                  <th>Waktu</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colSpan={5}>
+                    <div className="skeleton" style={{ height: 28 }} />
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+          ) : list.length === 0 ? (
+            <div className="empty">
+              <Icon name="attendance" size={24} />
+              <p className="empty-title">Belum ada absensi</p>
+              <p className="empty-text">Catatan kehadiran akan muncul setelah QR sesi dipindai.</p>
+            </div>
+          ) : (
+            <>
+              {historyByCourse.map((group) => (
+                <div key={group.key} className="card card-flush" style={{ marginBottom: 12 }}>
+                  <div className="card-head">
+                    <div>
+                      <h3 className="card-title" style={{ margin: 0, fontSize: 15 }}>
+                        {group.mataKuliah} <span className="badge badge-plain" style={{ marginLeft: 8 }}>{group.kelas}</span>
+                      </h3>
+                      <p className="card-note">{group.records.length} catatan · Lab {group.lab}</p>
+                    </div>
+                  </div>
+                  <table className="table" style={{ marginTop: 8 }}>
+                    <thead>
+                      <tr>
+                        <th>Pengguna</th>
+                        <th>Waktu</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.records.map((a) => (
+                        <tr key={a.id}>
+                          <td>
+                            <span className="attendance-person">
+                              <span>{a.user?.nama}</span>
+                              {a.user?.peran && (
+                                <RoleBadge peran={a.user.peran} />
+                              )}
+                            </span>
+                          </td>
+                          <td className="num">
+                            {new Date(a.scannedAt).toLocaleString("id-ID", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td>
+                            <span className={`badge ${STATUS_BADGE[a.status] || "badge-muted"}`}>
+                              {a.status.replace("_", " ").toLowerCase()}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </>
+          )}
+          </div>
+          {!loading && list.length > historyPageSize && (
+            <Pagination
+              total={list.length}
+              page={currentHistoryPage}
+              pageSize={historyPageSize}
+              onChange={(nextPage, nextSize) => {
+                setHistoryPage(nextPage);
+                setHistoryPageSize(nextSize);
+              }}
+              className="attendance-history-pagination"
+            />
+          )}
+        </>
+      )}
     </>
   );
 }
