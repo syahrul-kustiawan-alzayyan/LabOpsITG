@@ -129,7 +129,7 @@ export function StaffRoleTables({
                         {renderCourseMeta && renderCourseMeta(item)}
                       </td>
                       <td>
-                        {item.kelas.join(", ")}
+                        {item.kelas.map((k: any) => k.nama).join(", ")}
                         {renderKelasAction && renderKelasAction({ id: item.id, nama: item.nama })}
                       </td>
                       <td>
