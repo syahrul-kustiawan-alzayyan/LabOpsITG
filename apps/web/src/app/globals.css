@@ -6633,6 +6633,230 @@ select.mk-input {
   cursor: pointer;
 }
 
+/* Badge peran pengajar (role badge). Instruktur pil padat biru tua, asisten
+   dosen pil bergaris putus biru muda. Bentuk dan warna berbeda agar peran
+   terbaca tanpa mengandalkan warna saja. */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.role-badge svg {
+  flex-shrink: 0;
+}
+.role-badge.role-badge-instruktur {
+  background: var(--petrol);
+  border-color: var(--petrol);
+  color: #fff;
+  padding-left: 8px;
+  box-shadow: inset 2px 0 0 var(--signal);
+}
+.role-badge.role-badge-asisten {
+  background: var(--info-050);
+  border: 1px dashed #9CC4F0;
+  border-radius: 999px;
+  color: var(--info);
+}
+.role-badge.role-badge-lainnya {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+/* Jaga tampilan badge dari aturan teks peran lama yang lebih umum. */
+.team-member-main .role-badge,
+.team-member-info .role-badge,
+.krec-member-main .role-badge {
+  align-self: flex-start;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+}
+.team-member-main .role-badge-instruktur,
+.team-member-info .role-badge-instruktur {
+  color: #fff;
+}
+.team-member-main .role-badge-asisten,
+.team-member-info .role-badge-asisten {
+  color: var(--info);
+}
+
+/* Badge peran yang menempel pada nama di riwayat absensi. */
+.attendance-person {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.attendance-person .role-badge {
+  align-self: center;
+}
+.class-member-role.role-badge {
+  align-self: center;
+  padding: 0 5px 0 4px;
+  gap: 3px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.class-member-role.role-badge svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* Pagination riwayat absensi. */
+.attendance-history-pagination,
+.class-history-pagination {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.attendance-history-pagination {
+  margin-top: 4px;
+}
+.class-history-pagination {
+  margin: 0 16px 16px;
+}
+
+/* Kartu kelas di menu absensi instruktur. Konsisten dengan pola kartu standar
+   (flex-kolom, padding seragam, border-radius, shadow, hover petrol). */
+.class-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+.class-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.class-card:hover {
+  border-color: var(--petrol-600);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+.class-card:focus-visible {
+  outline: 2px solid var(--petrol-600);
+  outline-offset: 2px;
+}
+.class-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.class-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.class-card-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+.class-card-code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--petrol-600);
+}
+.class-card-title {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.class-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.class-card-meta span,
+.class-card-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.class-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.class-card-schedule {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.class-card-schedule.is-muted {
+  opacity: 0.78;
+}
+.class-card-go {
+  align-self: flex-start;
+  margin-top: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--petrol-050);
+  color: var(--petrol);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.class-card:hover .class-card-go {
+  background: var(--petrol);
+  color: #fff;
+  transform: translateX(1px);
+}
+
 /* ============================================================
    INVENTORY TABLE ENHANCEMENT
    ============================================================ */
