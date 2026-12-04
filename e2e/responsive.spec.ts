@@ -21,7 +21,9 @@ test.describe("Tampilan responsif", () => {
     await login(page, "mahasiswa");
     const mobileNav = page.locator(".mobile-nav");
     await expect(mobileNav).toBeVisible();
-    await expect(page.locator(".rail")).toBeHidden();
+    // Rail menjadi drawer off-screen (bukan display: none) agar sidebar tetap berfungsi.
+    const railBox = await page.locator(".rail").boundingBox();
+    expect(railBox!.x + railBox!.width).toBeLessThanOrEqual(0);
     await expect(mobileNav.locator(".mobile-link")).toHaveCount(5);
     await assertNoHorizontalOverflow(page);
 

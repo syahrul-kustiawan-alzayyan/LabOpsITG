@@ -249,6 +249,26 @@ a:hover {
   line-height: 1;
   opacity: 0.9;
 }
+.rail-brand-full-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(7, 31, 77, 0.08);
+}
+.rail-brand-full {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.rail-brand-full-wrap img {
+  width: 100% !important;
+  height: auto !important;
+  object-fit: contain;
+  display: block;
+}
 
 /* Periode */
 .rail:not(.is-open) .rail-period {
@@ -4564,7 +4584,23 @@ button.tt-block:focus-visible {
 
 @media (max-width: 860px) {
   .rail {
-    display: none;
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    height: 100vh;
+    height: 100dvh;
+    transform: translateX(-100%);
+    transition: transform 220ms ease;
+    box-shadow: none;
+  }
+  .rail.is-open {
+    transform: none;
+    box-shadow: 0 20px 60px -20px rgba(16, 42, 84, 0.7);
+  }
+  .rail-brand-full-wrap {
+    padding: 5px 8px;
   }
   .topbar {
     padding: 0 16px;
