@@ -3342,42 +3342,91 @@ button.tt-block:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 24px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.lab-card:hover {
+  border-color: var(--petrol-600);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+.lab-card:focus-visible {
+  outline: 2px solid var(--petrol-600);
+  outline-offset: 2px;
 }
 .lab-card-top {
+  position: relative;
+  display: block;
+}
+.lab-card-preview {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.lab-card-preview-fallback {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 6px;
+  color: var(--petrol-600);
+  background: linear-gradient(135deg, var(--petrol-050), var(--surface-2));
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+}
+.lab-card-top .badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  backdrop-filter: blur(6px);
 }
 .lab-name {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 650;
   line-height: 1.25;
-  margin: 4px 0 0;
+  margin: 0;
+  padding: 0 20px;
 }
 .lab-code {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink-soft);
+  padding: 0 20px;
 }
 .lab-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-top: auto;
-  padding-top: 14px;
+  padding: 14px 20px 0;
   border-top: 1px solid var(--line);
+  margin-left: 0;
+  margin-right: 0;
 }
-.lab-meta > div {
+.lab-card-public {
+  position: relative;
+}
+.lab-card-cue {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--petrol-600);
 }
-.lab-meta-value {
-  font-size: 16.5px;
-  font-weight: 500;
+.lab-card-cue svg {
+  width: 14px;
+  height: 14px;
 }
 
 .gallery-grid {
