@@ -12,7 +12,7 @@ export type ScheduleDetailItem = {
   jamMulai: string;
   jamSelesai: string;
   lab?: { kode?: string; nama?: string };
-  course?: { kode?: string; nama?: string };
+  course?: { kode?: string; nama?: string; dosen?: { nama?: string } | null; instruktur?: { nama?: string } | null };
   semester?: string;
   jenis?: string;
   pengampu?: { nama?: string } | null;
@@ -101,8 +101,12 @@ export function ScheduleDetailModal({
           <dd>{schedule.jenis === "PRAKTIKUM_RUTIN" ? "Praktikum rutin" : "Kegiatan khusus"}</dd>
         </div>
         <div>
-          <dt>Pengampu</dt>
-          <dd>{schedule.pengampu?.nama || "-"}</dd>
+          <dt>Dosen Pengampu</dt>
+          <dd>{schedule.course?.dosen?.nama || "-"}</dd>
+        </div>
+        <div>
+          <dt>Instruktur</dt>
+          <dd>{schedule.course?.instruktur?.nama || "-"}</dd>
         </div>
         <div>
           <dt>Asisten</dt>
