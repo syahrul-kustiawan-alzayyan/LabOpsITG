@@ -3429,6 +3429,115 @@ button.tt-block:focus-visible {
   height: 14px;
 }
 
+/* Detail lab modal — fakta & galeri foto */
+.lab-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lab-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.lab-detail-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.lab-detail-fact span {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.lab-detail-fact strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.lab-detail-fact-wide {
+  grid-column: 1 / -1;
+}
+.lab-detail-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.lab-detail-photo {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface-2);
+  aspect-ratio: 4 / 3;
+}
+.lab-detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 500ms ease;
+}
+.lab-detail-photo:hover img {
+  transform: scale(1.04);
+}
+.lab-detail-photo figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 28px 12px 10px;
+  background: linear-gradient(to top, rgba(6, 25, 56, 0.85), rgba(6, 25, 56, 0));
+  color: #fff;
+}
+.lab-detail-photo figcaption span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #A9D2C4;
+}
+.lab-detail-photo figcaption strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.lab-detail-loading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.lab-detail-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  opacity: 0.85;
+}
+@media (max-width: 768px) {
+  .lab-detail-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .lab-detail-gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .gallery-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
