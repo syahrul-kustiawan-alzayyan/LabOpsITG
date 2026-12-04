@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 import { PrismaService } from "../prisma/prisma.service";
@@ -20,10 +20,20 @@ export class AuthService {
     return { id: user.id, nama: user.nama, email: user.email, role: user.role, subRoles: user.subRoles, prodiId: user.prodiId };
   }
 
+  /**
+   * Normalisasi identifier masuk: username pendek (mis. "gilang.ramadhan")
+   * diterima tanpa domain, domain labops.local ditambahkan otomatis.
+   */
+  private normalizeIdentifier(identifier: string) {
+    const value = (identifier || "").trim().toLowerCase();
+    if (!value) throw new BadRequestException("Username atau email wajib diisi");
+    const email = value.includes("@") ? value : `${value}@labops.local`;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException("Format username atau email tidak valid");
+    return email;
+  }
+
   async validateUser(email: string, password: string) {
-    const identifier = (email || "").trim().toLowerCase();
-    // Terima juga username pendek (mis. "gilang.ramadhan") tanpa domain email.
-    const emailAddress = identifier.includes("@") ? identifier : `${identifier}@labops.local`;
+    const emailAddress = this.normalizeIdentifier(email);
     const user = await this.prisma.user.findUnique({ where: { email: emailAddress }, select: { id: true, nama: true, email: true, passwordHash: true, role: true, subRoles: true, prodiId: true, status: true, deletedAt: true } });
     if (!user || user.deletedAt || user.status !== "ACTIVE") throw new UnauthorizedException("Email atau kata sandi salah");
     const ok = await bcrypt.compare(password, user.passwordHash);
@@ -55,5 +65,75 @@ export class AuthService {
       { sub: user.id, email: user.email, role: user.role, subRoles: user.subRoles, nama: user.nama, prodiId: user.prodiId },
       { expiresIn: "15m" },
     );
+  }
+
+  /** Data lengkap untuk halaman profil pengguna yang sedang masuk. */
+  async profile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        nama: true,
+        email: true,
+        nim: true,
+        role: true,
+        subRoles: true,
+        status: true,
+        createdAt: true,
+        prodi: { select: { id: true, nama: true } },
+      },
+    });
+    if (!user) throw new UnauthorizedException("Akun tidak ditemukan");
+    return user;
+  }
+
+  /** Ubah nama tampilan dan username/email akun sendiri. */
+  async updateProfile(userId: string, data: { nama?: string; email?: string }) {
+    const before = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { nama: true, email: true },
+    });
+    if (!before) throw new UnauthorizedException("Akun tidak ditemukan");
+
+    const patch: { nama?: string; email?: string } = {};
+    if (typeof data?.nama === "string") {
+      const nama = data.nama.trim();
+      if (nama.length < 2) throw new BadRequestException("Nama minimal 2 karakter");
+      if (nama !== before.nama) patch.nama = nama;
+    }
+    if (typeof data?.email === "string") {
+      const email = this.normalizeIdentifier(data.email);
+      if (email !== before.email) {
+        const exists = await this.prisma.user.findUnique({ where: { email } });
+        if (exists) throw new BadRequestException("Username atau email sudah dipakai akun lain");
+        patch.email = email;
+      }
+    }
+    if (Object.keys(patch).length === 0) throw new BadRequestException("Tidak ada perubahan yang disimpan");
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: patch,
+      select: { id: true, nama: true, email: true, role: true, subRoles: true, prodiId: true },
+    });
+    return this.toSessionUser(user);
+  }
+
+  /** Ubah kata sandi akun sendiri; sandi lama harus dikonfirmasi. */
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
+    if (!user) throw new UnauthorizedException("Akun tidak ditemukan");
+    const ok = await bcrypt.compare(currentPassword || "", user.passwordHash);
+    if (!ok) throw new BadRequestException("Kata sandi saat ini salah");
+    if (!newPassword || newPassword.length < 6) throw new BadRequestException("Kata sandi baru minimal 6 karakter");
+    if (newPassword === currentPassword) throw new BadRequestException("Kata sandi baru harus berbeda dari kata sandi lama");
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+    });
+    return { ok: true };
   }
 }

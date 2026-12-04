@@ -37,7 +37,9 @@ test.describe("Tema SIOLIK", () => {
     await expect(page.locator(".rail-brand")).toHaveAttribute("aria-label", "SIOLIK - Beranda");
     await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-icon/);
     await expect(page.locator(".rail-brand-name")).toHaveCount(0);
-    await expect(page.locator(".topbar-brand img")).toBeVisible();
+    // Topbar tidak lagi memuat logo; navigasi/identitas cukup lewat rail.
+    await expect(page.locator(".topbar-brand")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Profil saya" })).toBeVisible();
 
     await page.getByRole("button", { name: "Lebarkan navigasi" }).click();
     await expect(page.locator(".rail-brand img")).toHaveAttribute("src", /siolik-full/);

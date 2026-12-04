@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { roleLabel } from "@/lib/roles";
 import { BrandFullRail, BrandIcon } from "./Brand";
 import { Icon, IconName } from "./Icon";
 
@@ -50,17 +51,6 @@ const NAV: NavItem[] = [
   { href: "/bugs", label: "Pantau Bug", icon: "alert", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
 ];
-
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN_SYSTEM: "Admin sistem",
-  COORDINATOR: "Koordinator lab",
-  LEADER: "Pimpinan",
-  INSTRUKTUR: "Instruktur",
-  ASISTEN_DOSEN: "Asisten dosen",
-  KAPRODI: "Kepala Prodi",
-  DEKAN: "Dekan Ilmu Komputer",
-  USER: "Pengguna",
-};
 
 function initials(name?: string) {
   if (!name) return "?";
@@ -134,7 +124,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  useEffect(() => {
+  const loadUser = useCallback(() => {
     let cancelled = false;
     api<{ user: any }>("/auth/me")
       .then((d) => {
@@ -153,6 +143,16 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [pathname]);
+
+  useEffect(() => loadUser(), [loadUser]);
+
+  // Nama/username yang diubah di halaman profil langsung terlihat di topbar
+  // dan sidebar tanpa perlu memuat ulang halaman.
+  useEffect(() => {
+    const handler = () => loadUser();
+    window.addEventListener("labops:profile-changed", handler);
+    return () => window.removeEventListener("labops:profile-changed", handler);
+  }, [loadUser]);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -431,7 +431,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
                 <span className="rail-user-avatar">{initials(user.nama)}</span>
                 <div className="rail-user-meta">
                   <span className="rail-user-name">{user.nama || user.email}</span>
-                  <span className="rail-user-role">{ROLE_LABEL[user.role] || user.role}</span>
+                  <span className="rail-user-role">{roleLabel(user.role)}</span>
                 </div>
                 <button className="rail-user-logout" onClick={(e) => { e.stopPropagation(); logout(); }} aria-label="Keluar">
                   <Icon name="logout" size={15} />
@@ -482,9 +482,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             >
               <Icon name="menu" size={20} />
             </button>
-            <Link href={homeHref} className="topbar-brand" aria-label="SIOLIK - Beranda">
-              <BrandIcon size={26} priority />
-            </Link>
             <span className="topbar-title">{pageTitle}</span>
             {today && <span className="topbar-date">{today}</span>}
           </div>
@@ -549,15 +546,17 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
             )}
 
             {loaded && user ? (
-              <div className="topbar-user">
-                <div className="user-meta">
-                  <span className="user-name">{user.nama || user.email}</span>
-                  <span className="user-role">{ROLE_LABEL[user.role] || user.role}</span>
+              <Link href="/profile" className="topbar-profile" aria-label="Profil saya" title="Profil saya">
+                <div className="topbar-user">
+                  <div className="user-meta">
+                    <span className="user-name">{user.nama || user.email}</span>
+                    <span className="user-role">{roleLabel(user.role)}</span>
+                  </div>
+                  <span className="avatar" aria-hidden="true">
+                    {initials(user.nama)}
+                  </span>
                 </div>
-                <span className="avatar" aria-hidden="true">
-                  {initials(user.nama)}
-                </span>
-              </div>
+              </Link>
             ) : loaded ? (
               <Link href="/login" className="btn btn-sm">
                 Masuk

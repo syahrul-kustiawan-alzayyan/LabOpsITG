@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpException, Post, Req, Res, Get, UseGuards } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpException, Post, Req, Res, Get, Patch, UseGuards } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 import { LoginDto } from "./dto/login.dto";
 import { Response, Request } from "express";
@@ -83,5 +83,23 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async me(@Req() req: Request) {
     return { user: await this.auth.me((req as any).user.sub) };
+  }
+
+  @Get("profile")
+  @UseGuards(JwtAuthGuard)
+  async profile(@Req() req: Request) {
+    return this.auth.profile((req as any).user.sub);
+  }
+
+  @Patch("profile")
+  @UseGuards(JwtAuthGuard)
+  async updateProfile(@Body() body: { nama?: string; email?: string }, @Req() req: Request) {
+    return { user: await this.auth.updateProfile((req as any).user.sub, body) };
+  }
+
+  @Patch("password")
+  @UseGuards(JwtAuthGuard)
+  async changePassword(@Body() body: { currentPassword: string; newPassword: string }, @Req() req: Request) {
+    return this.auth.changePassword((req as any).user.sub, body?.currentPassword, body?.newPassword);
   }
 }
