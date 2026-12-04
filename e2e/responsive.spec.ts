@@ -17,19 +17,72 @@ test.describe("Tampilan responsif", () => {
     await assertNoHorizontalOverflow(page);
   });
 
-  test("navigasi bawah tampil untuk pengguna masuk", async ({ page }) => {
+  test("navigasi ponsel memakai tombol menu tanpa menu bawah", async ({ page }) => {
     await login(page, "mahasiswa");
-    const mobileNav = page.locator(".mobile-nav");
-    await expect(mobileNav).toBeVisible();
-    // Rail menjadi drawer off-screen (bukan display: none) agar sidebar tetap berfungsi.
-    const railBox = await page.locator(".rail").boundingBox();
+    // Menu bawah sudah dihapus: navigasi ponsel hanya lewat drawer sidebar.
+    await expect(page.locator(".mobile-nav")).toHaveCount(0);
+    const rail = page.locator(".rail");
+    const railBox = await rail.boundingBox();
     expect(railBox!.x + railBox!.width).toBeLessThanOrEqual(0);
-    await expect(mobileNav.locator(".mobile-link")).toHaveCount(5);
     await assertNoHorizontalOverflow(page);
 
-    await mobileNav.getByRole("link", { name: "Jadwal" }).click();
+    const menuBtn = page.getByRole("button", { name: "Buka navigasi" });
+    await expect(menuBtn).toBeVisible();
+    await menuBtn.click();
+    await expect(rail).toHaveClass(/is-mobile-open/);
+    await rail.getByRole("link", { name: "Jadwal" }).click();
     await expect(page).toHaveURL(/\/schedules/);
     await expect(page.locator("h1.page-title")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("sidebar dapat dibuka dan ditutup dari tombol menu di ponsel", async ({ page }) => {
+    await login(page, "admin");
+    // Preferensi lebar/sempit dari desktop tidak boleh membuat rail muncul
+    // sendiri dan menutupi tombol menu.
+    await page.addInitScript(() => window.localStorage.setItem("labops.rail", "open"));
+    await page.goto("/dashboard");
+    await expect(page.locator("h1.page-title")).toBeVisible();
+
+    const rail = page.locator(".rail");
+    const railOff = await rail.boundingBox();
+    expect(railOff!.x + railOff!.width, "rail harus tertutup di luar layar").toBeLessThanOrEqual(0);
+
+    const menuBtn = page.getByRole("button", { name: "Buka navigasi" });
+    await expect(menuBtn).toBeVisible();
+    await menuBtn.click();
+
+    // Drawer terbuka penuh dengan label menu yang terbaca.
+    await expect(rail).toHaveClass(/is-mobile-open/);
+    // Tunggu animasi slide selesai sebelum mengukur posisi.
+    await expect.poll(async () => (await rail.boundingBox())!.x, { timeout: 5000 }).toBe(0);
+    const openBox = await rail.boundingBox();
+    expect(openBox!.width).toBeGreaterThan(180);
+    await expect(page.locator(".rail.is-mobile-open .rail-close")).toBeVisible();
+    await expect(rail.getByRole("link", { name: "Pengguna" })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    // Memilih menu menutup drawer dan pindah halaman.
+    await rail.getByRole("link", { name: "Pengguna" }).click();
+    await expect(page).toHaveURL(/\/users/);
+    await expect
+      .poll(async () => {
+        const box = await rail.boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0);
+      }, { timeout: 5000 })
+      .toBeLessThanOrEqual(0);
+
+    // Bisa juga ditutup lewat tombol Tutup di dalam drawer.
+    await page.getByRole("button", { name: "Buka navigasi" }).click();
+    await expect(rail).toHaveClass(/is-mobile-open/);
+    await page.locator(".rail-close").click();
+    await expect(rail).not.toHaveClass(/is-mobile-open/);
+    await expect
+      .poll(async () => {
+        const box = await rail.boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0);
+      }, { timeout: 5000 })
+      .toBeLessThanOrEqual(0);
   });
 
   test("tabel data dapat digulir tanpa melebarkan halaman", async ({ page }) => {

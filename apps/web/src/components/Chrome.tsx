@@ -51,8 +51,6 @@ const NAV: NavItem[] = [
   { href: "/users", label: "Pengguna", icon: "users", roles: ["ADMIN_SYSTEM"], group: "Wawasan & Sistem" },
 ];
 
-const MOBILE = ["/dashboard", "/schedules", "/bookings", "/issues", "/attendance"];
-
 const ROLE_LABEL: Record<string, string> = {
   ADMIN_SYSTEM: "Admin sistem",
   COORDINATOR: "Koordinator lab",
@@ -82,6 +80,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [checkedPath, setCheckedPath] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unread, setUnread] = useState(0);
@@ -104,6 +103,35 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
         year: "numeric",
       }).format(new Date()),
     );
+  }, []);
+
+  // Drawer navigasi ponsel: pilihan lebar/sempit dari desktop tidak boleh
+  // terbawa, jadi drawer selalu mulai tertutup dan hanya dibuka lewat tombol.
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.body.classList.add("rail-lock");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("rail-lock");
+    };
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
+    // Kembali ke tampilan desktop: tutup drawer agar tidak menempel di rail.
+    const mq = window.matchMedia("(min-width: 861px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileNavOpen(false);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   useEffect(() => {
@@ -320,16 +348,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
           : isInstruktur
             ? "/instruktur"
             : "/dashboard";
-  const mobileHrefs =
-    role === "COORDINATOR"
-      ? ["/koordinator", "/schedules", "/bookings", "/issues", "/inventory", "/recruitment"]
-      : isDekan
-        ? ["/dekan", "/courses", "/attendance", "/insentif"]
-        : isKaprodi
-          ? ["/kaprodi", "/attendance", "/insentif", "/schedules"]
-          : isInstruktur
-          ? ["/instruktur", "/instruktur/matakuliah", "/attendance", "/schedules"]
-          : MOBILE;
   // Jika beberapa menu berbagi prefix (mis. /attendance dan /attendance/admin),
   // hanya menu dengan prefix terpanjang yang ditandai aktif.
   const activeHref = allowed
@@ -338,7 +356,11 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      <aside className={`rail ${open ? "is-open" : ""}`} aria-label="Navigasi utama">
+      <aside
+        id="rail-navigasi"
+        className={`rail ${open || mobileNavOpen ? "is-open" : ""} ${mobileNavOpen ? "is-mobile-open" : ""}`}
+        aria-label="Navigasi utama"
+      >
         <Link
           href={homeHref}
           className="rail-brand"
@@ -346,7 +368,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
           title="SIOLIK - Beranda"
           aria-label="SIOLIK - Beranda"
         >
-          {open ? (
+          {open || mobileNavOpen ? (
             <span className="rail-brand-full-wrap">
               <BrandFullRail width={196} className="rail-brand-full" priority />
             </span>
@@ -419,6 +441,15 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
           )}
           <div className="rail-divider" aria-hidden="true" />
           <button
+            className="rail-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Tutup navigasi"
+            title="Tutup navigasi"
+          >
+            <Icon name="close" size={16} />
+            <span>Tutup</span>
+          </button>
+          <button
             className="rail-toggle"
             onClick={toggleRail}
             aria-label={open ? "Sempitkan navigasi" : "Lebarkan navigasi"}
@@ -431,9 +462,26 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
+      {mobileNavOpen && (
+        <div
+          className="rail-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <div className="main">
         <header className="topbar">
           <div className="topbar-context">
+            <button
+              className="rail-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Buka navigasi"
+              aria-expanded={mobileNavOpen}
+              aria-controls="rail-navigasi"
+            >
+              <Icon name="menu" size={20} />
+            </button>
             <Link href={homeHref} className="topbar-brand" aria-label="SIOLIK - Beranda">
               <BrandIcon size={26} priority />
             </Link>
@@ -522,20 +570,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-
-      <nav className="mobile-nav" aria-label="Navigasi seluler">
-        {allowed
-          .filter((n) => mobileHrefs.includes(n.href))
-          .map((n) => {
-            const active = pathname === n.href;
-            return (
-              <Link key={n.href} href={n.href} className={`mobile-link ${active ? "active" : ""}`}>
-                <Icon name={n.icon} size={19} />
-                {labelOf(n)}
-              </Link>
-            );
-          })}
-      </nav>
     </div>
   );
 }

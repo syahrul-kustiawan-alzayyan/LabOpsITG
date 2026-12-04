@@ -538,6 +538,35 @@ a:hover {
   transform: rotate(180deg);
 }
 
+/* Tombol buka/tutup drawer navigasi (khusus tampilan ponsel) */
+.rail-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  flex-shrink: 0;
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--petrol);
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.rail-menu-btn:hover {
+  background: var(--petrol-050);
+  border-color: var(--petrol-600);
+}
+.rail-backdrop {
+  display: none;
+}
+.rail-close {
+  display: none;
+}
+body.rail-lock {
+  overflow: hidden;
+}
+
 /* Collapsed-state tooltip */
 .rail:not(.is-open) .rail-link::after {
   content: attr(title);
@@ -665,41 +694,6 @@ a:hover {
 }
 .rail.is-open .rail-user-logout {
   padding-right: 4px;
-}
-
-/* Mobile */
-.mobile-nav {
-  display: none;
-  gap: 0;
-  background: #061938;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 6px 0;
-}
-.mobile-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 16px;
-  color: #C8DAF0;
-  font-size: 13.5px;
-  font-weight: 500;
-  text-decoration: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-}
-.mobile-link svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  opacity: 0.7;
-}
-.mobile-link.active {
-  color: #fff;
-  background: rgba(11, 99, 214, 0.1);
-}
-.mobile-link.active svg {
-  opacity: 1;
-  color: var(--petrol-600);
 }
 
 .main {
@@ -4535,11 +4529,6 @@ button.tt-block:focus-visible {
   white-space: nowrap;
 }
 
-/* ------------------------------------------------------------ mobile */
-.mobile-nav {
-  display: none;
-}
-
 @media (min-width: 1500px) {
   .lab-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4595,12 +4584,60 @@ button.tt-block:focus-visible {
     transition: transform 220ms ease;
     box-shadow: none;
   }
-  .rail.is-open {
+  /* Visibilitas drawer dikendalikan state drawer (is-mobile-open), bukan
+     preferensi lebar/sempit desktop (is-open) agar rail tidak pernah muncul
+     sendiri dan menutupi tombol menu di ponsel. */
+  .rail.is-mobile-open {
     transform: none;
     box-shadow: 0 20px 60px -20px rgba(16, 42, 84, 0.7);
   }
+  /* Drawer ponsel: tombol hamburger di topbar membuka navigasi lengkap. */
+  .rail-menu-btn {
+    display: grid;
+  }
+  .rail-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 25, 56, 0.5);
+    z-index: 90;
+    animation: railBackdropIn 180ms ease-out;
+  }
+  .rail-toggle {
+    display: none;
+  }
+  .rail.is-mobile-open .rail-close {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #C8DAF0;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .rail.is-mobile-open .rail-close:hover {
+    background: rgba(11, 99, 214, 0.16);
+    color: #fff;
+  }
   .rail-brand-full-wrap {
     padding: 5px 8px;
+  }
+  @keyframes railBackdropIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   .topbar {
     padding: 0 16px;
@@ -4621,49 +4658,13 @@ button.tt-block:focus-visible {
     max-height: calc(100vh - var(--topbar) - 150px);
   }
   .content {
-    padding: 20px 16px 96px;
+    padding: 20px 16px 40px;
   }
   .auth-wrap {
     grid-template-columns: 1fr;
   }
   .auth-aside {
     display: none;
-  }
-  .mobile-nav {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--surface);
-    border-top: 1px solid var(--line-strong);
-    z-index: 40;
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    box-shadow: 0 -8px 24px -20px rgba(16, 42, 84, 0.6);
-  }
-  .mobile-link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-height: 48px;
-    padding: 6px 2px;
-    font-size: 13px;
-    color: var(--ink-soft);
-    border-radius: 6px;
-  }
-  .mobile-link svg {
-    width: 20px;
-    height: 20px;
-  }
-  .mobile-link.active {
-    color: var(--petrol);
-    background: var(--petrol-050);
-  }
-  .mobile-link:hover {
-    text-decoration: none;
   }
   .hero-visual,
   .hero-visual img {
@@ -5008,7 +5009,6 @@ button.tt-block:focus-visible {
 @media print {
   .rail,
   .topbar,
-  .mobile-nav,
   .page-actions,
   .btn {
     display: none !important;
